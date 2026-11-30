@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Buduje podstrony produktów Drukulatora (dla wyszukiwarek).
+"""Buduje podstrony produktów i generatorów Drukulatora (dla wyszukiwarek).
 
 Uruchomienie z folderu drukulator:   python3 tools/build_seo_pages.py
 
-Z index.html i listy PAGES poniżej powstają:
-  <adres>/index.html  – podstrona każdego produktu (własny tytuł, opis i tekst),
+Z index.html i list PAGES oraz TOOLS poniżej powstają:
+  <adres>/index.html  – podstrona każdego produktu i generatora (własny tytuł, opis i tekst),
   js/seo-routes.js    – adresy i tytuły używane przez aplikację,
   sitemap.xml         – mapa strony dla Google,
   lista „Kalkulatory online” w stopce index.html (między znacznikami).
@@ -44,7 +44,7 @@ PAGES = [
             ("Projekt wizytówki", "Wizytówkę możesz zaprojektować w generatorze na tej stronie albo dołączyć do zamówienia własny plik."),
         ],
         "offer": ("/oferta/wizytowkii-papier-firmowy/", "Wizytówki i papier firmowy – zobacz ofertę"),
-        "related": ["Ulotki 24h", "Koperty, teczki i papier firmowy"],
+        "related": ["tool:wizytowka", "Ulotki 24h", "Koperty, teczki i papier firmowy"],
     },
     {
         "page": "Ulotki 24h",
@@ -136,7 +136,7 @@ PAGES = [
             ("Projekt banera", "Prosty baner z tekstem zaprojektujesz w generatorze na tej stronie (dla banera powlekanego i siatki mesh) albo dołączysz do zamówienia własny plik."),
         ],
         "offer": ("/oferta/folie-i-banery/", "Folie i banery – zobacz ofertę"),
-        "related": ["Roll-upy i X-banery", "PCV i pianki", "Naklejki, etykiety i magnesy"],
+        "related": ["tool:baner", "Roll-upy i X-banery", "PCV i pianki", "Naklejki, etykiety i magnesy"],
     },
     {
         "page": "Naklejki, etykiety i magnesy",
@@ -395,8 +395,72 @@ CONTACT = """    <h2>Drukarnia w centrum Szczecina</h2>
 """
 
 
+# Generatory mają własne adresy; po wejściu na taki adres otwiera się od razu okno generatora.
+# "tool" to identyfikator używany w js/app.js, "page" to produkt, na którym generator działa.
+TOOLS = [
+    {
+        "tool": "baner",
+        "page": "Folie i banery 24h",
+        "slug": "generator-banerow",
+        "label": "Generator banerów",
+        "title": "Generator banerów online – zaprojektuj baner | Druk24 Szczecin",
+        "description": "Zaprojektuj baner online: wymiary, kolory, nagłówek, kontakt i układ napisów. Zobacz podgląd w skali, sprawdź cenę i dołącz projekt do zamówienia w Druk24.",
+        "h1": "Generator banerów online – zaprojektuj baner i zamów druk",
+        "lead": "Podaj wymiary, wpisz treść i wybierz kolory, a zobaczysz podgląd banera w skali. Kalkulator pokazuje cenę brutto dla wybranego rozmiaru. " + ORDER_NOTE,
+        "sections": [
+            ("Jak zaprojektować baner", [
+                "Podaj szerokość i wysokość w centymetrach – te same wymiary trafiają do formularza i ceny.",
+                "Wpisz nagłówek, opis lub hasło i kontakt. Możesz też dodać przycisk z własnym tekstem.",
+                "Wybierz kolor tła, tekstu i przycisku spośród 12 kolorów.",
+                "Ustaw rozmiar napisów i wyrównanie.",
+                "Kliknij „Użyj w zamówieniu” – projekt dołączy się do zamówienia jako plik PDF w rozmiarze banera.",
+            ]),
+            ("Podgląd i czytelność", "Pod podglądem widzisz wymiary banera, orientacyjną odległość, z której da się przeczytać nagłówek, oraz ocenę czytelności."),
+            ("Dla jakich materiałów", "Generator działa dla banera powlekanego 510 g i banera siatka mesh. Do folii dołącz do zamówienia własny plik."),
+            ("Dobrze wiedzieć", "Projekt służy do zamówienia druku w Druk24 – generator nie ma pobierania pliku PDF ani JPG. Jeśli masz gotowy projekt, dołącz go do formularza zamówienia."),
+        ],
+        "offer": ("/oferta/folie-i-banery/", "Folie i banery – zobacz ofertę"),
+        "related": ["Folie i banery 24h", "Roll-upy i X-banery", "tool:wizytowka"],
+    },
+    {
+        "tool": "wizytowka",
+        "page": "Wizytówki 24h",
+        "slug": "generator-wizytowek",
+        "label": "Generator wizytówek",
+        "title": "Generator wizytówek online – zaprojektuj wizytówkę | Druk24",
+        "description": "Zaprojektuj wizytówkę online: wzory branżowe, własne logo, kolory i rewers z kodem QR. Zobacz podgląd, sprawdź cenę i zamów druk w Druk24 Szczecin.",
+        "h1": "Generator wizytówek online – zaprojektuj i zamów druk",
+        "lead": "Wybierz gotowy wzór albo własny układ, wpisz dane i wgraj logo. Zobaczysz awers i rewers z linią cięcia, a gotowy projekt dołączysz do zamówienia. " + ORDER_NOTE,
+        "sections": [
+            ("Co możesz ustawić", [
+                "Format 90 × 50 albo 85 × 55 mm, poziomo lub pionowo, druk jedno- lub dwustronny – te ustawienia zmieniają też formularz i cenę.",
+                "12 gotowych wzorów branżowych, m.in. dla salonu urody, firmy remontowej, kancelarii, restauracji i biura nieruchomości.",
+                "12 układów awersu, gotowe zestawy kolorów albo własne kolory i cztery kroje pisma.",
+                "Logo, dane kontaktowe, hasło i kod QR.",
+                "Przy druku dwustronnym 7 układów rewersu, w tym lista usług i miejsce na notatki.",
+            ]),
+            ("Wizytówki dla zespołu", "Wpisz do 12 osób – powstanie jeden plik z kartą każdej z nich, a cena liczona jest za każdą osobę."),
+            ("Od projektu do druku", "Po kliknięciu „Użyj w zamówieniu” projekt dołącza się do zamówienia jako plik PDF ze spadem 1,5 mm. Generator nie ma pobierania PDF ani JPG – projekt służy do zamówienia druku w Druk24."),
+        ],
+        "offer": ("/oferta/wizytowkii-papier-firmowy/", "Wizytówki i papier firmowy – zobacz ofertę"),
+        "related": ["Wizytówki 24h", "Koperty, teczki i papier firmowy", "tool:baner"],
+    },
+]
+
+BY_TOOL = {entry["tool"]: entry for entry in TOOLS}
+
+
 def text(value):
     return escape(value, quote=False)
+
+
+def tool_link(tool, label=None):
+    entry = BY_TOOL[tool]
+    return f'<a href="{APP_PATH}{entry["slug"]}/" data-route-tool="{tool}">{text(label or entry["label"])}</a>'
+
+
+def related_link(name):
+    return tool_link(name[5:]) if name.startswith("tool:") else route_link(name)
 
 
 def route_link(page_name, label=None):
@@ -405,8 +469,9 @@ def route_link(page_name, label=None):
 
 
 def intro(entry):
+    key = f'tool:{entry["tool"]}' if "tool" in entry else entry["page"]
     out = [
-        f'  <section class="route-intro" data-route-intro="{escape(entry["page"])}" data-no-translate aria-labelledby="routeIntroTitle">\n',
+        f'  <section class="route-intro" data-route-intro="{escape(key)}" data-no-translate aria-labelledby="routeIntroTitle">\n',
         f'    <h1 id="routeIntroTitle">{text(entry["h1"])}</h1>\n',
         f'    <p>{text(entry["lead"])}</p>\n\n',
     ]
@@ -417,7 +482,7 @@ def intro(entry):
         else:
             out.append(f"    <p>{text(body)}</p>\n\n")
     out.append(CONTACT)
-    out.append("    <p>Zobacz też: " + ", ".join(route_link(name) for name in entry["related"]) + ".</p>\n")
+    out.append("    <p>Zobacz też: " + ", ".join(related_link(name) for name in entry["related"]) + ".</p>\n")
     if "offer" in entry:
         href, label = entry["offer"]
         out.append(f'    <p><a href="{href}">{text(label)}</a></p>\n')
@@ -434,7 +499,8 @@ def replace_once(html, pattern, replacement):
 
 def subpage(template, entry):
     url = f"{SITE}{entry['slug']}/"
-    html = replace_once(template, r'<html lang="pl">', f'<html lang="pl" data-start-page="{escape(entry["page"])}">')
+    tool = f' data-start-tool="{entry["tool"]}"' if "tool" in entry else ""
+    html = replace_once(template, r'<html lang="pl">', f'<html lang="pl" data-start-page="{escape(entry["page"])}"{tool}>')
     html = replace_once(html, r'<meta charset="utf-8">',
                         '<meta charset="utf-8">\n  <!-- Podstrona z tools/build_seo_pages.py – nie edytuj ręcznie. Pliki aplikacji są piętro wyżej. -->\n  <base href="../">')
     html = replace_once(html, r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{escape(entry["description"])}">')
@@ -446,7 +512,8 @@ def subpage(template, entry):
 
 
 def footer_block():
-    items = "".join(f"        <li>{route_link(entry['page'])}</li>\n" for entry in PAGES)
+    links = [route_link(entry["page"]) for entry in PAGES] + [tool_link(entry["tool"]) for entry in TOOLS]
+    items = "".join(f"        <li>{link}</li>\n" for link in links)
     return (
         "<!-- kalkulatory:start (lista z tools/build_seo_pages.py) -->\n"
         '    <nav class="druk24-footer-calculators" aria-label="Kalkulatory online">\n'
@@ -467,7 +534,7 @@ def main():
     index = replace_once(index, r"<!-- kalkulatory:start[\s\S]*?<!-- kalkulatory:koniec -->", footer_block())
     index_path.write_text(index, encoding="utf-8", newline="\n")
 
-    for entry in PAGES:
+    for entry in PAGES + TOOLS:
         folder = ROOT / entry["slug"]
         folder.mkdir(exist_ok=True)
         (folder / "index.html").write_text(subpage(index, entry), encoding="utf-8", newline="\n")
@@ -475,18 +542,22 @@ def main():
     routes = ",\n".join(
         f"  {js_string(e['page'])}: {{ path: {js_string(e['slug'] + '/')}, title: {js_string(e['title'])} }}" for e in PAGES
     )
+    tools = ",\n".join(
+        f"  {js_string(e['tool'])}: {{ page: {js_string(e['page'])}, path: {js_string(e['slug'] + '/')}, title: {js_string(e['title'])} }}" for e in TOOLS
+    )
     (ROOT / "js" / "seo-routes.js").write_text(
         "// Plik tworzony przez tools/build_seo_pages.py – nie edytuj ręcznie.\n"
-        "window.D24_PAGE_ROUTES = {\n" + routes + "\n};\n",
+        "window.D24_PAGE_ROUTES = {\n" + routes + "\n};\n"
+        "window.D24_TOOL_ROUTES = {\n" + tools + "\n};\n",
         encoding="utf-8", newline="\n")
 
-    urls = [SITE] + [f"{SITE}{e['slug']}/" for e in PAGES]
+    urls = [SITE] + [f"{SITE}{e['slug']}/" for e in PAGES + TOOLS]
     (ROOT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{url}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for url in urls)
         + "</urlset>\n",
         encoding="utf-8", newline="\n")
-    print(f"Gotowe: {len(PAGES)} podstron, js/seo-routes.js, sitemap.xml")
+    print(f"Gotowe. Podstrony produktów: {len(PAGES)}, generatorów: {len(TOOLS)}; js/seo-routes.js, sitemap.xml")
 
 
 if __name__ == "__main__":

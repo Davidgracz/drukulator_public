@@ -21,13 +21,13 @@ with sync_playwright() as p:
   for f in styles:page.add_style_tag(content=(root/f).read_text())
   for f in js:page.add_script_tag(content=(root/f).read_text())
   page.wait_for_selector('#homeProductSearch',timeout=12000)
-  names=page.locator('#navigation button[data-page]').evaluate_all('items=>items.map(i=>i.dataset.page)')
+  names=page.locator('#navigation [data-page]').evaluate_all('items=>items.map(i=>i.dataset.page)')
   tested=[]
   for name in names[:7]:
    print('checking',width,name,flush=True)
    if name in ['Start','Edycja cen','Edycja wyszukiwarki','Statystyki'] or name.startswith('Edycja'):continue
-   page.locator('nav#navigation button[data-page]').evaluate_all('([first],needle)=>{}',None) if False else None
-   page.locator('nav#navigation').evaluate('(n,name)=>n.querySelectorAll("button[data-page]").forEach(b=>{if(b.dataset.page===name)b.click()})',name)
+   page.locator('nav#navigation [data-page]').evaluate_all('([first],needle)=>{}',None) if False else None
+   page.locator('nav#navigation').evaluate('(n,name)=>n.querySelectorAll("[data-page]").forEach(b=>{if(b.dataset.page===name)b.click()})',name)
    page.wait_for_timeout(60)
    if page.locator('.card .form-grid').count():
     tested.append(name)

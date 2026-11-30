@@ -22,7 +22,7 @@ with sync_playwright() as p:
  for script in scripts: page.add_script_tag(content=(ROOT/script).read_text())
  page.wait_for_selector('#homeProductSearch',timeout=20000)
  def go(name):
-  page.locator(f'nav#navigation button[data-page="{name}"]').evaluate('(button)=>button.click()')
+  page.locator(f'nav#navigation [data-page="{name}"]').evaluate('(button)=>button.click()')
   page.locator('.d24-preview-fold').first.wait_for(timeout=7000)
   page.wait_for_timeout(250)
  def count_covered(): return page.locator('.content .form-grid select.d24-native-covered').count()
@@ -73,10 +73,10 @@ with sync_playwright() as p:
   assert page.locator('#digService').input_value()!=first_service
   assert count_covered()>=2
  # Visit all calculator categories; check that every viable visible selector has buttons.
- names=page.locator('nav#navigation button[data-page]').evaluate_all('(els)=>els.map(e=>e.dataset.page).filter(Boolean)')
+ names=page.locator('nav#navigation [data-page]').evaluate_all('(els)=>els.map(e=>e.dataset.page).filter(Boolean)')
  for name in dict.fromkeys(names):
   if name in ('home','cart'):continue
-  page.locator(f'nav#navigation button[data-page="{name}"]').first.evaluate('(b)=>b.click()')
+  page.locator(f'nav#navigation [data-page="{name}"]').first.evaluate('(b)=>b.click()')
   page.wait_for_timeout(120)
   unmatched=page.evaluate('''() => Array.from(document.querySelectorAll('#content > .card .form-grid .field > select')).filter(s=>!s.disabled && !s.closest('.hidden,[hidden]') && s.options.length>1 && Array.from(s.options).some(o=>!o.disabled&&o.value) && !s.classList.contains('d24-native-covered')).map(s=>s.id)''')
   assert not unmatched,(name,unmatched)
@@ -84,7 +84,7 @@ with sync_playwright() as p:
    assert page.locator('.d24-preview-fold').evaluate('(d)=>d.open') is False,name
  print('Categories checked:',len(set(names)))
  page.set_viewport_size({'width':375,'height':790})
- page.locator('nav#navigation button[data-page="Wizytówki 24h"]').first.evaluate('(b)=>b.click()')
+ page.locator('nav#navigation [data-page="Wizytówki 24h"]').first.evaluate('(b)=>b.click()')
  page.wait_for_timeout(200)
  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Horizontal overflow mobile'
  page.locator('#calculate').click()

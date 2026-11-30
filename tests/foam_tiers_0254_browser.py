@@ -44,7 +44,7 @@ def boot(browser,width,saved=None,lang=None):
     for style in styles: page.evaluate('css=>{const node=document.createElement("style");node.textContent=css;document.head.append(node);}',(root/style).read_text())
     for script in scripts: page.add_script_tag(content=(root/script).read_text())
     page.wait_for_selector('#homeProductSearch',timeout=15000)
-    page.locator('button.nav-button[data-page="PCV i pianki"]').first.evaluate('(n)=>n.click()')
+    page.locator('.nav-button[data-page="PCV i pianki"]').first.evaluate('(n)=>n.click()')
     page.wait_for_selector('#pvcProduct'); page.wait_for_timeout(300)
     page.locator('#pvcProduct').select_option(label=P); page.wait_for_timeout(600)
     return page,errors
@@ -188,7 +188,7 @@ with sync_playwright() as p:
     for style in styles: page.evaluate('css=>{const node=document.createElement("style");node.textContent=css;document.head.append(node);}',(root/style).read_text())
     for script in scripts: page.add_script_tag(content=(root/script).read_text())
     page.wait_for_selector('#homeProductSearch',timeout=15000)
-    page.locator('button.nav-button[data-page="PCV i pianki"]').first.evaluate('(n)=>n.click()'); page.wait_for_selector('#pvcProduct')
+    page.locator('.nav-button[data-page="PCV i pianki"]').first.evaluate('(n)=>n.click()'); page.wait_for_selector('#pvcProduct')
     page.locator('#pvcProduct').select_option(label=P); page.wait_for_timeout(600)
     assert [r[0] for r in price_rows(page)]==['od 1 szt.'],'jeden próg'
     page.locator(QTY+' button',has_text='10').first.click(); page.wait_for_timeout(400)

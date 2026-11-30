@@ -21,7 +21,7 @@ with sync_playwright() as p:
  for f in scripts: page.add_script_tag(content=(root/f).read_text())
  page.wait_for_selector('#homeProductSearch',timeout=12000)
  def go(name):
-  page.locator(f'nav#navigation button[data-page="{name}"]').evaluate('(button)=>button.click()')
+  page.locator(f'nav#navigation [data-page="{name}"]').evaluate('(button)=>button.click()')
   page.wait_for_timeout(300)
  def compare_prices():
   return page.locator('.d24-config-comparison .d24-config-comparison__option')

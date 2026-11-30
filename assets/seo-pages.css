@@ -10,3 +10,7 @@
 .druk24-footer-calculators { width: min(var(--druk24-page-width), calc(100% - 40px)); margin: 0 auto; padding: 28px 0 32px; border-top: 1px solid #29292b; }
 .druk24-footer-calculators ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 24px; font-size: 14px; }
 @media (max-width: 760px) { .druk24-footer-calculators { width: min(var(--druk24-page-width), calc(100% - 32px)); } }
+
+/* 0.26.31v: menu i kafelki są linkami — wyglądają jak dawne przyciski. */
+a.nav-button, a.home-product-tile { display: flex; align-items: center; text-decoration: none; }
+a.nav-button:hover, a.home-product-tile:hover { text-decoration: none; }

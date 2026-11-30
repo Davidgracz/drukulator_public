@@ -21,7 +21,7 @@ with sync_playwright() as p:
   for f in scripts: page.add_script_tag(content=(ROOT/f).read_text())
   page.wait_for_selector('#homeProductSearch',timeout=10000)
   def go(name):
-    page.locator(f'nav#navigation button[data-page="{name}"]').evaluate('(button)=>button.click()')
+    page.locator(f'nav#navigation [data-page="{name}"]').evaluate('(button)=>button.click()')
     page.locator('.d24-vc-fold summary').wait_for(timeout=5000)
     page.locator('.d24-vc-fold summary').click()
     page.locator('.d24-vc-card').first.wait_for(timeout=5000)

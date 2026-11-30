@@ -27,7 +27,7 @@ def boot(browser,width,prices_override=None,lang=None):
     if lang: page.evaluate('l=>window.DrukulatorI18n.setLanguage(l)',lang); page.wait_for_timeout(400)
     return page,errors
 def go(page,name=PAGE):
-    page.locator(f'nav#navigation button[data-page="{name}"]').evaluate('(b)=>b.click()'); page.wait_for_timeout(350)
+    page.locator(f'nav#navigation [data-page="{name}"]').evaluate('(b)=>b.click()'); page.wait_for_timeout(350)
 def opts(page,sel): return page.eval_on_selector_all(f'{sel} option','o=>o.map(x=>x.value)')
 def price(page):
     page.locator('#calculate').evaluate('b=>b.click()'); page.wait_for_timeout(250)   # click() bez zaufania = tylko wycena

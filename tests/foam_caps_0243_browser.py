@@ -29,7 +29,7 @@ with sync_playwright() as p:
         for script in scripts: page.add_script_tag(content=(root/script).read_text())
         page.wait_for_selector('#homeProductSearch',timeout=15000)
         def open_page(name):
-            page.locator(f'button.nav-button[data-page="{name}"]').first.evaluate('(n)=>n.click()')
+            page.locator(f'.nav-button[data-page="{name}"]').first.evaluate('(n)=>n.click()')
             page.wait_for_timeout(500)
         # --- Pianki: kafelki formatów bez rozmiarów w mm, z ceną za sztukę z cennika
         open_page('PCV i pianki'); page.wait_for_selector('#pvcProduct')

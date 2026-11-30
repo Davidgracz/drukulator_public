@@ -39,7 +39,7 @@ with sync_playwright() as p:
         for style in styles: page.evaluate('css=>{const node=document.createElement("style");node.textContent=css;document.head.append(node);}',(root/style).read_text())
         for script in scripts: page.add_script_tag(content=(root/script).read_text())
         page.wait_for_selector('#homeProductSearch',timeout=15000)
-        page.locator('button.nav-button[data-page="Obrazy na płótnie"]').first.evaluate('(n)=>n.click()')
+        page.locator('.nav-button[data-page="Obrazy na płótnie"]').first.evaluate('(n)=>n.click()')
         page.wait_for_selector('#canvasMode'); page.wait_for_timeout(600)
         mode_btn=lambda name: page.locator(f'#canvasModeField button:has-text("{name}")')
         def check_layout(tag):

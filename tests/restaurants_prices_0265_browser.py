@@ -27,7 +27,7 @@ def boot(browser,width,prices_override=None,lang=None):
     if lang: page.evaluate('l=>window.DrukulatorI18n.setLanguage(l)',lang); page.wait_for_timeout(400)
     return page,errors
 def go(page):
-    page.locator(f'nav#navigation button[data-page="{PAGE}"]').evaluate('(b)=>b.click()'); page.wait_for_timeout(400)
+    page.locator(f'nav#navigation [data-page="{PAGE}"]').evaluate('(b)=>b.click()'); page.wait_for_timeout(400)
 def setv(page,sel,v):
     page.locator(sel).evaluate('(el,v)=>{el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}',v)
     page.wait_for_timeout(250)
@@ -86,7 +86,7 @@ with sync_playwright() as p:
         assert not errors,errors
         print('PASS restaurants tiles width',width,flush=True); page.close()
     # 5) pozostałe strony bez zmian: koperty (3 formaty) i papier firmowy (2 formaty) nadal mają ceny na kafelkach
-    page,errors=boot(browser,1300); page.locator('nav#navigation button[data-page="Koperty, teczki i papier firmowy"]').evaluate('b=>b.click()'); page.wait_for_timeout(400)
+    page,errors=boot(browser,1300); page.locator('nav#navigation [data-page="Koperty, teczki i papier firmowy"]').evaluate('b=>b.click()'); page.wait_for_timeout(400)
     setv(page,'#companyMaterialsType','Koperty z nadrukiem'); setv(page,'#companyMaterialsQty','500')
     t=tiles(page,'companyMaterialsFormat'); assert [n for n,_,_ in t]==['DL','C5','C6'] and all(pr for _,pr,_ in t),t
     setv(page,'#companyMaterialsType','Papier firmowy'); setv(page,'#companyMaterialsQty','500')

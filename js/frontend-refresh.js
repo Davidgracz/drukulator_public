@@ -13,7 +13,7 @@
   try { const stored = JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]'); if (Array.isArray(stored)) recent = stored.filter(s => typeof s === 'string').slice(0,3); } catch {}
   let lastPage = '';
   let queued = false;
-  function pageButton(name) { return Array.from(navigation.querySelectorAll('button[data-page]')).find(button => button.dataset.page === name); }
+  function pageButton(name) { return Array.from(navigation.querySelectorAll('a[data-page]')).find(button => button.dataset.page === name); }
   function visit(name) { const button = pageButton(name); if (button) button.click(); }
   function remember(name) {
     if (!name || name === 'Start' || name === lastPage) return;
@@ -22,7 +22,7 @@
     try { localStorage.setItem(RECENTS_KEY, JSON.stringify(recent)); } catch {}
   }
   function decorateNavigation() {
-    const navButtons = Array.from(navigation.querySelectorAll('button[data-page]'));
+    const navButtons = Array.from(navigation.querySelectorAll('a[data-page]'));
     navButtons.forEach((button, index) => {
       if (button.querySelector('.refresh-nav-icon')) return;
       const icon = document.createElement('span');

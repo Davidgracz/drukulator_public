@@ -79,7 +79,10 @@ ok(all(70 <= len(d) <= 170 for d in descriptions), [len(d) for d in descriptions
 for href, name in re.findall(r'<a href="([^"]+)" data-route-link="([^"]+)"', ''.join(read(p + 'index.html') for p, _ in routes.values())):
     ok(href == '/drukulator/' + routes[name][0], f'zły link: {href} -> {name}')
 sitemap = re.findall(r'<loc>(.*?)</loc>', read('sitemap.xml'))
-ok(sitemap == [SITE] + [SITE + path for path, _ in routes.values()], 'sitemap.xml')
+# od 0.26.31 po produktach są jeszcze podstrony generatorów (szczegóły: seo_links_02631_browser.py)
+tools = re.findall(r'"[a-z]+": \{ page: "[^"]+", path: "([^"]+)"', read('js/seo-routes.js'))
+ok(len(tools) == 2, f'generatory: {tools}')
+ok(sitemap == [SITE] + [SITE + path for path, _ in routes.values()] + [SITE + path for path in tools], 'sitemap.xml')
 
 # podstrony muszą być świeżo wygenerowane
 with tempfile.TemporaryDirectory() as tmp:
@@ -89,7 +92,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(root / 'index.html', copy)
     shutil.copy(root / 'tools/build_seo_pages.py', copy / 'tools')
     subprocess.run([sys.executable, '-I', str(copy / 'tools/build_seo_pages.py')], check=True, capture_output=True)
-    for name in ['index.html', 'sitemap.xml', 'js/seo-routes.js'] + [p + 'index.html' for p, _ in routes.values()]:
+    for name in ['index.html', 'sitemap.xml', 'js/seo-routes.js'] + [p + 'index.html' for p, _ in routes.values()] + [p + 'index.html' for p in tools]:
         ok((copy / name).read_bytes() == (root / name).read_bytes(), f'{name}: uruchom tools/build_seo_pages.py')
 
 

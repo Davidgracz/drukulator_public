@@ -27,7 +27,7 @@ def boot(browser,width,prices_override=None,lang=None):
     if lang: page.evaluate('l=>window.DrukulatorI18n.setLanguage(l)',lang); page.wait_for_timeout(400)
     return page,errors
 def go(page):
-    page.locator(f'nav#navigation button[data-page="{PAGE}"]').evaluate('(b)=>b.click()'); page.wait_for_timeout(400)
+    page.locator(f'nav#navigation [data-page="{PAGE}"]').evaluate('(b)=>b.click()'); page.wait_for_timeout(400)
 def setv(page,sel,v):
     page.locator(sel).evaluate('(el,v)=>{el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}',v)
     page.wait_for_timeout(250)
@@ -74,7 +74,7 @@ with sync_playwright() as p:
     assert tr(page,'Zobacz koszyk')=='Zobacz koszyk'
     page.evaluate('()=>window.DrukulatorI18n.setLanguage("en")'); page.wait_for_timeout(300)
     # przejście po stronach katalogu i koszyku w EN: brak polskich liter w widocznym tekście
-    pages=page.eval_on_selector_all('nav#navigation button[data-page]','b=>b.map(x=>x.dataset.page)')
+    pages=page.eval_on_selector_all('nav#navigation [data-page]','b=>b.map(x=>x.dataset.page)')
     assert len(pages)>=8,pages
     bad=[]
     def scan(label):
@@ -83,7 +83,7 @@ with sync_playwright() as p:
             if POL.search(line) and not any(a in line for a in ALLOWED): bad.append((label,line.strip()[:120]))
     scan('home')
     for name in pages:
-        page.locator(f'nav#navigation button[data-page="{name}"]').evaluate('b=>b.click()'); page.wait_for_timeout(350)
+        page.locator(f'nav#navigation [data-page="{name}"]').evaluate('b=>b.click()'); page.wait_for_timeout(350)
         scan(name)
     assert not bad,bad[:12]
     assert not errors,errors

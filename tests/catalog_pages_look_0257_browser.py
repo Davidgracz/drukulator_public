@@ -24,7 +24,7 @@ def boot(browser,width):
     page.wait_for_selector('#homeProductSearch',timeout=15000)
     return page,errors
 def go(page,name):
-    page.evaluate("(n)=>document.querySelector('button.nav-button[data-page=\"'+n+'\"]').click()",name); page.wait_for_timeout(500)
+    page.evaluate("(n)=>document.querySelector('.nav-button[data-page=\"'+n+'\"]').click()",name); page.wait_for_timeout(500)
 def setsel(page,sel,value):
     page.evaluate("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));}",[sel,value]); page.wait_for_timeout(500)
 

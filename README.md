@@ -4,14 +4,14 @@ Kalkulator cen druku online dla Druk24 Szczecin: wizytówki, ulotki, plakaty, ba
 obrazy na płótnie, odzież z nadrukiem i inne. Aplikacja działa w przeglądarce (czysty HTML/CSS/JS; jedyny krok budowania to podstrony produktów, niżej)
 i jest osadzona w WordPressie pod adresem `/drukulator/`; zamówienia, wgrywanie plików i panel pracowników obsługują pliki PHP.
 
-**Bieżąca wersja: 0.26.30v** — zobacz `CHANGELOG_0.26.30v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
+**Bieżąca wersja: 0.26.31v** — zobacz `CHANGELOG_0.26.31v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
 
 ## Struktura
 
 | Ścieżka | Zawartość |
 |---|---|
 | `index.html` | Strona aplikacji; zasoby mają `?v=<wersja>` do odświeżania pamięci podręcznej |
-| `<produkt>/index.html` | 18 podstron produktów dla Google (np. `wizytowki/`, `ulotki/`). **Nie edytuj ręcznie** — tworzy je `tools/build_seo_pages.py` |
+| `<produkt>/index.html` | 18 podstron produktów i 2 generatorów dla Google (np. `wizytowki/`, `ulotki/`, `generator-banerow/`, `generator-wizytowek/`). **Nie edytuj ręcznie** — tworzy je `tools/build_seo_pages.py` |
 | `tools/build_seo_pages.py` | Teksty, tytuły i adresy podstron; generuje podstrony, `js/seo-routes.js`, `sitemap.xml` i listę linków w stopce (nie wgrywać na serwer) |
 | `sitemap.xml` | Mapa strony Drukulatora do Google Search Console |
 | `js/app.js` | Główna logika: strony produktów, koszyk, zamówienie |
@@ -32,7 +32,12 @@ python3 tools/build_seo_pages.py
 ```
 
 Potem wgraj na serwer `index.html`, wszystkie foldery podstron, `js/seo-routes.js` i `sitemap.xml`. Świeżość podstron sprawdza
-`tests/seo_pages_02630_browser.py`.
+`tests/seo_pages_02630_browser.py`, a menu, kafelki i adresy generatorów `tests/seo_links_02631_browser.py`.
+
+- Menu boczne i kafelki strony startowej to zwykłe linki (`<a href>`): zwykłe kliknięcie przełącza produkt bez przeładowania,
+  Ctrl/⌘ lub środkowy przycisk myszy otwiera nową kartę.
+- Generatory (`generator-banerow/`, `generator-wizytowek/`) są opisane na liście `TOOLS` w `tools/build_seo_pages.py`. Po wejściu na
+  taki adres okno generatora otwiera się samo.
 
 ## Testy
 

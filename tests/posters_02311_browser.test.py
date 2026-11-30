@@ -23,7 +23,7 @@ with sync_playwright() as p:
  for script in scripts:
   page.add_script_tag(content=(root/script).read_text())
  page.wait_for_selector('#homeProductSearch',timeout=16000)
- page.locator('nav#navigation button[data-page="Plakaty 24h"]').first.evaluate('(b)=>b.click()')
+ page.locator('nav#navigation [data-page="Plakaty 24h"]').first.evaluate('(b)=>b.click()')
  page.wait_for_timeout(600)
  tech=page.locator('.d24-technology-select--posters [data-print-mode]')
  assert tech.count()==3,f'Technologies: {tech.all_text_contents()}'

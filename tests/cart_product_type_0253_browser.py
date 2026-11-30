@@ -49,7 +49,7 @@ with sync_playwright() as p:
     page.wait_for_selector('#homeProductSearch',timeout=15000)
     cart=lambda: json.loads(page.evaluate("localStorage.getItem('drukulator_cart')") or '[]')
     # 1) pozycje z koszyka zapisanego przed aktualizacją: X-baner, roll-up i komplet taxi dostają typ, plakat bez danych — nie
-    page.evaluate("()=>document.querySelector('button.nav-button[data-page=\"Roll-upy i X-banery\"]').click()"); page.wait_for_timeout(400)
+    page.evaluate("()=>document.querySelector('.nav-button[data-page=\"Roll-upy i X-banery\"]').click()"); page.wait_for_timeout(400)
     page.locator('#rollProduct').select_option('X-baner'); page.locator('#calculate').click(); page.wait_for_timeout(400)
     saved={i['title']:i for i in cart()}
     types={t:(i.get('meta') or {}).get('productType') for t,i in saved.items()}
@@ -60,16 +60,16 @@ with sync_playwright() as p:
     xb=[i for i in cart() if i['title']=='X-baner']
     assert len(xb)==2 and all(i['meta']['productType']=='rollup' for i in xb),xb
     # 3) komplet taxi z kalkulatora
-    page.evaluate("()=>document.querySelector('button.nav-button[data-page=\"Naklejki, etykiety i magnesy\"]').click()"); page.wait_for_timeout(400)
+    page.evaluate("()=>document.querySelector('.nav-button[data-page=\"Naklejki, etykiety i magnesy\"]').click()"); page.wait_for_timeout(400)
     page.locator('#stickProduct').select_option('Komplet magnesy + naklejki taxi'); page.locator('#calculate').click(); page.wait_for_timeout(400)
     taxi=[i for i in cart() if i['title']=='Komplet magnesy + naklejki taxi']
     assert len(taxi)==2 and all(i['meta']['productType']=='taxi' for i in taxi),taxi
     # 4) produkt bez własnych danych (laminowanie) też dostaje typ „other”, a istniejące typy zostają
-    page.evaluate("()=>document.querySelector('button.nav-button[data-page=\"Laminowanie\"]').click()"); page.wait_for_timeout(400)
+    page.evaluate("()=>document.querySelector('.nav-button[data-page=\"Laminowanie\"]').click()"); page.wait_for_timeout(400)
     page.locator('#calculate').click(); page.wait_for_timeout(400)
     lam=[i for i in cart() if i['title']=='Laminowanie']
     assert lam and lam[0]['meta']['productType']=='other',lam
-    page.evaluate("()=>document.querySelector('button.nav-button[data-page=\"Obrazy na płótnie\"]').click()"); page.wait_for_timeout(500)
+    page.evaluate("()=>document.querySelector('.nav-button[data-page=\"Obrazy na płótnie\"]').click()"); page.wait_for_timeout(500)
     page.locator('#calculateCanvas').click(); page.wait_for_timeout(400)
     can=[i for i in cart() if i['title']=='Obrazy na płótnie']
     assert can and can[0]['meta']['productType']=='canvas',can

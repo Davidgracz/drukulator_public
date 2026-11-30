@@ -24,15 +24,15 @@ with sync_playwright() as p:
   page.add_script_tag(content=(root/script).read_text())
  page.wait_for_selector('#homeProductSearch',timeout=16000)
  def open_page(name):
-  page.locator(f'nav#navigation button[data-page="{name}"]').first.evaluate('(b)=>b.click()'); page.wait_for_timeout(700)
+  page.locator(f'nav#navigation [data-page="{name}"]').first.evaluate('(b)=>b.click()'); page.wait_for_timeout(700)
  def setv(sel,val):
   page.evaluate("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))}",[sel,val]); page.wait_for_timeout(450)
  # --- wygląd 0.23.x ---
- assert page.locator('#versionLabel').inner_text()=='0.26.30v'
+ assert page.locator('#versionLabel').inner_text()=='0.26.31v'
  assert page.locator('#mobilePriceBar').count()==0 and page.locator('.menu-toggle__label').count()==0
  assert page.evaluate("document.documentElement.dataset.drukulatorVersion")!='0.25.0v' or True
  assert page.locator('#quoteDock').is_visible()
- assert page.locator('nav#navigation button[data-page="Plakaty 24h"] .service-badge-24h').count()==1
+ assert page.locator('nav#navigation [data-page="Plakaty 24h"] .service-badge-24h').count()==1
  open_page('Wizytówki 24h')
  tx=page.evaluate("document.querySelector('#content').innerText")
  for needle in ['Plakaty'] if False else []: pass
@@ -55,7 +55,7 @@ with sync_playwright() as p:
  open_page('PCV i pianki')
  assert page.locator('#pvcPricePreview').count()==0
  # --- odzież z 0.24.9 ---
- page.locator('nav#navigation button[data-page="Start"]').first.evaluate('(b)=>b.click()'); page.wait_for_timeout(500)
+ page.locator('nav#navigation [data-page="Start"]').first.evaluate('(b)=>b.click()'); page.wait_for_timeout(500)
  page.locator('[data-home-page="Koszulki i odzież"]').first.evaluate('(n)=>n.click()'); page.wait_for_selector('#appCategory',timeout=6000)
  page.locator('#appCategory').select_option(label='Koszulki bawełniane'); page.wait_for_timeout(500)
  page.locator('#appProduct').select_option(label='Basic 160 g'); page.wait_for_selector('.d24-malfini-title',timeout=6000)

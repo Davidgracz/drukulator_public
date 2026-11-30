@@ -27,7 +27,7 @@ with sync_playwright() as p:
     page.wait_for_selector('#homeProductSearch',timeout=16000)
 
     def open_product(name):
-        page.locator('nav#navigation button[data-page="%s"]'%name).first.evaluate('(b)=>b.click()')
+        page.locator('nav#navigation [data-page="%s"]'%name).first.evaluate('(b)=>b.click()')
         page.wait_for_timeout(280)
 
     def select(id, value):

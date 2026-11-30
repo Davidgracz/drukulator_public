@@ -19,3 +19,7 @@ window.D24_PAGE_ROUTES = {
   "Obrazy na płótnie": { path: "obrazy-na-plotnie/", title: "Obrazy na płótnie ze zdjęcia Szczecin – cena | Druk24" },
   "Śluby, wesela i imprezy": { path: "sluby-i-wesela/", title: "Zaproszenia ślubne i dekoracje weselne Szczecin | Druk24" }
 };
+window.D24_TOOL_ROUTES = {
+  "baner": { page: "Folie i banery 24h", path: "generator-banerow/", title: "Generator banerów online – zaprojektuj baner | Druk24 Szczecin" },
+  "wizytowka": { page: "Wizytówki 24h", path: "generator-wizytowek/", title: "Generator wizytówek online – zaprojektuj wizytówkę | Druk24" }
+};

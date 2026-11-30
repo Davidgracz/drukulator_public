@@ -28,7 +28,7 @@ with sync_playwright() as p:
  def setv(sel,val):
   page.evaluate("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))}",[sel,val]); page.wait_for_timeout(450)
  def open_page(name):
-  page.locator(f'nav#navigation button[data-page="{name}"]').first.evaluate('(b)=>b.click()'); page.wait_for_timeout(700)
+  page.locator(f'nav#navigation [data-page="{name}"]').first.evaluate('(b)=>b.click()'); page.wait_for_timeout(700)
  def price_tiles(): return page.locator('#content .field .d24-smart-choice:has(.d24-config-price)').all_inner_texts()
  def check_no_signs(tag):
   tx=page.evaluate("document.querySelector('#content').innerText")

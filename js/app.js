@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.30v";
+  const VERSION = "0.26.31v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -74,6 +74,7 @@
   };
 
   const state = {
+    tool: null, // otwarta podstrona generatora ("baner" / "wizytowka"), patrz TOOL_ROUTES
     basePrices: null,
     prices: null,
     baseSearchTerms: null,
@@ -2451,8 +2452,10 @@
       // 0.26.29v: wejście prosto na podstronę produktu otwiera od razu jego kalkulator
       const startPage = document.documentElement.dataset.startPage;
       if (startPage && isPublicPage(startPage)) state.page = startPage;
+      state.tool = document.documentElement.dataset.startTool || null;
       renderNavigation();
       renderCurrentPage();
+      if (state.tool) openTool(state.tool);
       renderCart();
       analyticsStartSession();
       if (sharedQuoteLoaded) showToast("Wczytano zapisaną zamówienie");
@@ -3042,10 +3045,11 @@
       if (name === state.page) classes.push("active");
       if (hasSearch && matchedPages.has(name)) classes.push("search-match");
       if (hasSearch && !matchedPages.has(name)) classes.push("search-dim");
-      return `<button class="${classes.join(" ")}" data-page="${esc(name)}">${format24hLabel(name)}</button>`;
+      const current = name === state.page ? ' aria-current="page"' : "";
+      return `<a class="${classes.join(" ")}" href="${esc(pageHref(name))}" data-page="${esc(name)}"${current}>${format24hLabel(name)}</a>`;
     };
 
-    const startButton = `<button class="nav-button nav-button--home${state.page === "Start" ? " active" : ""}" data-page="Start"><span aria-hidden="true">⌂</span> Start</button>`;
+    const startButton = `<a class="nav-button nav-button--home${state.page === "Start" ? " active" : ""}" href="${esc(pageHref("Start"))}" data-page="Start"${state.page === "Start" ? ' aria-current="page"' : ""}><span aria-hidden="true">⌂</span> Start</a>`;
     const groups = NAV_GROUPS.map((group, index) => {
       const relevantPages = group.pages.filter(name => pages.some(([pageName]) => pageName === name));
       const containsActive = relevantPages.includes(state.page);
@@ -3060,14 +3064,28 @@
     navigation.innerHTML = startButton + groups;
     renderProductSearchResults(matches);
 
-    navigation.querySelectorAll("[data-page]").forEach(button => button.addEventListener("click", () => {
-      navigateToPage(button.dataset.page);
+    navigation.querySelectorAll("[data-page]").forEach(link => link.addEventListener("click", event => {
+      if (!isPlainClick(event)) return;
+      event.preventDefault();
+      navigateToPage(link.dataset.page);
     }));
   }
 
-  function navigateToPage(pageName) {
+  // 0.26.31v: menu i kafelki to zwykłe linki, żeby wyszukiwarka widziała adresy produktów.
+  // Zwykłe kliknięcie przełącza produkt bez przeładowania; Ctrl/⌘/środkowy przycisk otwierają nową kartę.
+  function pageHref(name) {
+    const route = PAGE_ROUTES[name];
+    return (route ? APP_DIR + route.path : APP_DIR) || "./";
+  }
+
+  function isPlainClick(event) {
+    return event.button === 0 && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+  }
+
+  function navigateToPage(pageName, toolId = null) {
     if (!pages.some(([name]) => name === pageName) || ADMIN_PAGE_NAMES.has(pageName)) return;
     state.page = pageName;
+    state.tool = toolId;
     state.searchQuery = "";
     if (productSearch) productSearch.value = "";
     analyticsTrack("page_view", { page: pageName });
@@ -3081,6 +3099,8 @@
   // HOME_TITLE musi być taki sam jak <title> w index.html.
   const HOME_TITLE = "Kalkulator druku online – wizytówki, ulotki, banery | Druk24 Szczecin";
   const PAGE_ROUTES = window.D24_PAGE_ROUTES || {};
+  // 0.26.31v: generatory mają własne adresy (generator-banerow/, generator-wizytowek/).
+  const TOOL_ROUTES = window.D24_TOOL_ROUTES || {};
   // Katalog aplikacji (np. /drukulator/) trzeba zamrozić w <base> ZANIM adres się zmieni,
   // inaczej data/prices.json, send-order.php itd. byłyby szukane w podfolderze.
   // Poza http(s) (np. testy z set_content) adresów nie ruszamy.
@@ -3097,15 +3117,19 @@
   const HOME_PATH = APP_DIR && window.location.pathname === `${APP_DIR}index.html` ? window.location.pathname : APP_DIR;
 
   function syncAddress() {
+    // Adres generatora obowiązuje tylko na jego produkcie; przejście gdzie indziej go kasuje.
+    const tool = TOOL_ROUTES[state.tool]?.page === state.page ? TOOL_ROUTES[state.tool] : null;
+    if (!tool) state.tool = null;
+    const introKey = tool ? `tool:${state.tool}` : state.page;
     document.querySelectorAll("[data-route-intro]").forEach(element => {
-      element.hidden = element.dataset.routeIntro !== state.page;
+      element.hidden = element.dataset.routeIntro !== introKey;
     });
     // Bez listy adresów (nie wgrany seo-routes.js) adresu nie ruszamy.
     if (!APP_DIR || !Object.keys(PAGE_ROUTES).length) return;
-    const route = PAGE_ROUTES[state.page];
+    const route = tool || PAGE_ROUTES[state.page];
     const target = APP_DIR + (route ? route.path : "");
     const current = window.location.pathname.replace(/index\.html$/, "");
-    const entry = { d24Page: state.page };
+    const entry = { d24Page: state.page, d24Tool: state.tool };
     if (current === target) window.history.replaceState(entry, "");
     else window.history.pushState(entry, "", route ? target : HOME_PATH);
     document.title = route ? route.title : HOME_TITLE;
@@ -3119,23 +3143,46 @@
 
   // Link z # (skip link) tworzy nowy wpis w historii bez stanu — dopisujemy go, żeby „Wstecz” wiedziało, co pokazać.
   window.addEventListener("hashchange", () => {
-    if (APP_DIR) window.history.replaceState({ d24Page: state.page }, "");
+    if (APP_DIR) window.history.replaceState({ d24Page: state.page, d24Tool: state.tool }, "");
   });
 
   // Linki do kalkulatorów (stopka, „Zobacz też”) są zwykłymi adresami dla Google, ale klikane
   // przełączają produkt bez przeładowania, więc nie giną np. wybrane już pliki do zamówienia.
   document.addEventListener("click", event => {
-    const link = event.target.closest?.("a[data-route-link]");
-    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (!APP_DIR || !state.prices || !isPublicPage(link.dataset.routeLink)) return;
+    const link = event.target.closest?.("a[data-route-link], a[data-route-tool]");
+    if (!link || !isPlainClick(event)) return;
+    const toolId = link.dataset.routeTool || null;
+    const pageName = toolId ? TOOL_ROUTES[toolId]?.page : link.dataset.routeLink;
+    if (!APP_DIR || !state.prices || !isPublicPage(pageName)) return;
     event.preventDefault();
-    navigateToPage(link.dataset.routeLink);
+    if (toolId && pageName === state.page) {
+      // ten sam produkt: nie przerysowujemy formularza, żeby nie zgubić wpisanych wartości
+      state.tool = toolId;
+      syncAddress();
+    } else navigateToPage(pageName, toolId);
+    if (toolId) openTool(toolId);
   });
+
+  // Okno generatora otwiera się samo po wejściu na jego adres albo kliknięciu linku do generatora.
+  function openTool(toolId) {
+    const run = () => window.setTimeout(() => {
+      if (state.tool !== toolId) return; // w międzyczasie przejście gdzie indziej
+      (toolId === "baner" ? window.Druk24BannerSimple : window.Druk24CardSimple)?.open();
+    }, 60); // po tym, jak moduł generatora dołoży swój panel pod formularzem
+    // Skrypty generatorów ładują się po app.js — poczekaj, aż będą.
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true });
+    else run();
+  }
 
   // Przyciski „Wstecz” / „Dalej” w przeglądarce.
   window.addEventListener("popstate", event => {
     const pageName = event.state?.d24Page;
-    if (!state.prices || !pageName || pageName === state.page || !isPublicPage(pageName)) return;
+    const toolId = event.state?.d24Tool || null;
+    if (!state.prices || !pageName || (pageName === state.page && toolId === state.tool) || !isPublicPage(pageName)) return;
+    // okno generatora nie może zostać otwarte nad inną stroną
+    document.querySelectorAll("dialog.d24bgs-dialog[open], dialog.d24cg-dialog[open]").forEach(dialog => dialog.close());
+    state.tool = toolId;
+    if (pageName === state.page) { syncAddress(); return; }
     state.page = pageName;
     renderNavigation();
     renderCurrentPage();
@@ -3909,11 +3956,11 @@
       ["Branżowe", ["Restauracje, hotele", "Śluby, wesela i imprezy", "Nieruchomości"]]
     ];
     const tile = (name, featured = false) => `
-      <button class="home-product-tile${featured ? " home-product-tile--featured" : ""}" type="button" data-home-page="${esc(name)}">
+      <a class="home-product-tile${featured ? " home-product-tile--featured" : ""}" href="${esc(pageHref(name))}" data-home-page="${esc(name)}">
         <span class="home-product-tile__icon" aria-hidden="true">${tileIcons[name] || fallbackIcon}</span>
         <span class="home-product-tile__content"><strong>${format24hLabel(name)}</strong><span>${esc(productMeta[name] || "Przejdź do koszyka")}</span></span>
         <span class="home-product-tile__arrow" aria-hidden="true">→</span>
-      </button>`;
+      </a>`;
     const popularTiles = popularNames.map(name => tile(name, true)).join("");
     const groupedTiles = groupDefs.map(([label, names]) => `
       <section class="home-category-group">
@@ -3991,7 +4038,11 @@
         <div><strong>Bez obowiązku zapłaty</strong><span>Zamówienie wymaga akceptacji drukarni</span></div>
       </section>`;
 
-    content.querySelectorAll("[data-home-page]").forEach(button => button.addEventListener("click", () => navigateToPage(button.dataset.homePage)));
+    content.querySelectorAll("[data-home-page]").forEach(link => link.addEventListener("click", event => {
+      if (!isPlainClick(event)) return;
+      event.preventDefault();
+      navigateToPage(link.dataset.homePage);
+    }));
 
     const homeSearch = document.getElementById("homeProductSearch");
     const homeResults = document.getElementById("homeSearchResults");

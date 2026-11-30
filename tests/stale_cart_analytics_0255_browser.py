@@ -45,7 +45,7 @@ def events(page,name=None):
     out=[json.loads(x) for x in raw]
     return [e for e in out if name is None or e['event']==name]
 def go(page,name):
-    page.evaluate("(n)=>document.querySelector('button.nav-button[data-page=\"'+n+'\"]').click()",name); page.wait_for_timeout(500)
+    page.evaluate("(n)=>document.querySelector('.nav-button[data-page=\"'+n+'\"]').click()",name); page.wait_for_timeout(500)
 def cart(page): return json.loads(page.evaluate("localStorage.getItem('drukulator_cart')") or '[]')
 def fill_order(page):
     page.locator('#orderName').fill('Jan Test'); page.locator('#orderEmail').fill('jan@example.com')

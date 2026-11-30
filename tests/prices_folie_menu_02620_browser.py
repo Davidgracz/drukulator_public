@@ -27,7 +27,7 @@ def boot(browser,width=1300,lang=None):
     if lang: page.evaluate('l=>window.DrukulatorI18n.setLanguage(l)',lang); page.wait_for_timeout(400)
     return page,errors
 def go(page,name):
-    page.locator(f'nav#navigation button[data-page="{name}"]').evaluate('(b)=>b.click()'); page.wait_for_timeout(400)
+    page.locator(f'nav#navigation [data-page="{name}"]').evaluate('(b)=>b.click()'); page.wait_for_timeout(400)
 def setv(page,sel,v):
     page.locator(sel).evaluate('(el,v)=>{el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}',str(v))
     page.wait_for_timeout(200)

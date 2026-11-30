@@ -26,7 +26,7 @@ with sync_playwright() as p:
  def setv(sel,val):
   page.evaluate("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))}",[sel,val])
  def open_page(name):
-  page.locator(f'nav#navigation button[data-page="{name}"]').first.evaluate('(b)=>b.click()')
+  page.locator(f'nav#navigation [data-page="{name}"]').first.evaluate('(b)=>b.click()')
   page.wait_for_timeout(600)
  tiles=lambda sel: page.locator(sel).all_inner_texts()
  fmt_prices=lambda: [t.split('\n')[-1] for t in page.locator('.field:has(#posterFormat) .d24-smart-choice').all_inner_texts()]
