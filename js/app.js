@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.28v";
+  const VERSION = "0.26.29v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -2448,6 +2448,9 @@
       }
 
       const sharedQuoteLoaded = await loadSharedQuoteFromUrl();
+      // 0.26.29v: wejście prosto na podstronę produktu otwiera od razu jego kalkulator
+      const startPage = document.documentElement.dataset.startPage;
+      if (startPage && isPublicPage(startPage)) state.page = startPage;
       renderNavigation();
       renderCurrentPage();
       renderCart();
@@ -3073,6 +3076,61 @@
     sidebar.classList.remove("open");
   }
 
+  // 0.26.29v: własne adresy produktów dla wyszukiwarek (na próbę tylko wizytówki).
+  // Tytuły muszą być takie same jak <title> w index.html i w pliku podstrony.
+  const HOME_TITLE = "Kalkulator druku online – wizytówki, ulotki, banery | Druk24 Szczecin";
+  const PAGE_ROUTES = {
+    "Wizytówki 24h": { path: "wizytowki/", title: "Wizytówki Szczecin – kalkulator cen i zamówienie online | Druk24" }
+  };
+  // Katalog aplikacji (np. /drukulator/) trzeba zamrozić w <base> ZANIM adres się zmieni,
+  // inaczej data/prices.json, send-order.php itd. byłyby szukane w podfolderze.
+  // Poza http(s) (np. testy z set_content) adresów nie ruszamy.
+  const APP_DIR = (() => {
+    if (!/^https?:$/.test(window.location.protocol)) return "";
+    const dir = new URL("./", document.baseURI).pathname;
+    let base = document.querySelector("base");
+    if (!base) { base = document.createElement("base"); document.head.prepend(base); }
+    base.setAttribute("href", dir);
+    return dir;
+  })();
+
+  // Kto wszedł przez index.html, wraca na index.html (nie zmieniamy mu formy adresu).
+  const HOME_PATH = APP_DIR && window.location.pathname === `${APP_DIR}index.html` ? window.location.pathname : APP_DIR;
+
+  function syncAddress() {
+    document.querySelectorAll("[data-route-intro]").forEach(element => {
+      element.hidden = element.dataset.routeIntro !== state.page;
+    });
+    if (!APP_DIR) return;
+    const route = PAGE_ROUTES[state.page];
+    const target = APP_DIR + (route ? route.path : "");
+    const current = window.location.pathname.replace(/index\.html$/, "");
+    const entry = { d24Page: state.page };
+    if (current === target) window.history.replaceState(entry, "");
+    else window.history.pushState(entry, "", route ? target : HOME_PATH);
+    document.title = route ? route.title : HOME_TITLE;
+    // Z <base> sam "#content" wskazywałby na katalog aplikacji i przeładowałby podstronę.
+    document.querySelector(".skip-link")?.setAttribute("href", `${window.location.pathname}${window.location.search}#content`);
+  }
+
+  function isPublicPage(pageName) {
+    return pages.some(([name]) => name === pageName) && !ADMIN_PAGE_NAMES.has(pageName);
+  }
+
+  // Link z # (skip link) tworzy nowy wpis w historii bez stanu — dopisujemy go, żeby „Wstecz” wiedziało, co pokazać.
+  window.addEventListener("hashchange", () => {
+    if (APP_DIR) window.history.replaceState({ d24Page: state.page }, "");
+  });
+
+  // Przyciski „Wstecz” / „Dalej” w przeglądarce.
+  window.addEventListener("popstate", event => {
+    const pageName = event.state?.d24Page;
+    if (!state.prices || !pageName || pageName === state.page || !isPublicPage(pageName)) return;
+    state.page = pageName;
+    renderNavigation();
+    renderCurrentPage();
+  });
+
   function renderCurrentPage() {
     const isHome = state.page === "Start";
     document.body.classList.toggle("is-home-page", isHome);
@@ -3085,6 +3143,7 @@
       applySmartQuotePreset(preset);
     }
     content.querySelectorAll("[data-breadcrumb-home]").forEach(button => button.addEventListener("click", () => navigateToPage("Start")));
+    syncAddress();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 

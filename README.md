@@ -4,13 +4,15 @@ Kalkulator cen druku online dla Druk24 Szczecin: wizytówki, ulotki, plakaty, ba
 obrazy na płótnie, odzież z nadrukiem i inne. Aplikacja działa w przeglądarce (czysty HTML/CSS/JS, bez kroku budowania)
 i jest osadzona w WordPressie pod adresem `/drukulator/`; zamówienia, wgrywanie plików i panel pracowników obsługują pliki PHP.
 
-**Bieżąca wersja: 0.26.28v** — zobacz `CHANGELOG_0.26.28v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
+**Bieżąca wersja: 0.26.29v** — zobacz `CHANGELOG_0.26.29v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
 
 ## Struktura
 
 | Ścieżka | Zawartość |
 |---|---|
 | `index.html` | Strona aplikacji; zasoby mają `?v=<wersja>` do odświeżania pamięci podręcznej |
+| `wizytowki/index.html` | Podstrona dla Google: kopia `index.html` z własnym tytułem, opisem i tekstem. Przy zmianie listy plików lub `?v=` popraw oba (pilnuje tego `tests/seo_wizytowki_02629_browser.py`) |
+| `sitemap.xml` | Mapa strony Drukulatora do Google Search Console |
 | `js/app.js` | Główna logika: strony produktów, koszyk, zamówienie |
 | `js/calculators.js` | Reguły liczenia cen (wszystkie ceny pochodzą z `data/prices.json`) |
 | `js/*.js` | Nakładki: formularze, podgląd produktu, podgląd 3D wizytówek (`card-3d-preview.js`), generator banerów (`banner-gen-*.js`, `banner-generator.js`), odzież Malfini, konfigurator, tłumaczenia (`i18n.js`) |

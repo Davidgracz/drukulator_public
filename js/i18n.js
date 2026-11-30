@@ -743,6 +743,7 @@
     "ZAMÓWIENIA ONLINE": "ONLINE ORDERS",
     "Zamów druk": "Order printing",
     "Zamów online": "Order online",
+    "Kalkulator wizytówek online": "Business card price calculator",
     "Dobierz produkt według zastosowania": "Pick a product by how you will use it",
     "Dobierz produkt do zastosowania": "Pick a product by how you will use it",
     "Nie wiem, czego potrzebuję": "I'm not sure what I need",
