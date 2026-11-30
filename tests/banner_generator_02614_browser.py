@@ -85,10 +85,12 @@ with sync_playwright() as p:
     ctx.route(re.compile(r'googletagmanager|fonts\.g'), lambda r: r.abort())
     # od 0.26.19v pełny generator jest wyłączony w index.html (skrypt w komentarzu) — na potrzeby tego testu włączamy go z powrotem
     def _enable_profi(route):
-        body = (root / 'index.html').read_text(encoding='utf-8')
+        # od 0.26.30v odświeżenie może trafić na podstronę produktu (np. banery-i-folie/) — ją też podmieniamy
+        path = route.request.url.split('?')[0].split('#')[0].split('/', 3)[3]
+        body = (root / (path if path.endswith('.html') else path + 'index.html')).read_text(encoding='utf-8')
         body = re.sub(r'<!--\s*(<script src="js/banner-generator\.js[^"]*"></script>)\s*-->', r'\1', body)
         route.fulfill(status=200, content_type='text/html; charset=utf-8', body=body)
-    ctx.route(re.compile(r'/index\.html(\?.*)?$'), _enable_profi)
+    ctx.route(re.compile(r'(/index\.html|:\d+/[a-z0-9-]+/)(\?.*)?$'), _enable_profi)
     page = ctx.new_page()
     errors = []
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not IGNORE.search(m.text) else None)

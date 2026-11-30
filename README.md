@@ -1,17 +1,18 @@
 # Drukulator (Druk24 Szczecin)
 
 Kalkulator cen druku online dla Druk24 Szczecin: wizytówki, ulotki, plakaty, banery, naklejki, roll-upy, PCV i pianki,
-obrazy na płótnie, odzież z nadrukiem i inne. Aplikacja działa w przeglądarce (czysty HTML/CSS/JS, bez kroku budowania)
+obrazy na płótnie, odzież z nadrukiem i inne. Aplikacja działa w przeglądarce (czysty HTML/CSS/JS; jedyny krok budowania to podstrony produktów, niżej)
 i jest osadzona w WordPressie pod adresem `/drukulator/`; zamówienia, wgrywanie plików i panel pracowników obsługują pliki PHP.
 
-**Bieżąca wersja: 0.26.29v** — zobacz `CHANGELOG_0.26.29v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
+**Bieżąca wersja: 0.26.30v** — zobacz `CHANGELOG_0.26.30v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
 
 ## Struktura
 
 | Ścieżka | Zawartość |
 |---|---|
 | `index.html` | Strona aplikacji; zasoby mają `?v=<wersja>` do odświeżania pamięci podręcznej |
-| `wizytowki/index.html` | Podstrona dla Google: kopia `index.html` z własnym tytułem, opisem i tekstem. Przy zmianie listy plików lub `?v=` popraw oba (pilnuje tego `tests/seo_wizytowki_02629_browser.py`) |
+| `<produkt>/index.html` | 18 podstron produktów dla Google (np. `wizytowki/`, `ulotki/`). **Nie edytuj ręcznie** — tworzy je `tools/build_seo_pages.py` |
+| `tools/build_seo_pages.py` | Teksty, tytuły i adresy podstron; generuje podstrony, `js/seo-routes.js`, `sitemap.xml` i listę linków w stopce (nie wgrywać na serwer) |
 | `sitemap.xml` | Mapa strony Drukulatora do Google Search Console |
 | `js/app.js` | Główna logika: strony produktów, koszyk, zamówienie |
 | `js/calculators.js` | Reguły liczenia cen (wszystkie ceny pochodzą z `data/prices.json`) |
@@ -21,6 +22,17 @@ i jest osadzona w WordPressie pod adresem `/drukulator/`; zamówienia, wgrywanie
 | `assets/` | Style, grafiki, instrukcje zdjęć produktów |
 | `*.php` | Backend (WordPress): `send-order.php`, `upload-files.php`, `save-prices.php`, panel pracowników, monitoring |
 | `tests/` | Testy (Playwright/Python i Node) |
+
+## Podstrony produktów
+
+Po każdej zmianie `index.html` (także samego numeru `?v=`) albo tekstów:
+
+```bash
+python3 tools/build_seo_pages.py
+```
+
+Potem wgraj na serwer `index.html`, wszystkie foldery podstron, `js/seo-routes.js` i `sitemap.xml`. Świeżość podstron sprawdza
+`tests/seo_pages_02630_browser.py`.
 
 ## Testy
 

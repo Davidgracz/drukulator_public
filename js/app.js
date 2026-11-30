@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.29v";
+  const VERSION = "0.26.30v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -3076,12 +3076,11 @@
     sidebar.classList.remove("open");
   }
 
-  // 0.26.29v: własne adresy produktów dla wyszukiwarek (na próbę tylko wizytówki).
-  // Tytuły muszą być takie same jak <title> w index.html i w pliku podstrony.
+  // 0.26.29v: własne adresy produktów dla wyszukiwarek.
+  // 0.26.30v: wszystkie produkty; lista adresów i tytułów jest w js/seo-routes.js (tools/build_seo_pages.py).
+  // HOME_TITLE musi być taki sam jak <title> w index.html.
   const HOME_TITLE = "Kalkulator druku online – wizytówki, ulotki, banery | Druk24 Szczecin";
-  const PAGE_ROUTES = {
-    "Wizytówki 24h": { path: "wizytowki/", title: "Wizytówki Szczecin – kalkulator cen i zamówienie online | Druk24" }
-  };
+  const PAGE_ROUTES = window.D24_PAGE_ROUTES || {};
   // Katalog aplikacji (np. /drukulator/) trzeba zamrozić w <base> ZANIM adres się zmieni,
   // inaczej data/prices.json, send-order.php itd. byłyby szukane w podfolderze.
   // Poza http(s) (np. testy z set_content) adresów nie ruszamy.
@@ -3101,7 +3100,8 @@
     document.querySelectorAll("[data-route-intro]").forEach(element => {
       element.hidden = element.dataset.routeIntro !== state.page;
     });
-    if (!APP_DIR) return;
+    // Bez listy adresów (nie wgrany seo-routes.js) adresu nie ruszamy.
+    if (!APP_DIR || !Object.keys(PAGE_ROUTES).length) return;
     const route = PAGE_ROUTES[state.page];
     const target = APP_DIR + (route ? route.path : "");
     const current = window.location.pathname.replace(/index\.html$/, "");
@@ -3120,6 +3120,16 @@
   // Link z # (skip link) tworzy nowy wpis w historii bez stanu — dopisujemy go, żeby „Wstecz” wiedziało, co pokazać.
   window.addEventListener("hashchange", () => {
     if (APP_DIR) window.history.replaceState({ d24Page: state.page }, "");
+  });
+
+  // Linki do kalkulatorów (stopka, „Zobacz też”) są zwykłymi adresami dla Google, ale klikane
+  // przełączają produkt bez przeładowania, więc nie giną np. wybrane już pliki do zamówienia.
+  document.addEventListener("click", event => {
+    const link = event.target.closest?.("a[data-route-link]");
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!APP_DIR || !state.prices || !isPublicPage(link.dataset.routeLink)) return;
+    event.preventDefault();
+    navigateToPage(link.dataset.routeLink);
   });
 
   // Przyciski „Wstecz” / „Dalej” w przeglądarce.
