@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.31v";
+  const VERSION = "0.26.32v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -4955,7 +4955,7 @@
       const files = window.Druk24CardSimple?.getAttachFiles?.() || [], persons = cardPersons();
       const price = cardTeamPrice(C.calculateBusinessCards(state.prices, print.value, finish.value, Number(qty.value), sides.value));
       const nakład = persons > 1 ? `${qty.value} szt. × ${persons} os. = ${Number(qty.value) * persons} szt.` : `${qty.value} szt.`;
-      showQuote({ title: "Wizytówki 24h", description: `${value("bcFormat")}, druk ${print.value.toLowerCase()}, ${finish.value}, ${sides.value.toLowerCase()}, ${persons > 1 ? `${persons} os. po ${qty.value} szt.` : `${qty.value} szt.`}`, price, details: [["Format", value("bcFormat")], ["Nakład", nakład], ...(persons > 1 ? [["Zespół", `${persons} osób (karta każdej osoby w pliku PDF)`]] : []), ...(files.length ? [["Projekt", "z generatora wizytówek (PDF można wczytać ponownie w generatorze)"]] : [])], files });   // 0.26.24v: projekt z generatora wizytówek (PDF ze spadem), jeśli klient go dołączył
+      showQuote({ title: "Wizytówki 24h", description: `${value("bcFormat")}, druk ${print.value.toLowerCase()}, ${finish.value}, ${sides.value.toLowerCase()}, ${persons > 1 ? `${persons} os. po ${qty.value} szt.` : `${qty.value} szt.`}`, price, details: [["Format", value("bcFormat")], ["Nakład", nakład], ...(persons > 1 ? [["Zespół", `${persons} osób (karta każdej osoby w pliku PDF)`]] : []), ...(files.length ? [["Projekt", "z generatora wizytówek"]] : [])], files });   // 0.26.24v: projekt z generatora wizytówek (PDF ze spadem), jeśli klient go dołączył
     } catch (e) { setResultError(e); } });
   }
 

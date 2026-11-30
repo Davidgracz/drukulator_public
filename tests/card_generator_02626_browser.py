@@ -1,5 +1,5 @@
-"""0.26.26v: generator wizytówek (Wizytówki 24h) w modelu „jak zaawansowany generator banerów”: panel pod formularzem + okno edytora (format / orientacja / zadruk zmieniają
-formularz), 12 układów awersu, 18 palet + własny kolor tekstu / akcentu / tła z przyciskiem ↺, 7 osobnych układów rewersu (marka, kolorowy pas, ramka, duży QR, dane,
+"""0.26.26v (zaktualizowany do 0.26.32v): generator wizytówek (Wizytówki 24h) w modelu „jak zaawansowany generator banerów”: panel pod formularzem + okno edytora (format / orientacja / zadruk zmieniają
+formularz), 12 układów awersu, 18 palet + własny kolor tekstu / akcentu / tła z jednym przyciskiem ↺, 7 osobnych układów rewersu (marka, kolorowy pas, ramka, duży QR, dane,
 lista usług z punktorami, notatki) z wyborem tła rewersu, krój pisma, dane, logo (z białą płytką pod ciemnym logo na ciemnym tle), kod QR, PDF ze spadem 1,5 mm (MediaBox = format + spad, TrimBox =
 format netto, 1 albo 2 strony, 600 dpi), „Użyj w zamówieniu” → koszyk, „Zobacz w 3D”, ocena (najmniejszy tekst w pt, dpi logo, moduł QR), migracja zapisu z 0.26.26v, EN, telefon.
 Bez eksportu (nie ma pobierania).
@@ -121,7 +121,7 @@ with sync_playwright() as p:
     check('wizytówki: generator tuż pod formularzem, podgląd 3D zaraz pod nim', 'd24cg-entry' in kids[gi + 1] and 'd24c3-panel' in kids[gi + 2], str(kids[gi:gi + 3]))
     check('wizytówki: jeden panel, widoczny, z miniaturą i przyciskiem', page.locator(ENTRY).count() == 1 and page.locator(ENTRY).is_visible() and page.locator(f'{ENTRY} canvas').count() == 1)
     check('wizytówki: panel banerów się nie pojawia', page.locator('.d24bgs-entry:not(.d24cg-entry)').count() == 0)
-    check('wizytówki: wersja 0.26.26v', page.locator('#versionLabel').inner_text() == '0.26.26v')
+    check('wizytówki: wersja w stopce zgodna z js/app.js', page.locator('#versionLabel').inner_text() == re.search(r'const VERSION = "([^"]+)"', (root / 'js/app.js').read_text(encoding='utf-8')).group(1))
     for name in ('Ulotki 24h', 'Plakaty 24h', 'Folie i banery 24h', 'Druk cyfrowy i ksero 24h'):
         goto_page(page, name)
         check(f'{name}: bez generatora wizytówek', page.locator(ENTRY).count() == 0)
@@ -141,7 +141,7 @@ with sync_playwright() as p:
     check('okno otwarte, okno banerów nie istnieje', page.evaluate(f"document.querySelector('{DLG}').open") and page.locator('dialog.d24bgs-dialog').count() == 0)
     check('widoczne: 2 formaty, 12 układów awersu, 7 układów rewersu, 18 palet, 4 kroje', page.locator(f'{DLG} [data-format]').count() == 2 and page.locator(f'{DLG} [data-layout]').count() == 12
           and page.locator(f'{DLG} [data-blayout]').count() == 7 and page.locator(f'{DLG} [data-pal]').count() == 18 and page.locator(f'{DLG} [data-font]').count() == 4)
-    check('kolory własne: tekst, akcent, tło (3 pola + 3 przyciski ↺)', page.locator(f'{DLG} input[data-clr]').count() == 3 and page.locator(f'{DLG} [data-clear]').count() == 3)
+    check('kolory własne: tekst, akcent, tło (3 pola + jeden przycisk ↺)', page.locator(f'{DLG} input[data-clr]').count() == 3 and page.locator(f'{DLG} [data-clear]').count() == 1)
     check('nie ma już starych kontrolek (12 próbek koloru, wybór tła papieru)', page.locator(f'{DLG} [data-color]').count() == 0 and page.locator(f'{DLG} [data-paper]').count() == 0)
     check('jednostronne: widoczny tylko awers, w sekcji rewersu informacja i przycisk „Dodaj rewers” (bez układów rewersu)', page.locator(f'{DLG} [data-fig=front]').is_visible() and not page.locator(f'{DLG} [data-fig=back]').is_visible()
           and page.locator(f'{DLG} [data-backoff]').is_visible() and page.locator(f'{DLG} [data-act=two-sided]').is_visible() and not page.locator(f'{DLG} [data-backbody]').is_visible())
@@ -181,7 +181,7 @@ with sync_playwright() as p:
     set_state(page, {**REAL, **NAVY, 'layout': 'bar', 'orient': 'landscape'})
     check('układ „pasek”: pasek w kolorze akcentu z lewej, reszta biała', pix(page, 'front', 2, 25) == '#0f2747' and pix(page, 'front', 70, 45) == '#ffffff', f'{pix(page, "front", 2, 25)} {pix(page, "front", 70, 45)}')
     check('pasek wchodzi w spad (kolor także poza polem netto)', page.evaluate("""() => { const c = document.createElement('canvas'); Druk24CardSimple.render(c, 'front'); const d = c.getContext('2d').getImageData(2, 300, 1, 1).data; return '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join(''); }""") == '#0f2747')
-    set_state(page, {'layout': 'band'}); check('układ „kolorowy nagłówek”: góra w kolorze, dół biały', pix(page, 'front', 45, 2) == '#0f2747' and pix(page, 'front', 85, 46) == '#ffffff')
+    set_state(page, {'layout': 'band'}); check('układ „duży nagłówek”: góra w kolorze, dół biały', pix(page, 'front', 45, 2) == '#0f2747' and pix(page, 'front', 85, 46) == '#ffffff')
     set_state(page, {'layout': 'split', 'company': 'Fala'}); check('układ „podział”: lewy panel w kolorze, prawa biała', pix(page, 'front', 3, 3) == '#0f2747' and pix(page, 'front', 85, 3) == '#ffffff')
     set_state(page, {**REAL, 'layout': 'corner'}); check('układ „narożnik”: trójkąt w prawym dolnym rogu', pix(page, 'front', 88.5, 48.5) == '#0f2747' and pix(page, 'front', 88.5, 2) == '#ffffff')
     set_state(page, {'layout': 'center'}); check('układ „wyśrodkowana”: białe tło', pix(page, 'front', 1, 1) == '#ffffff')
@@ -222,12 +222,12 @@ with sync_playwright() as p:
     check('wybór palety zeruje własne kolory', st['custom'] == NOCUSTOM, str(st['custom']))
     check('zaznaczenia widoczne (aria-pressed)', page.get_attribute(f'{DLG} [data-layout=split]', 'aria-pressed') == 'true' and page.get_attribute(f'{DLG} [data-pal=red-white]', 'aria-pressed') == 'true'
           and page.get_attribute(f'{DLG} [data-font=serif]', 'aria-pressed') == 'true')
-    check('pola kolorów pokazują kolory z palety (tekst biały, akcent biały, tło czerwone)', page.input_value(f'{DLG} [data-clr=text]') == '#ffffff' and page.input_value(f'{DLG} [data-clr=bg]') == '#d71920' and page.is_disabled(f'{DLG} [data-clear=bg]'))
+    check('pola kolorów pokazują kolory z palety (tekst biały, akcent biały, tło czerwone)', page.input_value(f'{DLG} [data-clr=text]') == '#ffffff' and page.input_value(f'{DLG} [data-clr=bg]') == '#d71920' and page.is_disabled(f'{DLG} [data-clear]'))
     page.evaluate("""() => { const i = document.querySelector('dialog.d24cg-dialog [data-clr=accent]'); i.value = '#ffd60a'; i.dispatchEvent(new Event('input', {bubbles: true})); }"""); page.wait_for_timeout(250)
-    check('własny kolor akcentu z pola koloru: zapisany w stanie, ↺ staje się aktywny', page.evaluate(f"{S}.getState().custom.accent") == '#ffd60a' and not page.is_disabled(f'{DLG} [data-clear=accent]'))
+    check('własny kolor akcentu z pola koloru: zapisany w stanie, ↺ staje się aktywny', page.evaluate(f"{S}.getState().custom.accent") == '#ffd60a' and not page.is_disabled(f'{DLG} [data-clear]'))
     set_state(page, {'layout': 'bar'}); check('własny akcent widać na wizytówce (pasek)', pix(page, 'front', 2, 25) == '#ffd60a', pix(page, 'front', 2, 25))
-    page.click(f'{DLG} [data-clear=accent]'); page.wait_for_timeout(250)
-    check('↺ przywraca kolor z palety (akcent biały)', page.evaluate(f"{S}.getState().custom.accent") == '' and pix(page, 'front', 2, 25) == '#ffffff' and page.is_disabled(f'{DLG} [data-clear=accent]'))
+    page.click(f'{DLG} [data-clear]'); page.wait_for_timeout(250)
+    check('↺ przywraca kolor z palety (akcent biały)', page.evaluate(f"{S}.getState().custom.accent") == '' and pix(page, 'front', 2, 25) == '#ffffff' and page.is_disabled(f'{DLG} [data-clear]'))
     # stary zapis (0.26.24v: color + paper + back) zamienia się na paletę i kolory własne
     set_state(page, {'paper': 'dark', 'color': '#ffd60a', 'layout': 'bar', 'back': 'white'})
     st = page.evaluate(f"{S}.getState()")

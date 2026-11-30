@@ -6,7 +6,7 @@
  * układ awersu (12 gotowych), kolory (18 palet jak w generatorze banerów + własny kolor tekstu, akcentu
  * i tła z przyciskiem „↺ wróć do palety”) i krój pisma, dane osoby i firmy, logo, rewers (7 osobnych układów — w tym lista usług z punktorami —, tło rewersu, hasło, kod QR)
  * oraz „Użyj w zamówieniu”. Zespół: lista osób (imię; stanowisko; telefon; e-mail) → PDF z kartą każdej osoby, cena = osoby × cena nakładu (app.js).
- * PDF niesie też cały projekt (strumień /D24Project), który „Wczytaj projekt z PDF” przywraca do edycji.
+ * PDF niesie też cały projekt (strumień /D24Project); przywraca go importProjectFile (w oknie nie ma na to przycisku od 0.26.32v).
  * Wizytówka powstaje w mm: format netto z formularza (90 × 50 albo 85 × 55 mm, poziomo lub pionowo) + spad 1,5 mm z każdej strony,
  * tekst trzymany jest w polu bezpiecznym (min. 4 mm od krawędzi cięcia). PDF ma tyle stron, ile stron zadruku (1 albo 2), MediaBox = format
  * ze spadem, TrimBox = format netto, obrazy 600 dpi.
@@ -41,7 +41,7 @@
   const FONT_IDS = ['modern', 'serif', 'condensed', 'round'];
   const OLD_PAPERS = ['white', 'accent', 'dark'];     // stary model (do 0.26.24v): kolor akcentu + rodzaj tła — przy wczytaniu zamieniany na paletę i kolory własne
   const LAYOUT_NAMES = {
-    bar: ['Pasek z boku', 'Side bar'], top: ['Górny pasek', 'Top bar'], band: ['Kolorowy nagłówek', 'Colour header'], bottom: ['Dolny pasek', 'Bottom band'],
+    bar: ['Pasek z boku', 'Side bar'], top: ['Górny pasek', 'Top bar'], band: ['Duży nagłówek', 'Big header'], bottom: ['Dolny pasek', 'Bottom band'],
     split: ['Podział', 'Split'], diagonal: ['Ukośny panel', 'Diagonal panel'], center: ['Wyśrodkowana', 'Centred'], minimal: ['Minimalistyczna', 'Minimal'],
     corner: ['Narożnik', 'Corner'], frame: ['Ramka', 'Frame'], badge: ['Znak i dane', 'Mark + details'], columns: ['Dwie kolumny', 'Two columns']
   };
@@ -97,7 +97,7 @@
   // ---------- stan ----------
   const fresh = () => {
     const d = SAMPLES[isEn() ? 'en' : 'pl'];
-    return { pal: 'white-blue', custom: { text: '', accent: '', bg: '' }, layout: 'bar', font: 'modern', orient: 'landscape', backLayout: 'brand', backBg: 'accent', qrOn: false, qrText: '', nameScale: 100, textScale: 100, servicesBullets: true, teamOn: false, team: d.team,
+    return { pal: 'white-blue', custom: { text: '', accent: '', bg: '' }, layout: 'bar', font: 'modern', orient: 'landscape', backLayout: 'brand', backBg: 'accent', qrOn: false, qrText: '', nameScale: 100, titleScale: 100, companyScale: 100, textScale: 100, servicesBullets: true, teamOn: false, team: d.team,
       servicesTitle: d.servicesTitle, services: d.services, name: d.name, title: d.title, company: d.company, phone: d.phone, email: d.email, web: d.web, address: d.address, tagline: d.tagline };
   };
   const data = fresh();
@@ -125,11 +125,14 @@
     if (typeof raw.servicesBullets === 'boolean') data.servicesBullets = raw.servicesBullets;
     if (typeof raw.teamOn === 'boolean') data.teamOn = raw.teamOn;
     if (typeof raw.qrText === 'string') data.qrText = raw.qrText.slice(0, LIM.qrText);
-    ['nameScale', 'textScale'].forEach(k => { const n = Number(raw[k]); if (raw[k] != null && Number.isFinite(n)) data[k] = clamp(Math.round(n), 60, 100); });
+    ['nameScale', 'titleScale', 'companyScale', 'textScale'].forEach(k => { const n = Number(raw[k]); if (raw[k] != null && Number.isFinite(n)) data[k] = clamp(Math.round(n), 60, 100); });
     TEXT_KEYS.forEach(k => { if (typeof raw[k] === 'string') { data[k] = raw[k].slice(0, LIM[k]); touched[k] = true; } });
   }
+  // zapisy sprzed 0.26.32v miały jeden suwak dla stanowiska, firmy i pozostałych danych — przejmują go wszystkie trzy
+  const upgradeScales = raw => (raw && typeof raw === 'object' && raw.textScale != null && raw.titleScale == null && raw.companyScale == null
+    ? { ...raw, titleScale: raw.textScale, companyScale: raw.textScale } : raw);
   function loadSaved() {
-    try { applyRaw(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { /* brak dostępu do pamięci przeglądarki — działamy bez zapisu */ }
+    try { applyRaw(upgradeScales(JSON.parse(localStorage.getItem(KEY) || 'null'))); } catch (e) { /* brak dostępu do pamięci przeglądarki — działamy bez zapisu */ }
     try { const u = localStorage.getItem(KEY_LOGO); if (u && /^data:image\//.test(u)) loadLogoUrl(u, '', false); } catch (e) { /* bez zapisu */ }
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* bez zapisu */ } }
@@ -326,10 +329,10 @@
 
   // ---------- bloki treści ----------
   function identitySpecs(c, p, o = {}) {
-    const F = fontSet(), sc = data.nameScale / 100, ts = data.textScale / 100;
+    const F = fontSet(), sc = data.nameScale / 100, ts = data.titleScale / 100, cs = data.companyScale / 100;
     const name = { role: 'name', text: c.name, font: F.head, size: 5.0, lh: 1.12, maxLines: 2, color: o.ink || p.ink, scale: sc };
     const title = { role: 'title', text: c.title, font: F.body, size: 2.9, lh: 1.2, maxLines: 2, color: o.muted || p.muted, scale: ts };
-    const company = { role: 'company', text: c.company, font: [F.head[0], 700], size: 2.6, lh: 1.2, maxLines: 2, em: 0.09, upper: true, color: o.accentText || p.accentText, scale: ts, gapBefore: o.companyFirst ? 0 : 2.2 };
+    const company = { role: 'company', text: c.company, font: [F.head[0], 700], size: 2.6, lh: 1.2, maxLines: 2, em: 0.09, upper: true, color: o.accentText || p.accentText, scale: cs, gapBefore: o.companyFirst ? 0 : 2.2 };
     return o.companyFirst ? [company, { ...name, gapBefore: 1.4 }, title] : [name, title, company];
   }
   // dane kontaktowe przyklejone do dołu pola (albo — mid — wyśrodkowane w pasie maxH nad yBottom); wszystkie wiersze mają ten sam rozmiar pisma.
@@ -344,7 +347,8 @@
     const cap = maxH || R.H - 2 * M;
     return flow(R, specs, x, yBottom - cap, w, align, cap, 1.0, mid ? 'middle' : 'bottom').h;
   }
-  const brandSpec = (c, p) => ({ role: 'brand', text: c.company || c.name, font: fontSet().head, size: 6.2, lh: 1.1, maxLines: 3, color: p.ink, scale: 1 });
+  // duży napis z nazwą firmy (rewers, kolorowy panel); bez firmy pokazuje imię i nazwisko — słucha wtedy suwaka nazwiska
+  const brandSpec = (c, p) => ({ role: 'brand', text: c.company || c.name, font: fontSet().head, size: 6.2, lh: 1.1, maxLines: 3, color: p.ink, scale: (c.company ? data.companyScale : data.nameScale) / 100 });
 
   // ---------- elementy wspólne ----------
   const initials = c => {
@@ -360,7 +364,7 @@
   function panelBrand(R, c, p, box) {
     if (c.logo) { drawLogoOn(R, c.logo, box, 'center', 'middle', p.accent); return false; }
     if (!c.company) return false;
-    flow(R, [{ ...brandSpec(c, p), text: c.company, color: p.onAccent, scale: 0.8 }], box.x, box.y, box.w, 'center', box.h, 1, 'middle');
+    flow(R, [{ ...brandSpec(c, p), text: c.company, color: p.onAccent, scale: 0.8 * data.companyScale / 100 }], box.x, box.y, box.w, 'center', box.h, 1, 'middle');
     return true;
   }
   // układy „pasek”, „górny pasek”, „narożnik”, „ramka”, „dolny pasek”: tożsamość u góry, kontakty na dole, logo w prawym górnym rogu (pionowo: nad nazwiskiem).
@@ -686,7 +690,8 @@
     const pdf = PDF.fromJpegPages({ pages, wMm: net.w, hMm: net.h, bleedMm: BLEED, title: ppl.length > 1 ? (data.company || 'Zespol') + ' - ' + ppl.length + ' osob' : (who || 'Wizytowka'), creator: 'Drukulator - generator wizytowek Druk24', project: projectBytes() });
     return { blob: new Blob([pdf.bytes], { type: 'application/pdf' }), name: base + '.pdf', pages: pages.length, persons: n };
   }
-  // wczytanie projektu z PDF zapisanego tym generatorem (obsługa poprawia projekt klienta; klient wraca do swojego zamówienia)
+  // wczytanie projektu z PDF zapisanego tym generatorem. Od 0.26.32v nie ma przycisku w oknie; zostaje w API (importProjectFile),
+  // a PDF nadal niesie projekt, więc przycisk można w razie potrzeby przywrócić.
   async function readProjectFile(file) {
     if (!file) return null;
     if (file.size > 60 * 1048576) throw new Error(tr('Plik jest za duży (maks. 60 MB).', 'The file is too large (max 60 MB).'));
@@ -700,7 +705,7 @@
   }
   function loadProject(o) {
     Object.assign(data, fresh()); TEXT_KEYS.forEach(k => { touched[k] = false; }); tplQr = false; teamIdx = 0;
-    applyRaw(o.data);
+    applyRaw(upgradeScales(o.data));
     if (o.form && typeof o.form === 'object') { setFormSelect('bcFormat', String(o.form.format || '')); setFormSelect('bcSides', String(o.form.sides || '')); }
     if (o.logo && /^data:image\/(png|jpe?g|webp|svg\+xml);base64,/i.test(String(o.logo.url || ''))) loadLogoUrl(String(o.logo.url), String(o.logo.name || '').slice(0, 80), true);
     else removeLogo();
@@ -821,10 +826,7 @@
     dlg.querySelectorAll('[data-blayout] canvas').forEach(cv => { renderSide(cv, 'back', { k, net, backLayout: cv.parentNode.dataset.blayout, demoQr: true }); });
     dlg.querySelectorAll('[data-tpl]').forEach(b => {
       const tp = TEMPLATES.find(x => x.id === b.dataset.tpl); if (!tp) return;
-      withData({ ...templatePatch(tp), qrOn: false }, () => {   // miniatura pokazuje szablon, nie bieżące ustawienie kodu QR klienta
-        renderSide(b.querySelector('.d24cg-tpl__f'), 'front', { k: 3.2, net });
-        renderSide(b.querySelector('.d24cg-tpl__b'), 'back', { k: 3.2, net, demoQr: true });
-      });
+      withData(templatePatch(tp), () => { renderSide(b.querySelector('canvas'), 'front', { k, net }); });
     });
   }
   function renderEntryThumb() {
@@ -871,11 +873,11 @@
     dlg.className = 'd24cg-dialog';
     dlg.setAttribute('aria-labelledby', 'd24cg-title');
     const pals = E.PALETTES.map(p => `<button type="button" data-pal="${p.id}" aria-pressed="false" title="${isEn() ? p.name.en : p.name.pl}" aria-label="${isEn() ? p.name.en : p.name.pl}" style="background:${p.bg1}"><i style="background:${p.accent}"></i><b style="color:${p.text}">A</b></button>`).join('');
-    const clr = (k, pl, en) => `<label class="d24bg-color"><span>${tr(pl, en)}</span><input type="color" data-clr="${k}"><button type="button" class="d24bg-mini" data-clear="${k}" title="${tr('Przywróć kolor z palety', 'Reset to palette colour')}" aria-label="${tr('Przywróć kolor z palety', 'Reset to palette colour')}">↺</button></label>`;
+    const clr = (k, pl, en, aria) => `<label class="d24cg-clr"><input type="color" data-clr="${k}" aria-label="${aria}"><i aria-hidden="true"></i><span aria-hidden="true">${tr(pl, en)}</span></label>`;
     const seg = (attr, items, label) => `<div class="d24bg-seg d24cg-seg" role="group" aria-label="${label}">${items.map(([k, pl, en]) => `<button type="button" ${attr}="${k}" aria-pressed="false">${tr(pl, en)}</button>`).join('')}</div>`;
     const thumbs = (attr, names) => Object.keys(names).map(id => `<button type="button" ${attr}="${id}" aria-pressed="false" title="${tr(names[id][0], names[id][1])}"><canvas aria-hidden="true"></canvas><span>${tr(names[id][0], names[id][1])}</span></button>`).join('');
     const layouts = thumbs('data-layout', LAYOUT_NAMES), blayouts = thumbs('data-blayout', BACK_NAMES);
-    const tpls = TEMPLATES.map(tp => `<button type="button" data-tpl="${tp.id}" aria-pressed="false" title="${tr(tp.name[0], tp.name[1])}"><span class="d24cg-tpl__stack"><canvas class="d24cg-tpl__f" aria-hidden="true"></canvas><canvas class="d24cg-tpl__b" aria-hidden="true"></canvas></span><span>${tr(tp.name[0], tp.name[1])}</span></button>`).join('');
+    const tpls = TEMPLATES.map(tp => `<button type="button" data-tpl="${tp.id}" aria-pressed="false" title="${tr(tp.name[0], tp.name[1])}"><canvas aria-hidden="true"></canvas><span>${tr(tp.name[0], tp.name[1])}</span></button>`).join('');
     const fonts = FONT_IDS.map(id => [id, E.FONTS[id].name.pl, E.FONTS[id].name.en]);
     const field = (k, pl, en) => `<label class="d24bgs-field"><span class="d24bgs-field__lbl">${tr(pl, en)}<small data-count="${k}"></small></span><input type="text" data-f="${k}" maxlength="${LIM[k]}" autocomplete="off" spellcheck="false"></label>`;
     const slider = (k, pl, en) => `<label class="d24bg-row"><span>${tr(pl, en)}</span><input type="range" data-s="${k}" min="60" max="100" step="1"><output data-out="${k}"></output></label>`;
@@ -905,15 +907,12 @@
           <section class="d24cg-sec"><h4>${tr('Gotowe wizytówki', 'Ready-made cards')}</h4>
             <div class="d24cg-tpls" role="group" aria-label="${tr('Gotowe wizytówki', 'Ready-made cards')}">${tpls}</div>
             <p class="d24cg-hint">${tr('Wybierz gotowy projekt (układ, kolory, krój i rewers), a potem wpisz swoje dane. Wszystko można jeszcze zmienić poniżej; Twoje własne teksty zostają.', 'Pick a ready design (layout, colours, typeface and back), then enter your details. You can still change everything below; your own texts stay.')}</p>
-            <div class="d24cg-import"><button type="button" class="d24bg-btn d24bg-btn--ghost" data-act="import">${tr('Wczytaj projekt z PDF', 'Load a design from PDF')}</button>
-              <input type="file" data-importfile accept=".pdf,application/pdf" hidden>
-              <span class="d24cg-hint">${tr('PDF zapisany w tym generatorze zawiera projekt: wczytasz go i poprawisz (np. literówkę).', 'A PDF saved by this generator contains the design: load it to edit it (e.g. fix a typo).')}</span></div>
           </section>
           <section class="d24cg-sec"><h4>${tr('Układ awersu', 'Front layout')}</h4><div class="d24cg-layouts" role="group" aria-label="${tr('Układ awersu', 'Front layout')}">${layouts}</div></section>
           <section class="d24cg-sec"><h4>${tr('Kolory i pismo', 'Colours and type')}</h4>
             <div class="d24bg-pals d24cg-pals" data-pals role="group" aria-label="${tr('Gotowe zestawy kolorów', 'Ready colour sets')}">${pals}</div>
-            <div class="d24bg-colors" data-colors>${clr('text', 'Kolor tekstu', 'Text colour')}${clr('accent', 'Kolor akcentu', 'Accent colour')}${clr('bg', 'Kolor tła', 'Background colour')}</div>
-            <p class="d24cg-hint">${tr('Wybierz gotowy zestaw, a potem w razie potrzeby zmień pojedyncze kolory. „↺” wraca do koloru z zestawu.', 'Pick a ready set, then change single colours if needed. “↺” returns to the set colour.')}</p>
+            <div class="d24cg-colors" data-colors role="group" aria-label="${tr('Własne kolory', 'Custom colours')}"><span>${tr('Kolor:', 'Colour of:')}</span>${clr('text', 'Tekst', 'Text', tr('Kolor tekstu', 'Text colour'))}${clr('accent', 'Akcent', 'Accent', tr('Kolor akcentu', 'Accent colour'))}${clr('bg', 'Tło', 'Background', tr('Kolor tła', 'Background colour'))}<button type="button" class="d24cg-colors__reset" data-clear title="${tr('Przywróć kolory z zestawu', 'Reset to the set colours')}" aria-label="${tr('Przywróć kolory z zestawu', 'Reset to the set colours')}">↺</button></div>
+            <p class="d24cg-hint">${tr('Wybierz gotowy zestaw. „Tekst”, „Akcent” i „Tło” pozwalają ustawić dowolny własny kolor, a „↺” wraca do kolorów zestawu.', 'Pick a ready set. “Text”, “Accent” and “Background” let you choose any colour; “↺” returns to the set colours.')}</p>
             <div class="d24cg-row"><span>${tr('Pismo', 'Typeface')}</span>${seg('data-font', fonts, tr('Krój pisma', 'Typeface'))}</div>
           </section>
           <section class="d24cg-sec"><h4>${tr('Dane na wizytówce', 'Card details')}</h4>
@@ -927,7 +926,7 @@
                 <p class="d24cg-hint">${tr(`Format linii: imię i nazwisko; stanowisko; telefon; e-mail (średnik albo tabulator — można wkleić z Excela). Bez telefonu lub e-maila osoba dostaje dane firmy z pól powyżej. Do ${MAX_TEAM} osób. Firma, strona, adres, logo i projekt są wspólne. Ilość sztuk w formularzu liczy się na każdą osobę, a cena to liczba osób × cena nakładu.`, `Line format: name; job title; phone; email (semicolon or tab — you can paste from Excel). Without a phone or email the person gets the company details above. Up to ${MAX_TEAM} people. Company, website, address, logo and design are shared. The quantity in the form is per person, and the price is the number of people × the price of one run.`)}</p>
               </div>
             </div>
-            <div class="d24bgs-sliders">${slider('nameScale', 'Rozmiar nazwiska', 'Name size')}${slider('textScale', 'Rozmiar pozostałych', 'Other text size')}</div>
+            <div class="d24bgs-sliders d24cg-sliders"><span class="d24cg-sliders__title">${tr('Rozmiar napisów', 'Text size')}</span>${slider('nameScale', 'Imię i nazwisko', 'Name')}${slider('titleScale', 'Stanowisko', 'Job title')}${slider('companyScale', 'Nazwa firmy', 'Company name')}${slider('textScale', 'Pozostałe dane', 'Other details')}</div>
           </section>
           <section class="d24cg-sec"><h4>${tr('Logo', 'Logo')}</h4>
             <div class="d24cg-logo"><button type="button" class="d24bg-btn" data-act="logo">${tr('Wgraj logo', 'Upload logo')}</button><button type="button" class="d24bg-btn d24bg-btn--ghost" data-act="logo-off">${tr('Usuń logo', 'Remove logo')}</button><span data-logoname></span>
@@ -940,6 +939,8 @@
               <button type="button" class="d24bg-btn" data-act="two-sided">${tr('Dodaj rewers (zadruk dwustronny)', 'Add a back (double-sided)')}</button>
             </div>
             <div class="d24cg-backbody" data-backbody>
+            <button type="button" class="d24bg-btn d24bg-btn--ghost d24cg-backremove" data-act="one-sided" data-backremove>${tr('Usuń rewers (druk jednostronny)', 'Remove the back (single-sided)')}</button>
+            <p class="d24cg-hint" data-backfixed>${tr('Przy druku offsetowym wizytówka ma zawsze dwie strony. Aby usunąć rewers, wybierz w formularzu druk cyfrowy.', 'Offset cards are always double-sided. To remove the back, choose digital printing in the form.')}</p>
             <div class="d24cg-layouts" role="group" aria-label="${tr('Układ rewersu', 'Back layout')}">${blayouts}</div>
             <div class="d24cg-row"><span>${tr('Tło', 'Colour')}</span>${seg('data-bbg', BACK_BGS, tr('Tło rewersu', 'Back background'))}</div>
             <div class="d24cg-svc" data-svc>
@@ -962,11 +963,11 @@
     </div>`;
     document.body.appendChild(dlg);
     const q = s => dlg.querySelector(s);
-    ui = { root: q('.d24cg'), chips: q('[data-chips]'), msg: q('[data-msg]'), figs: { front: q('[data-fig="front"]'), back: q('[data-fig="back"]') }, backBody: q('[data-backbody]'), backOff: q('[data-backoff]'), logoName: q('[data-logoname]'), logoFile: q('[data-logofile]'), importFile: q('[data-importfile]') };
+    ui = { root: q('.d24cg'), chips: q('[data-chips]'), msg: q('[data-msg]'), figs: { front: q('[data-fig="front"]'), back: q('[data-fig="back"]') }, backBody: q('[data-backbody]'), backOff: q('[data-backoff]'), logoName: q('[data-logoname]'), logoFile: q('[data-logofile]'), backRemove: q('[data-backremove]'), backFixed: q('[data-backfixed]') };
     dlg.addEventListener('click', e => {
       const tb = e.target.closest('[data-tpl]'); if (tb) { applyTemplate(tb.dataset.tpl); return; }
       const pb = e.target.closest('[data-pal]'); if (pb) { data.pal = pb.dataset.pal; data.custom = { text: '', accent: '', bg: '' }; changed(); return; }
-      const cb = e.target.closest('[data-clear]'); if (cb) { data.custom[cb.dataset.clear] = ''; changed(); return; }
+      const cb = e.target.closest('[data-clear]'); if (cb) { data.custom = { text: '', accent: '', bg: '' }; changed(); return; }
       const lb = e.target.closest('[data-layout]'); if (lb) { data.layout = lb.dataset.layout; changed(); return; }
       const fb = e.target.closest('[data-font]'); if (fb) { data.font = fb.dataset.font; changed(); return; }
       const ob = e.target.closest('[data-orient]'); if (ob) { data.orient = ob.dataset.orient; changed(); return; }
@@ -977,11 +978,11 @@
       const ps = e.target.closest('[data-person-step]'); if (ps) { const n = teamPeople().length; teamIdx = clamp(teamIdx + Number(ps.dataset.personStep), 0, Math.max(0, n - 1)); syncUI(false); schedulePreview(); return; }
       const b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'close') dlg.close();
-      else if (b.dataset.act === 'import') ui.importFile.click();
       else if (b.dataset.act === 'use') useInOrder();
       else if (b.dataset.act === 'view3d') view3d();
       else if (b.dataset.act === 'reset') resetDesign();
       else if (b.dataset.act === 'two-sided') setFormSelect('bcSides', 'Dwustronne');
+      else if (b.dataset.act === 'one-sided') setFormSelect('bcSides', 'Jednostronne');
       else if (b.dataset.act === 'logo') ui.logoFile.click();
       else if (b.dataset.act === 'logo-off') removeLogo();
     });
@@ -997,7 +998,6 @@
       if (el.matches('[data-qr-on]')) { data.qrOn = el.checked; tplQr = false; changed(); }
       else if (el.matches('[data-bullets]')) { data.servicesBullets = el.checked; changed(); }
       else if (el.matches('[data-team-on]')) { data.teamOn = el.checked; teamIdx = 0; changed(); }
-      else if (el.matches('[data-importfile]')) { importProject(el.files && el.files[0]); el.value = ''; }
       else if (el.matches('[data-guides]')) { showGuides = el.checked; schedulePreview(); }
       else if (el.matches('[data-logofile]')) { setLogoFile(el.files && el.files[0]); el.value = ''; }
     });
@@ -1022,8 +1022,11 @@
     dlg.querySelectorAll('[data-sides]').forEach(b => { b.disabled = !opts.includes(b.dataset.sides); b.title = b.disabled ? tr('Przy druku offsetowym dostępny jest tylko zadruk dwustronny', 'Offset printing is available double-sided only') : ''; });
     dlg.querySelectorAll('[data-format]').forEach(b => { b.disabled = !formatList().includes(b.dataset.format); });
     const eff = effPal(), shown = { text: eff.text, accent: eff.accent, bg: eff.bg };
-    dlg.querySelectorAll('[data-clr]').forEach(i => { const k = i.dataset.clr, v = String(shown[k]).toLowerCase(); if (i.value !== v) i.value = v; });
-    dlg.querySelectorAll('[data-clear]').forEach(b => { b.disabled = !data.custom[b.dataset.clear]; });
+    dlg.querySelectorAll('[data-clr]').forEach(i => {
+      const k = i.dataset.clr, v = String(shown[k]).toLowerCase(); if (i.value !== v) i.value = v;
+      i.parentNode.querySelector('i').style.background = v; i.parentNode.classList.toggle('is-custom', !!data.custom[k]);
+    });
+    dlg.querySelector('[data-clear]').disabled = !Object.values(data.custom).some(Boolean);
     dlg.querySelectorAll('[data-f]').forEach(i => {
       const k = i.dataset.f;
       if ((force || document.activeElement !== i) && i.value !== data[k]) i.value = data[k];
@@ -1043,7 +1046,7 @@
       dlg.querySelector('[data-person-label]').textContent = `${tr('Osoba', 'Person')} ${teamIdx + 1} ${tr('z', 'of')} ${ppl.length}: ${ppl[teamIdx].name || '—'}`;
       pb.querySelector('[data-person-step="-1"]').disabled = teamIdx <= 0; pb.querySelector('[data-person-step="1"]').disabled = teamIdx >= ppl.length - 1;
     }
-    ui.backBody.hidden = !twoSided(); ui.backOff.hidden = twoSided() || !opts.includes('Dwustronne'); ui.root.setAttribute('data-cg-orient', data.orient); ui.root.setAttribute('data-cg-two', twoSided() ? '1' : '0');   // (nie data-orient — to nazwa przycisków, a closest() trafiałby w korzeń okna)
+    ui.backBody.hidden = !twoSided(); ui.backOff.hidden = twoSided() || !opts.includes('Dwustronne'); ui.backRemove.hidden = !opts.includes('Jednostronne'); ui.backFixed.hidden = opts.includes('Jednostronne'); ui.root.setAttribute('data-cg-orient', data.orient); ui.root.setAttribute('data-cg-two', twoSided() ? '1' : '0');   // (nie data-orient — to nazwa przycisków, a closest() trafiałby w korzeń okna)
     ui.logoName.textContent = logo.img ? (logo.name || tr('logo wgrane', 'logo uploaded')) : '';
     dlg.querySelector('[data-act="logo-off"]').hidden = !logo.img;
     dlg.querySelector('[data-act="view3d"]').hidden = !window.Druk24Card3D;
