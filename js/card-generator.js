@@ -1,10 +1,12 @@
-/*! Drukulator 0.26.26v — generator wizytówek (strona „Wizytówki 24h”).
+/*! Drukulator 0.26.28v — generator wizytówek (strona „Wizytówki 24h”).
  *
  * Panel z miniaturą tuż pod formularzem wizytówek + okno edytora (ten sam wzór co zaawansowany generator banerów): u góry format, orientacja
  * i zadruk (zmieniają formularz na stronie, a z nim cenę), po lewej podgląd awersu i rewersu z oceną (najmniejszy tekst w pt, rozdzielczość
- * logo, gęstość kodu QR), po prawej: układ awersu (12 gotowych), kolory (18 palet jak w generatorze banerów + własny kolor tekstu, akcentu
+ * logo, gęstość kodu QR), po prawej: gotowe wizytówki branżowe (12 szablonów jednym kliknięciem: układ + paleta + krój + rewers; własnych tekstów klienta nie ruszają),
+ * układ awersu (12 gotowych), kolory (18 palet jak w generatorze banerów + własny kolor tekstu, akcentu
  * i tła z przyciskiem „↺ wróć do palety”) i krój pisma, dane osoby i firmy, logo, rewers (7 osobnych układów — w tym lista usług z punktorami —, tło rewersu, hasło, kod QR)
- * oraz „Użyj w zamówieniu”.
+ * oraz „Użyj w zamówieniu”. Zespół: lista osób (imię; stanowisko; telefon; e-mail) → PDF z kartą każdej osoby, cena = osoby × cena nakładu (app.js).
+ * PDF niesie też cały projekt (strumień /D24Project), który „Wczytaj projekt z PDF” przywraca do edycji.
  * Wizytówka powstaje w mm: format netto z formularza (90 × 50 albo 85 × 55 mm, poziomo lub pionowo) + spad 1,5 mm z każdej strony,
  * tekst trzymany jest w polu bezpiecznym (min. 4 mm od krawędzi cięcia). PDF ma tyle stron, ile stron zadruku (1 albo 2), MediaBox = format
  * ze spadem, TrimBox = format netto, obrazy 600 dpi.
@@ -32,8 +34,9 @@
   const M = 5;                   // mm: standardowy margines tekstu (≥ SAFE)
   const PT_MM = 25.4 / 72;       // 1 pt w mm
   const PDF_K = 600 / 25.4;      // px na mm w pliku do druku (600 dpi)
-  const LIM = { name: 34, title: 44, company: 40, phone: 26, email: 48, web: 48, address: 70, tagline: 50, qrText: 180, services: 400, servicesTitle: 30 };
-  const TEXT_KEYS = ['name', 'title', 'company', 'phone', 'email', 'web', 'address', 'tagline', 'services', 'servicesTitle'];
+  const LIM = { name: 34, title: 44, company: 40, phone: 26, email: 48, web: 48, address: 70, tagline: 50, qrText: 180, services: 400, servicesTitle: 30, team: 1200 };
+  const MAX_TEAM = 12;           // najwięcej osób w jednym PDF (12 osób × 2 strony = 24 strony, kilkanaście MB)
+  const TEXT_KEYS = ['name', 'title', 'company', 'phone', 'email', 'web', 'address', 'tagline', 'services', 'servicesTitle', 'team'];
   const SAMPLE_KEYS = ['name', 'title', 'company', 'phone', 'email', 'web', 'address'];
   const FONT_IDS = ['modern', 'serif', 'condensed', 'round'];
   const OLD_PAPERS = ['white', 'accent', 'dark'];     // stary model (do 0.26.24v): kolor akcentu + rodzaj tła — przy wczytaniu zamieniany na paletę i kolory własne
@@ -49,10 +52,40 @@
   const BACK_BGS = [['same', 'Jak awers', 'Like front'], ['accent', 'Kolor akcentu', 'Accent colour'], ['white', 'Białe', 'White']];
   const BACK_TAGLINE = ['brand', 'stripe', 'frame', 'qr', 'contact'];   // układy rewersu, które pokazują hasło
   const SAMPLES = {
-    pl: { name: 'Jan Kowalski', title: 'Dyrektor handlowy', company: 'Twoja Firma Sp. z o.o.', phone: '+48 500 600 700', email: 'jan@twojafirma.pl', web: 'www.twojafirma.pl', address: 'ul. Przykładowa 1, 70-001 Szczecin', tagline: 'Twoje hasło firmowe', servicesTitle: 'Nasze usługi', services: 'Projektowanie graficzne\nDruk cyfrowy i offsetowy\nReklama zewnętrzna\nWydruki wielkoformatowe' },
-    en: { name: 'John Smith', title: 'Sales director', company: 'Your Company Ltd', phone: '+48 500 600 700', email: 'john@yourcompany.com', web: 'www.yourcompany.com', address: '1 Sample Street, 70-001 Szczecin', tagline: 'Your company slogan', servicesTitle: 'Our services', services: 'Graphic design\nDigital and offset printing\nOutdoor advertising\nLarge-format prints' }
+    pl: { name: 'Jan Kowalski', title: 'Dyrektor handlowy', company: 'Twoja Firma Sp. z o.o.', phone: '+48 500 600 700', email: 'jan@twojafirma.pl', web: 'www.twojafirma.pl', address: 'ul. Przykładowa 1, 70-001 Szczecin', tagline: 'Twoje hasło firmowe', servicesTitle: 'Nasze usługi', services: 'Projektowanie graficzne\nDruk cyfrowy i offsetowy\nReklama zewnętrzna\nWydruki wielkoformatowe',
+      team: 'Anna Nowak; Dyrektor; +48 500 100 200; anna@twojafirma.pl\nJan Kowalski; Specjalista ds. sprzedaży; +48 500 300 400; jan@twojafirma.pl\nEwa Wiśniewska; Asystentka; ; biuro@twojafirma.pl' },
+    en: { name: 'John Smith', title: 'Sales director', company: 'Your Company Ltd', phone: '+48 500 600 700', email: 'john@yourcompany.com', web: 'www.yourcompany.com', address: '1 Sample Street, 70-001 Szczecin', tagline: 'Your company slogan', servicesTitle: 'Our services', services: 'Graphic design\nDigital and offset printing\nOutdoor advertising\nLarge-format prints',
+      team: 'Anna Nowak; Director; +48 500 100 200; anna@yourcompany.com\nJohn Smith; Sales specialist; +48 500 300 400; john@yourcompany.com\nEve Wilson; Assistant; ; office@yourcompany.com' }
   };
-  const isSample = (k, v) => { const t = String(v || '').replace(/\r/g, '').trim(); return !!t && ['pl', 'en'].some(l => SAMPLES[l][k] === t); };
+  // gotowe wizytówki: układ + paleta + krój + rewers (d) i przykładowe teksty branżowe (t: [pl, en]); własnych tekstów klienta szablon nie rusza
+  const TEMPLATES = [
+    { id: 'barber', name: ['Barber, fryzjer', 'Barber, hairdresser'], d: { pal: 'black-gold', layout: 'center', font: 'serif', backLayout: 'services', backBg: 'same' },
+      t: { servicesTitle: ['Usługi', 'Services'], services: ['Strzyżenie męskie\nModelowanie brody\nGolenie brzytwą\nStrzyżenie dzieci', 'Men’s haircut\nBeard styling\nStraight-razor shave\nKids’ haircut'] } },
+    { id: 'salon', name: ['Salon urody', 'Beauty salon'], d: { pal: 'blush-rose', layout: 'badge', font: 'serif', backLayout: 'services', backBg: 'same' },
+      t: { servicesTitle: ['Zabiegi', 'Treatments'], services: ['Stylizacja paznokci\nZabiegi na twarz\nHenna brwi i rzęs\nMasaże relaksacyjne', 'Nail styling\nFacial treatments\nBrow and lash tinting\nRelaxing massage'] } },
+    { id: 'remonty', name: ['Remonty i budowa', 'Building and renovation'], d: { pal: 'yellow-black', layout: 'bottom', font: 'condensed', backLayout: 'services', backBg: 'accent' },
+      t: { servicesTitle: ['Wykonujemy', 'We do'], services: ['Remonty mieszkań i domów\nGładzie i malowanie\nPłytki i łazienki\nInstalacje elektryczne', 'Home renovations\nPlastering and painting\nTiling and bathrooms\nElectrical installations'] } },
+    { id: 'kancelaria', name: ['Kancelaria, doradztwo', 'Law and consulting'], d: { pal: 'navy-gold', layout: 'minimal', font: 'serif', backLayout: 'brand', backBg: 'same' },
+      t: { tagline: ['Doradztwo prawne i podatkowe', 'Legal and tax advice'] } },
+    { id: 'gastro', name: ['Restauracja, kawiarnia', 'Restaurant, café'], d: { pal: 'orange-brown', layout: 'split', font: 'round', backLayout: 'qr', backBg: 'accent' },
+      t: { tagline: ['Zeskanuj i zobacz menu', 'Scan to see the menu'] } },
+    { id: 'it', name: ['Agencja, IT', 'Agency, IT'], d: { pal: 'graphite-lime', layout: 'diagonal', font: 'modern', backLayout: 'qr', backBg: 'same' },
+      t: { tagline: ['Zobacz nasze realizacje', 'See our work'] } },
+    { id: 'nieruchomosci', name: ['Nieruchomości', 'Real estate'], d: { pal: 'white-blue', layout: 'band', font: 'modern', backLayout: 'contact', backBg: 'same' },
+      t: { tagline: ['Znajdziemy Twój nowy dom', 'We will find your new home'] } },
+    { id: 'transport', name: ['Transport, logistyka', 'Transport, logistics'], d: { pal: 'blue-red', layout: 'top', font: 'condensed', backLayout: 'stripe', backBg: 'accent' },
+      t: { tagline: ['Szybko i na czas', 'Fast and on time'] } },
+    { id: 'gabinet', name: ['Gabinet, zdrowie', 'Clinic, health'], d: { pal: 'mint', layout: 'bar', font: 'modern', backLayout: 'notes', backBg: 'same' }, t: {} },
+    { id: 'ogrody', name: ['Ogrody, ekologia', 'Gardens, eco'], d: { pal: 'green-yellow', layout: 'corner', font: 'round', backLayout: 'services', backBg: 'accent' },
+      t: { servicesTitle: ['Oferta', 'Offer'], services: ['Projektowanie ogrodów\nPielęgnacja zieleni\nNawadnianie ogrodów\nPrzycinka drzew', 'Garden design\nGreen-space maintenance\nGarden irrigation\nTree pruning'] } },
+    { id: 'elegancka', name: ['Klasyczna, elegancka', 'Classic, elegant'], d: { pal: 'cream-burgundy', layout: 'columns', font: 'serif', backLayout: 'frame', backBg: 'same' },
+      t: { tagline: ['Jakość, której możesz zaufać', 'Quality you can trust'] } },
+    { id: 'reklama', name: ['Reklama i druk', 'Advertising and print'], d: { pal: 'purple-pink', layout: 'frame', font: 'modern', backLayout: 'stripe', backBg: 'accent' },
+      t: { tagline: ['Projekt. Druk. Montaż.', 'Design. Print. Install.'] } }
+  ];
+  const SAMPLE_EXTRA = {};      // przykładowe teksty z szablonów też liczą się jako przykładowe (blokują zamówienie, dopóki klient ich nie zmieni)
+  TEMPLATES.forEach(tp => Object.keys(tp.t).forEach(k => { (SAMPLE_EXTRA[k] = SAMPLE_EXTRA[k] || new Set()); tp.t[k].forEach(v => SAMPLE_EXTRA[k].add(v)); }));
+  const isSample = (k, v) => { const t = String(v || '').replace(/\r/g, '').trim(); return !!t && (['pl', 'en'].some(l => SAMPLES[l][k] === t) || !!(SAMPLE_EXTRA[k] && SAMPLE_EXTRA[k].has(t))); };
 
   // ---------- kolory ----------
   const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
@@ -64,7 +97,7 @@
   // ---------- stan ----------
   const fresh = () => {
     const d = SAMPLES[isEn() ? 'en' : 'pl'];
-    return { pal: 'white-blue', custom: { text: '', accent: '', bg: '' }, layout: 'bar', font: 'modern', orient: 'landscape', backLayout: 'brand', backBg: 'accent', qrOn: false, qrText: '', nameScale: 100, textScale: 100, servicesBullets: true,
+    return { pal: 'white-blue', custom: { text: '', accent: '', bg: '' }, layout: 'bar', font: 'modern', orient: 'landscape', backLayout: 'brand', backBg: 'accent', qrOn: false, qrText: '', nameScale: 100, textScale: 100, servicesBullets: true, teamOn: false, team: d.team,
       servicesTitle: d.servicesTitle, services: d.services, name: d.name, title: d.title, company: d.company, phone: d.phone, email: d.email, web: d.web, address: d.address, tagline: d.tagline };
   };
   const data = fresh();
@@ -90,6 +123,7 @@
     else if (raw.backBg == null && (raw.back === 'color' || raw.back === 'white')) data.backBg = raw.back === 'white' ? 'white' : 'accent';     // stary zapis
     if (typeof raw.qrOn === 'boolean') data.qrOn = raw.qrOn;
     if (typeof raw.servicesBullets === 'boolean') data.servicesBullets = raw.servicesBullets;
+    if (typeof raw.teamOn === 'boolean') data.teamOn = raw.teamOn;
     if (typeof raw.qrText === 'string') data.qrText = raw.qrText.slice(0, LIM.qrText);
     ['nameScale', 'textScale'].forEach(k => { const n = Number(raw[k]); if (raw[k] != null && Number.isFinite(n)) data[k] = clamp(Math.round(n), 60, 100); });
     TEXT_KEYS.forEach(k => { if (typeof raw[k] === 'string') { data[k] = raw[k].slice(0, LIM[k]); touched[k] = true; } });
@@ -111,9 +145,17 @@
   const isCardPage = () => !!content.querySelector(':scope > .card #bcFormat');
   const sideList = () => (twoSided() ? ['front', 'back'] : ['front']);
   const t = v => String(v || '').trim();
-  function contentNow() {
-    const lines = [['phone', data.phone], ['email', data.email], ['web', data.web], ['address', data.address]].filter(x => t(x[1])).map(x => ({ kind: x[0], text: t(x[1]) }));
-    return { name: t(data.name), title: t(data.title), company: t(data.company), lines, logo: logo.img };
+  // zespół: lista osób (jedna na linię: imię i nazwisko; stanowisko; telefon; e-mail — rozdzielone średnikiem albo tabulatorem, np. wklejone z Excela)
+  const teamLines = () => (data.teamOn ? String(data.team || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean) : []);
+  const teamPeople = () => teamLines().slice(0, MAX_TEAM).map(l => { const a = l.split(/\s*[;\t]\s*/).map(x => x.trim()); return { name: a[0] || '', title: a[1] || '', phone: a[2] || '', email: a[3] || '' }; });
+  let teamIdx = 0;                // którą osobę widać w podglądzie (nie jest zapisywane)
+  const plPersons = n => (isEn() ? (n === 1 ? 'person' : 'people') : (n === 1 ? 'osoba' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'osoby' : 'osób')));
+  function contentNow(pi) {
+    const ppl = teamPeople(), P = ppl.length ? ppl[clamp(pi || 0, 0, ppl.length - 1)] : null;
+    // telefon i e-mail osoby; gdy ich nie ma, wizytówka dostaje dane firmy z pól poniżej (np. numer biura)
+    const own = { phone: P && P.phone ? P.phone : data.phone, email: P && P.email ? P.email : data.email };
+    const lines = [['phone', own.phone], ['email', own.email], ['web', data.web], ['address', data.address]].filter(x => t(x[1])).map(x => ({ kind: x[0], text: t(x[1]) }));
+    return { name: P ? P.name : t(data.name), title: P ? P.title : t(data.title), company: t(data.company), lines, logo: logo.img };
   }
   function qrTextEff() {
     const own = t(data.qrText), src = own || t(data.web);
@@ -547,7 +589,7 @@
     const net = o.net || netSize(), R = makeR(canvas, net, o.k || 12);
     const p = makePal(side === 'front' ? 'same' : data.backBg);
     R.ctx.fillStyle = p.paper; R.ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const c = contentNow();
+    const c = contentNow(o.person);
     if (side === 'front') (LAYOUTS[o.layout || data.layout] || LAYOUTS.bar)(R, c, p);
     else { const bl = o.backLayout || data.backLayout; (BACKS[bl] || BACKS.brand)(R, c, p, qrMatrix() || (o.demoQr && bl === 'qr' && QR ? QR.encode('https://druk24.pl', 'M') : null)); }
     return R;
@@ -555,8 +597,8 @@
   // raport z obu stron (na małej skali — wystarczy do oceny)
   function report(k = 8) {
     const net = netSize(), rep = { minSize: Infinity, minRole: '', logoDpi: Infinity, qrModule: 0 }, cv = document.createElement('canvas');
-    sideList().forEach(s => {
-      const R = renderSide(cv, s, { k, net });
+    for (let pi = 0, n = Math.max(1, teamPeople().length); pi < n; pi++) sideList().forEach(s => {      // zespół: ocena po wszystkich osobach (liczy się najdłuższe imię)
+      const R = renderSide(cv, s, { k, net, person: pi });
       if (R.minSize < rep.minSize) { rep.minSize = R.minSize; rep.minRole = R.minRole; }
       rep.logoDpi = Math.min(rep.logoDpi, R.logoDpi); rep.qrModule = Math.max(rep.qrModule, R.qrModule);
     });
@@ -567,8 +609,14 @@
   // ---------- co blokuje „Użyj w zamówieniu” ----------
   function problem() {
     const c = contentNow();
-    if (!c.name && !c.company) return tr('Wpisz imię i nazwisko albo nazwę firmy.', 'Enter a name or a company name.');
-    const keys = SAMPLE_KEYS.concat(twoSided() && BACK_TAGLINE.includes(data.backLayout) ? ['tagline'] : []), k = keys.find(x => isSample(x, data[x]));
+    if (data.teamOn) {
+      const all = teamLines(), ppl = teamPeople();
+      if (!all.length) return tr('Wpisz co najmniej jedną osobę (każda w nowej linii).', 'Enter at least one person (one per line).');
+      if (all.length > MAX_TEAM) return tr(`Na liście może być najwyżej ${MAX_TEAM} osób (jest ${all.length}).`, `The list can have at most ${MAX_TEAM} people (there are ${all.length}).`);
+      const bad = ppl.findIndex(x => !x.name); if (bad >= 0) return tr(`W linii ${bad + 1} listy osób brakuje imienia i nazwiska.`, `Line ${bad + 1} of the people list has no name.`);
+      if (isSample('team', data.team)) return tr('Zamień przykładową listę osób na własną.', 'Replace the sample list of people with your own.');
+    } else if (!c.name && !c.company) return tr('Wpisz imię i nazwisko albo nazwę firmy.', 'Enter a name or a company name.');
+    const keys = SAMPLE_KEYS.filter(x => !(data.teamOn && (x === 'name' || x === 'title'))).concat(twoSided() && BACK_TAGLINE.includes(data.backLayout) ? ['tagline'] : []), k = keys.find(x => isSample(x, data[x]));
     if (k) return tr(`Zamień przykładowy tekst („${t(data[k])}”) na własny albo go usuń.`, `Replace the sample text (“${t(data[k])}”) with your own or delete it.`);
     if (twoSided() && data.backLayout === 'services') {
       if (isSample('services', data.services)) return tr('Zamień przykładową listę usług na własną albo wybierz inny układ rewersu.', 'Replace the sample list of services with your own or choose another back layout.');
@@ -612,24 +660,63 @@
   }
 
   // ---------- pliki do druku ----------
-  let dlg = null, ui = null, entry = null, curCard = null, previewQueued = false, resetArmed = 0;
+  let dlg = null, ui = null, entry = null, curCard = null, previewQueued = false, resetArmed = 0, thumbTimer = 0, tplQr = false;   // tplQr: kod QR włączył szablon (nie klient) — kolejny szablon bez QR go wyłącza
   const sigNow = () => JSON.stringify([netSize(), twoSided(), data, logo.ver, qrTextEff()]);
-  async function sideJpeg(side, k, q) {
-    const c = document.createElement('canvas'); renderSide(c, side, { k });
+  async function sideJpeg(side, k, q, person) {
+    const c = document.createElement('canvas'); renderSide(c, side, { k, person });
     const jpg = await new Promise(res => c.toBlob(res, 'image/jpeg', q)); if (!jpg) throw new Error('jpg');
     return { blob: jpg, wPx: c.width, hPx: c.height };
   }
+  // projekt do ponownej edycji: cały stan generatora (+ logo, jeśli nie jest ogromne) jako JSON w base64, schowany w PDF jako strumień /D24Project
+  const PROJECT_HEAD = 'D24PROJECT1:', PROJECT_TAIL = ':END', LOGO_IN_PROJECT_MAX = 900000;
+  const b64 = str => { const u = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(bin); };
+  function projectPayload() {
+    const o = { app: 'druk24-card', v: 1, data: { ...data, custom: { ...data.custom } }, form: { format: String((formEl('bcFormat') && formEl('bcFormat').value) || ''), sides: twoSided() ? 'Dwustronne' : 'Jednostronne' } };
+    if (logo.img && logo.url) { if (logo.url.length <= LOGO_IN_PROJECT_MAX) o.logo = { url: logo.url, name: logo.name }; else o.logoSkipped = true; }
+    return o;
+  }
+  const projectBytes = () => new TextEncoder().encode(PROJECT_HEAD + b64(JSON.stringify(projectPayload())) + PROJECT_TAIL);
   async function buildPdf() {
-    const net = netSize(), pages = [];
-    for (const s of sideList()) { const j = await sideJpeg(s, PDF_K, 0.93); pages.push({ jpeg: new Uint8Array(await j.blob.arrayBuffer()), wPx: j.wPx, hPx: j.hPx }); }
-    const fm = v => fmtNum(v, 1).replace(/\s/g, '').replace(',', '.');
-    const base = `wizytowka-${fm(net.w)}x${fm(net.h)}mm-${pages.length > 1 ? 'dwustronna' : 'jednostronna'}${slug(data.name || data.company) ? '-' + slug(data.name || data.company) : ''}`;
-    const pdf = PDF.fromJpegPages({ pages, wMm: net.w, hMm: net.h, bleedMm: BLEED, title: data.name || data.company || 'Wizytowka', creator: 'Drukulator - generator wizytowek Druk24' });
-    return { blob: new Blob([pdf.bytes], { type: 'application/pdf' }), name: base + '.pdf', pages: pages.length };
+    const net = netSize(), pages = [], ppl = teamPeople(), n = Math.max(1, ppl.length);
+    for (let pi = 0; pi < n; pi++) for (const s of sideList()) {     // zespół: awers i rewers pierwszej osoby, potem drugiej…
+      const j = await sideJpeg(s, PDF_K, 0.93, pi); pages.push({ jpeg: new Uint8Array(await j.blob.arrayBuffer()), wPx: j.wPx, hPx: j.hPx });
+    }
+    const fm = v => fmtNum(v, 1).replace(/\s/g, '').replace(',', '.'), who = ppl.length ? ppl[0].name : (data.name || data.company);
+    const base = `wizytowka-${fm(net.w)}x${fm(net.h)}mm-${twoSided() ? 'dwustronna' : 'jednostronna'}${ppl.length > 1 ? '-zespol-' + ppl.length + '-osob' : (slug(who) ? '-' + slug(who) : '')}`;
+    const pdf = PDF.fromJpegPages({ pages, wMm: net.w, hMm: net.h, bleedMm: BLEED, title: ppl.length > 1 ? (data.company || 'Zespol') + ' - ' + ppl.length + ' osob' : (who || 'Wizytowka'), creator: 'Drukulator - generator wizytowek Druk24', project: projectBytes() });
+    return { blob: new Blob([pdf.bytes], { type: 'application/pdf' }), name: base + '.pdf', pages: pages.length, persons: n };
+  }
+  // wczytanie projektu z PDF zapisanego tym generatorem (obsługa poprawia projekt klienta; klient wraca do swojego zamówienia)
+  async function readProjectFile(file) {
+    if (!file) return null;
+    if (file.size > 60 * 1048576) throw new Error(tr('Plik jest za duży (maks. 60 MB).', 'The file is too large (max 60 MB).'));
+    const buf = new Uint8Array(await file.slice(Math.max(0, file.size - 4 * 1048576)).arrayBuffer());   // strumień projektu leży tuż przed tablicą xref, czyli na końcu pliku
+    let txt = ''; for (let i = 0; i < buf.length; i += 32768) txt += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
+    const a = txt.lastIndexOf(PROJECT_HEAD); if (a < 0) throw new Error(tr('W tym pliku nie ma projektu z generatora wizytówek Druk24. Można wczytać tylko PDF zapisany tym generatorem.', 'There is no Druk24 card generator design in this file. Only a PDF saved by this generator can be loaded.'));
+    const e = txt.indexOf(PROJECT_TAIL, a); if (e < 0) throw new Error(tr('Projekt w pliku jest uszkodzony.', 'The design in the file is damaged.'));
+    let o; try { const bin = atob(txt.slice(a + PROJECT_HEAD.length, e)); o = JSON.parse(new TextDecoder('utf-8').decode(Uint8Array.from(bin, ch => ch.charCodeAt(0)))); } catch (err) { throw new Error(tr('Projekt w pliku jest uszkodzony.', 'The design in the file is damaged.')); }
+    if (!o || o.app !== 'druk24-card' || !o.data || typeof o.data !== 'object') throw new Error(tr('To nie jest projekt z generatora wizytówek Druk24.', 'This is not a Druk24 card generator design.'));
+    return o;
+  }
+  function loadProject(o) {
+    Object.assign(data, fresh()); TEXT_KEYS.forEach(k => { touched[k] = false; }); tplQr = false; teamIdx = 0;
+    applyRaw(o.data);
+    if (o.form && typeof o.form === 'object') { setFormSelect('bcFormat', String(o.form.format || '')); setFormSelect('bcSides', String(o.form.sides || '')); }
+    if (o.logo && /^data:image\/(png|jpe?g|webp|svg\+xml);base64,/i.test(String(o.logo.url || ''))) loadLogoUrl(String(o.logo.url), String(o.logo.name || '').slice(0, 80), true);
+    else removeLogo();
+    if (attach.enabled) setAttach(false);
+    refreshAll();
+  }
+  async function importProject(file) {
+    try {
+      const o = await readProjectFile(file); if (!o) return;
+      loadProject(o);
+      say(tr(`Wczytano projekt z pliku ${file.name}.${o.logoSkipped ? ' Logo było za duże, żeby zapisać je w pliku — wgraj je ponownie.' : ''}`, `Design loaded from ${file.name}.${o.logoSkipped ? ' The logo was too large to be stored in the file — please upload it again.' : ''}`), !!o.logoSkipped);
+    } catch (e) { say(e.message || String(e), true); }
   }
 
   // ---------- załącznik do zamówienia ----------
-  const attach = { enabled: false, file: null, sig: '', busy: false, error: '', token: 0 };
+  const attach = { enabled: false, file: null, sig: '', busy: false, error: '', token: 0, persons: 1 };
   let attachTimer = 0, entryNote = '';
   function scheduleAttach() { if (!attach.enabled) return; clearTimeout(attachTimer); attachTimer = setTimeout(buildAttach, 700); updateEntry(); }
   async function buildAttach() {
@@ -641,7 +728,7 @@
       const out = await buildPdf();
       if (token !== attach.token) return;
       attach.file = new File([out.blob], out.name, { type: 'application/pdf', lastModified: Date.now() });
-      attach.sig = sig;
+      attach.sig = sig; attach.persons = out.persons;
     } catch (e) {
       if (token !== attach.token) return;
       attach.file = null; attach.error = tr('Nie udało się przygotować pliku PDF.', 'Could not prepare the PDF file.');
@@ -670,7 +757,7 @@
     ui.root.classList.add('is-busy'); say(tr('Przygotowuję podgląd 3D…', 'Preparing the 3D preview…'));
     try {
       const files = [];
-      for (const s of sideList()) { const j = await sideJpeg(s, 300 / 25.4, 0.9); files.push(new File([j.blob], `wizytowka-${s === 'front' ? 'przod' : 'tyl'}.jpg`, { type: 'image/jpeg', lastModified: Date.now() })); }
+      for (const s of sideList()) { const j = await sideJpeg(s, 300 / 25.4, 0.9, teamIdx); files.push(new File([j.blob], `wizytowka-${s === 'front' ? 'przod' : 'tyl'}.jpg`, { type: 'image/jpeg', lastModified: Date.now() })); }
       api.setFiles(files[0], files[1] || null); if (api.open) api.open();
       say(''); dlg.close();
       const panel = content.querySelector('.d24c3-panel'); if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -695,7 +782,7 @@
     const net = netSize(), k = net.w >= net.h ? 12 : 10, off = document.createElement('canvas'), two = twoSided(), rep = { minSize: Infinity, logoDpi: Infinity, qrModule: 0 };
     ['front', 'back'].forEach(side => {
       const fig = ui.figs[side]; fig.hidden = side === 'back' && !two; if (fig.hidden) return;
-      const R = renderSide(off, side, { k, net }), cv = fig.querySelector('canvas'), ctx = cv.getContext('2d');
+      const R = renderSide(off, side, { k, net, person: teamIdx }), cv = fig.querySelector('canvas'), ctx = cv.getContext('2d');
       if (R.minSize < rep.minSize) rep.minSize = R.minSize;
       rep.logoDpi = Math.min(rep.logoDpi, R.logoDpi); rep.qrModule = Math.max(rep.qrModule, R.qrModule);
       if (showGuides) { if (cv.width !== off.width) cv.width = off.width; if (cv.height !== off.height) cv.height = off.height; ctx.drawImage(off, 0, 0); drawGuides(R, ctx); }
@@ -706,7 +793,7 @@
       }
     });
     updateChips(net, rep);
-    renderThumbs();
+    clearTimeout(thumbTimer); thumbTimer = setTimeout(renderThumbs, 90);
   }
   function updateChips(net, rep) {
     const chips = [`<span class="d24bg-chip" title="${tr('Format po przycięciu; plik do druku ma jeszcze 1,5 mm spadu z każdej strony', 'Trimmed size; the print file also has 1.5 mm bleed on every side')}">${fmtNum(net.w, 1)} × ${fmtNum(net.h, 1)} mm + ${tr('spad', 'bleed')} ${fmtNum(BLEED, 1)} mm</span>`];
@@ -722,6 +809,7 @@
       const m = rep.qrModule, cls = m >= 0.5 ? 'great' : m >= 0.4 ? 'good' : m >= 0.33 ? 'weak' : 'bad';
       chips.push(`<span class="d24bg-chip d24bg-chip--${cls}" title="${tr('Wielkość pojedynczego „piksela” kodu QR w druku; poniżej ok. 0,4 mm kod może się źle skanować', 'Size of one QR module in print; below about 0.4 mm the code may scan poorly')}">${tr('Kod QR: ', 'QR code: ')}${fmtNum(m, 2)} mm</span>`);
     }
+    if (data.teamOn && teamPeople().length) { const n = teamPeople().length; chips.push(`<span class="d24bg-chip" title="${tr('Plik PDF ma kartę każdej osoby; ilość sztuk z formularza liczy się na osobę', 'The PDF has a card for every person; the quantity in the form is per person')}">${tr('Zespół: ', 'Team: ')}${n} ${plPersons(n)}</span>`); }
     if (data.qrOn && twoSided() && !qrMatrix()) chips.push(`<span class="d24bg-chip d24bg-chip--bad">${tr('Kod QR: brak adresu albo jest za długi', 'QR code: missing or too long address')}</span>`);
     const html = chips.join('');
     if (ui.chips.innerHTML !== html) ui.chips.innerHTML = html;
@@ -731,6 +819,13 @@
     const net = netSize(), k = 2.6;
     dlg.querySelectorAll('[data-layout] canvas').forEach(cv => { renderSide(cv, 'front', { k, net, layout: cv.parentNode.dataset.layout }); });
     dlg.querySelectorAll('[data-blayout] canvas').forEach(cv => { renderSide(cv, 'back', { k, net, backLayout: cv.parentNode.dataset.blayout, demoQr: true }); });
+    dlg.querySelectorAll('[data-tpl]').forEach(b => {
+      const tp = TEMPLATES.find(x => x.id === b.dataset.tpl); if (!tp) return;
+      withData({ ...templatePatch(tp), qrOn: false }, () => {   // miniatura pokazuje szablon, nie bieżące ustawienie kodu QR klienta
+        renderSide(b.querySelector('.d24cg-tpl__f'), 'front', { k: 3.2, net });
+        renderSide(b.querySelector('.d24cg-tpl__b'), 'back', { k: 3.2, net, demoQr: true });
+      });
+    });
   }
   function renderEntryThumb() {
     const c = entry && entry.isConnected ? entry.querySelector('canvas') : null; if (!c) return;
@@ -763,7 +858,7 @@
     if (attach.enabled) {
       if (attach.error) { msg = attach.error; cls = 'is-bad'; }
       else if (attach.busy || !attach.file || attach.sig !== sigNow()) { msg = tr('Przygotowuję plik PDF z projektem…', 'Preparing the design PDF…'); cls = ''; }
-      else { msg = tr(`✓ Projekt zapisany — do zamówienia zostanie dołączony plik ${attach.file.name} (${fmtNum(attach.file.size / 1048576, 1)} MB). Pojawi się po dodaniu do koszyka.`, `✓ Design saved — ${attach.file.name} (${fmtNum(attach.file.size / 1048576, 1)} MB) will be attached to your order. It will appear once you add the cards to the cart.`); cls = 'is-ok'; }
+      else { const np = attach.persons > 1 ? tr(`, ${attach.persons} ${plPersons(attach.persons)}: cena = ${attach.persons} × cena nakładu`, `, ${attach.persons} ${plPersons(attach.persons)}: price = ${attach.persons} × the price of one run`) : ''; msg = tr(`✓ Projekt zapisany — do zamówienia zostanie dołączony plik ${attach.file.name} (${fmtNum(attach.file.size / 1048576, 1)} MB${np}). Pojawi się po dodaniu do koszyka.`, `✓ Design saved — ${attach.file.name} (${fmtNum(attach.file.size / 1048576, 1)} MB${np}) will be attached to your order. It will appear once you add the cards to the cart.`); cls = 'is-ok'; }
     }
     if (s.textContent !== msg) s.textContent = msg;
     s.className = 'd24bg-entry__status ' + cls;
@@ -780,6 +875,7 @@
     const seg = (attr, items, label) => `<div class="d24bg-seg d24cg-seg" role="group" aria-label="${label}">${items.map(([k, pl, en]) => `<button type="button" ${attr}="${k}" aria-pressed="false">${tr(pl, en)}</button>`).join('')}</div>`;
     const thumbs = (attr, names) => Object.keys(names).map(id => `<button type="button" ${attr}="${id}" aria-pressed="false" title="${tr(names[id][0], names[id][1])}"><canvas aria-hidden="true"></canvas><span>${tr(names[id][0], names[id][1])}</span></button>`).join('');
     const layouts = thumbs('data-layout', LAYOUT_NAMES), blayouts = thumbs('data-blayout', BACK_NAMES);
+    const tpls = TEMPLATES.map(tp => `<button type="button" data-tpl="${tp.id}" aria-pressed="false" title="${tr(tp.name[0], tp.name[1])}"><span class="d24cg-tpl__stack"><canvas class="d24cg-tpl__f" aria-hidden="true"></canvas><canvas class="d24cg-tpl__b" aria-hidden="true"></canvas></span><span>${tr(tp.name[0], tp.name[1])}</span></button>`).join('');
     const fonts = FONT_IDS.map(id => [id, E.FONTS[id].name.pl, E.FONTS[id].name.en]);
     const field = (k, pl, en) => `<label class="d24bgs-field"><span class="d24bgs-field__lbl">${tr(pl, en)}<small data-count="${k}"></small></span><input type="text" data-f="${k}" maxlength="${LIM[k]}" autocomplete="off" spellcheck="false"></label>`;
     const slider = (k, pl, en) => `<label class="d24bg-row"><span>${tr(pl, en)}</span><input type="range" data-s="${k}" min="60" max="100" step="1"><output data-out="${k}"></output></label>`;
@@ -796,6 +892,7 @@
       <div class="d24bgs-main">
         <div class="d24bgs-left">
           <div class="d24cg-stage">
+            <div class="d24cg-person" data-person hidden><button type="button" class="d24bg-btn d24bg-btn--ghost" data-person-step="-1" aria-label="${tr('Poprzednia osoba', 'Previous person')}">‹</button><span data-person-label aria-live="polite"></span><button type="button" class="d24bg-btn d24bg-btn--ghost" data-person-step="1" aria-label="${tr('Następna osoba', 'Next person')}">›</button></div>
             <div class="d24cg-figs">
               <figure data-fig="front"><canvas role="img" aria-label="${tr('Podgląd awersu wizytówki', 'Card front preview')}"></canvas><figcaption>${tr('Awers', 'Front')}</figcaption></figure>
               <figure data-fig="back"><canvas role="img" aria-label="${tr('Podgląd rewersu wizytówki', 'Card back preview')}"></canvas><figcaption>${tr('Rewers', 'Back')}</figcaption></figure>
@@ -805,6 +902,13 @@
           </div>
         </div>
         <div class="d24bgs-side">
+          <section class="d24cg-sec"><h4>${tr('Gotowe wizytówki', 'Ready-made cards')}</h4>
+            <div class="d24cg-tpls" role="group" aria-label="${tr('Gotowe wizytówki', 'Ready-made cards')}">${tpls}</div>
+            <p class="d24cg-hint">${tr('Wybierz gotowy projekt (układ, kolory, krój i rewers), a potem wpisz swoje dane. Wszystko można jeszcze zmienić poniżej; Twoje własne teksty zostają.', 'Pick a ready design (layout, colours, typeface and back), then enter your details. You can still change everything below; your own texts stay.')}</p>
+            <div class="d24cg-import"><button type="button" class="d24bg-btn d24bg-btn--ghost" data-act="import">${tr('Wczytaj projekt z PDF', 'Load a design from PDF')}</button>
+              <input type="file" data-importfile accept=".pdf,application/pdf" hidden>
+              <span class="d24cg-hint">${tr('PDF zapisany w tym generatorze zawiera projekt: wczytasz go i poprawisz (np. literówkę).', 'A PDF saved by this generator contains the design: load it to edit it (e.g. fix a typo).')}</span></div>
+          </section>
           <section class="d24cg-sec"><h4>${tr('Układ awersu', 'Front layout')}</h4><div class="d24cg-layouts" role="group" aria-label="${tr('Układ awersu', 'Front layout')}">${layouts}</div></section>
           <section class="d24cg-sec"><h4>${tr('Kolory i pismo', 'Colours and type')}</h4>
             <div class="d24bg-pals d24cg-pals" data-pals role="group" aria-label="${tr('Gotowe zestawy kolorów', 'Ready colour sets')}">${pals}</div>
@@ -815,6 +919,13 @@
           <section class="d24cg-sec"><h4>${tr('Dane na wizytówce', 'Card details')}</h4>
             <div class="d24bgs-fields">
               ${field('name', 'Imię i nazwisko', 'Name')}${field('title', 'Stanowisko', 'Job title')}${field('company', 'Firma', 'Company')}${field('phone', 'Telefon', 'Phone')}${field('email', 'E-mail', 'Email')}${field('web', 'Strona www', 'Website')}${field('address', 'Adres', 'Address')}
+            </div>
+            <div class="d24cg-team">
+              <label class="d24bg-check"><input type="checkbox" data-team-on><span>${tr('Wizytówki dla kilku osób (zespół)', 'Cards for several people (team)')}</span></label>
+              <div data-teambody hidden>
+                <label class="d24bgs-field"><span class="d24bgs-field__lbl">${tr('Osoby', 'People')}<small data-count="team"></small><small>${tr('każda w nowej linii', 'one per line')}</small></span><textarea data-f="team" rows="5" maxlength="${LIM.team}" spellcheck="false" wrap="off"></textarea></label>
+                <p class="d24cg-hint">${tr(`Format linii: imię i nazwisko; stanowisko; telefon; e-mail (średnik albo tabulator — można wkleić z Excela). Bez telefonu lub e-maila osoba dostaje dane firmy z pól powyżej. Do ${MAX_TEAM} osób. Firma, strona, adres, logo i projekt są wspólne. Ilość sztuk w formularzu liczy się na każdą osobę, a cena to liczba osób × cena nakładu.`, `Line format: name; job title; phone; email (semicolon or tab — you can paste from Excel). Without a phone or email the person gets the company details above. Up to ${MAX_TEAM} people. Company, website, address, logo and design are shared. The quantity in the form is per person, and the price is the number of people × the price of one run.`)}</p>
+              </div>
             </div>
             <div class="d24bgs-sliders">${slider('nameScale', 'Rozmiar nazwiska', 'Name size')}${slider('textScale', 'Rozmiar pozostałych', 'Other text size')}</div>
           </section>
@@ -851,19 +962,22 @@
     </div>`;
     document.body.appendChild(dlg);
     const q = s => dlg.querySelector(s);
-    ui = { root: q('.d24cg'), chips: q('[data-chips]'), msg: q('[data-msg]'), figs: { front: q('[data-fig="front"]'), back: q('[data-fig="back"]') }, backBody: q('[data-backbody]'), backOff: q('[data-backoff]'), logoName: q('[data-logoname]'), logoFile: q('[data-logofile]') };
+    ui = { root: q('.d24cg'), chips: q('[data-chips]'), msg: q('[data-msg]'), figs: { front: q('[data-fig="front"]'), back: q('[data-fig="back"]') }, backBody: q('[data-backbody]'), backOff: q('[data-backoff]'), logoName: q('[data-logoname]'), logoFile: q('[data-logofile]'), importFile: q('[data-importfile]') };
     dlg.addEventListener('click', e => {
+      const tb = e.target.closest('[data-tpl]'); if (tb) { applyTemplate(tb.dataset.tpl); return; }
       const pb = e.target.closest('[data-pal]'); if (pb) { data.pal = pb.dataset.pal; data.custom = { text: '', accent: '', bg: '' }; changed(); return; }
       const cb = e.target.closest('[data-clear]'); if (cb) { data.custom[cb.dataset.clear] = ''; changed(); return; }
       const lb = e.target.closest('[data-layout]'); if (lb) { data.layout = lb.dataset.layout; changed(); return; }
       const fb = e.target.closest('[data-font]'); if (fb) { data.font = fb.dataset.font; changed(); return; }
       const ob = e.target.closest('[data-orient]'); if (ob) { data.orient = ob.dataset.orient; changed(); return; }
-      const bl = e.target.closest('[data-blayout]'); if (bl) { data.backLayout = bl.dataset.blayout; if (data.backLayout === 'qr' && QR) data.qrOn = true; changed(); return; }
+      const bl = e.target.closest('[data-blayout]'); if (bl) { data.backLayout = bl.dataset.blayout; if (data.backLayout === 'qr' && QR) data.qrOn = true; tplQr = false; changed(); return; }
       const bg = e.target.closest('[data-bbg]'); if (bg) { data.backBg = bg.dataset.bbg; changed(); return; }
       const fm = e.target.closest('[data-format]'); if (fm) { setFormSelect('bcFormat', fm.dataset.format); return; }
       const sd = e.target.closest('[data-sides]'); if (sd) { if (!sd.disabled) setFormSelect('bcSides', sd.dataset.sides); return; }
+      const ps = e.target.closest('[data-person-step]'); if (ps) { const n = teamPeople().length; teamIdx = clamp(teamIdx + Number(ps.dataset.personStep), 0, Math.max(0, n - 1)); syncUI(false); schedulePreview(); return; }
       const b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'close') dlg.close();
+      else if (b.dataset.act === 'import') ui.importFile.click();
       else if (b.dataset.act === 'use') useInOrder();
       else if (b.dataset.act === 'view3d') view3d();
       else if (b.dataset.act === 'reset') resetDesign();
@@ -874,14 +988,16 @@
     dlg.addEventListener('input', e => {
       const el = e.target;
       if (el.matches('[data-f]')) { const k = el.dataset.f; data[k] = el.value; touched[k] = true; changed(true); }
-      else if (el.matches('[data-qr]')) { data.qrText = el.value; if (el.value.trim() && !data.qrOn) data.qrOn = true; changed(true); }
+      else if (el.matches('[data-qr]')) { data.qrText = el.value; if (el.value.trim() && !data.qrOn) data.qrOn = true; tplQr = false; changed(true); }
       else if (el.matches('[data-s]')) { data[el.dataset.s] = clamp(Number(el.value) || 100, 60, 100); changed(true); }
       else if (el.matches('[data-clr]')) { if (hexOk(el.value)) { data.custom[el.dataset.clr] = el.value.toLowerCase(); changed(true); } }
     });
     dlg.addEventListener('change', e => {
       const el = e.target;
-      if (el.matches('[data-qr-on]')) { data.qrOn = el.checked; changed(); }
+      if (el.matches('[data-qr-on]')) { data.qrOn = el.checked; tplQr = false; changed(); }
       else if (el.matches('[data-bullets]')) { data.servicesBullets = el.checked; changed(); }
+      else if (el.matches('[data-team-on]')) { data.teamOn = el.checked; teamIdx = 0; changed(); }
+      else if (el.matches('[data-importfile]')) { importProject(el.files && el.files[0]); el.value = ''; }
       else if (el.matches('[data-guides]')) { showGuides = el.checked; schedulePreview(); }
       else if (el.matches('[data-logofile]')) { setLogoFile(el.files && el.files[0]); el.value = ''; }
     });
@@ -899,6 +1015,7 @@
   function syncUI(force) {
     if (!ui) return;
     const pr = (attr, val) => dlg.querySelectorAll(`[${attr}]`).forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute(attr) === val)));
+    const ct = currentTemplate(); pr('data-tpl', ct ? ct.id : '');
     pr('data-layout', data.layout); pr('data-blayout', data.backLayout); pr('data-bbg', data.backBg); pr('data-pal', data.pal); pr('data-font', data.font); pr('data-orient', data.orient);
     pr('data-format', String((formEl('bcFormat') && formEl('bcFormat').value) || '')); pr('data-sides', twoSided() ? 'Dwustronne' : 'Jednostronne');
     const sel = formEl('bcSides'), opts = sel ? [...sel.options].map(o => o.value) : ['Jednostronne', 'Dwustronne'];
@@ -918,6 +1035,14 @@
     dlg.querySelectorAll('[data-s]').forEach(i => { const k = i.dataset.s; if (Number(i.value) !== data[k]) i.value = String(data[k]); dlg.querySelector(`[data-out="${k}"]`).textContent = data[k] + '%'; });
     dlg.querySelector('[data-f="tagline"]').closest('label').hidden = !BACK_TAGLINE.includes(data.backLayout);
     dlg.querySelector('[data-svc]').hidden = data.backLayout !== 'services'; dlg.querySelector('[data-bullets]').checked = data.servicesBullets;
+    const ppl = teamPeople(); if (teamIdx >= ppl.length) teamIdx = Math.max(0, ppl.length - 1);
+    dlg.querySelector('[data-team-on]').checked = data.teamOn; dlg.querySelector('[data-teambody]').hidden = !data.teamOn;
+    ['name', 'title'].forEach(k => { const i = dlg.querySelector(`[data-f="${k}"]`); i.disabled = data.teamOn; i.title = data.teamOn ? tr('W trybie zespołu imię i stanowisko wpisuje się na liście osób', 'In team mode the name and job title are entered in the people list') : ''; });
+    const pb = dlg.querySelector('[data-person]'); pb.hidden = !(data.teamOn && ppl.length > 1);
+    if (!pb.hidden) {
+      dlg.querySelector('[data-person-label]').textContent = `${tr('Osoba', 'Person')} ${teamIdx + 1} ${tr('z', 'of')} ${ppl.length}: ${ppl[teamIdx].name || '—'}`;
+      pb.querySelector('[data-person-step="-1"]').disabled = teamIdx <= 0; pb.querySelector('[data-person-step="1"]').disabled = teamIdx >= ppl.length - 1;
+    }
     ui.backBody.hidden = !twoSided(); ui.backOff.hidden = twoSided() || !opts.includes('Dwustronne'); ui.root.setAttribute('data-cg-orient', data.orient); ui.root.setAttribute('data-cg-two', twoSided() ? '1' : '0');   // (nie data-orient — to nazwa przycisków, a closest() trafiałby w korzeń okna)
     ui.logoName.textContent = logo.img ? (logo.name || tr('logo wgrane', 'logo uploaded')) : '';
     dlg.querySelector('[data-act="logo-off"]').hidden = !logo.img;
@@ -928,6 +1053,29 @@
     if (attach.enabled) scheduleAttach();
     if (!fromTyping) updateEntry();
   }
+  // ---------- gotowe wizytówki ----------
+  const DESIGN_KEYS = ['pal', 'layout', 'font', 'backLayout', 'backBg'];
+  // zmiany stanu po wybraniu szablonu: projekt + teksty branżowe (tylko tam, gdzie klient niczego własnego nie wpisał)
+  function templatePatch(tp) {
+    const patch = { ...tp.d, custom: { text: '', accent: '', bg: '' } }, i = isEn() ? 1 : 0;
+    if (tp.d.backLayout === 'qr' && QR) patch.qrOn = true;
+    Object.keys(tp.t).forEach(k => { if (!touched[k] || isSample(k, data[k])) patch[k] = tp.t[k][i]; });
+    return patch;
+  }
+  function withData(patch, fn) {
+    const keys = Object.keys(patch), keep = {};
+    keys.forEach(k => { keep[k] = data[k]; data[k] = patch[k]; });
+    try { return fn(); } finally { keys.forEach(k => { data[k] = keep[k]; }); }
+  }
+  const currentTemplate = () => (!data.custom.text && !data.custom.accent && !data.custom.bg ? TEMPLATES.find(tp => DESIGN_KEYS.every(k => data[k] === tp.d[k])) : null) || null;
+  function applyTemplate(id) {
+    const tp = TEMPLATES.find(x => x.id === id); if (!tp) return;
+    const patch = templatePatch(tp);
+    if (patch.qrOn === true && !data.qrOn) tplQr = true;
+    else if (tp.d.backLayout !== 'qr' && tplQr) { patch.qrOn = false; tplQr = false; }       // QR włączony przez poprzedni szablon znika; QR włączony przez klienta zostaje
+    Object.assign(data, patch);
+    changed();
+  }
   function resetLabel(armed) {
     if (!dlg) return;
     const b = dlg.querySelector('[data-act="reset"]'); if (b) b.textContent = armed ? tr('Na pewno? Kliknij ponownie', 'Sure? Click again') : tr('Wyczyść projekt', 'Reset design');
@@ -935,7 +1083,7 @@
   function resetDesign() {       // dwa kliknięcia; format i zadruk zostają — są częścią zamówienia
     if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(false); }, 3500); resetLabel(true); return; }
     clearTimeout(resetArmed); resetArmed = 0; resetLabel(false);
-    Object.assign(data, fresh()); TEXT_KEYS.forEach(k => { touched[k] = false; });
+    Object.assign(data, fresh()); TEXT_KEYS.forEach(k => { touched[k] = false; }); tplQr = false;
     removeLogo();
     if (attach.enabled) setAttach(false);
     try { localStorage.removeItem(KEY); } catch (e) { /* bez zapisu */ }
@@ -980,6 +1128,7 @@
     if (dlg) { if (dlg.open) dlg.close(); dlg.remove(); dlg = null; ui = null; }
     if (entry) { entry.remove(); entry = null; }
     const d = SAMPLES[isEn() ? 'en' : 'pl']; TEXT_KEYS.forEach(k => { if (!touched[k]) data[k] = d[k]; });
+    const ct = currentTemplate(); if (ct) { const pt = templatePatch(ct); ['custom', 'qrOn'].concat(DESIGN_KEYS).forEach(k => { delete pt[k]; }); Object.assign(data, pt); }   // wybrany szablon: tylko jego teksty w nowym języku
     schedule();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
@@ -987,11 +1136,18 @@
     open: openEditor,
     getState: () => ({ ...data, custom: { ...data.custom } }),
     setState(s) { applyRaw(s); refreshAll(); },
+    applyTemplate,
+    getTemplates: () => TEMPLATES.map(tp => tp.id),
     getAttachFiles() { return isCardPage() && attach.enabled && attach.file && attach.sig === sigNow() ? [attach.file] : []; },
+    getAttachPersons() { return isCardPage() && attach.enabled && attach.file && attach.sig === sigNow() ? Math.max(1, attach.persons) : 1; },     // ile osób jest w dołączonym PDF (cena = osoby × nakład)
+    getPeople: () => teamPeople(),
+    exportProject: projectPayload,
+    importProjectFile: importProject,
+    loadProject,
     isAttachEnabled: () => attach.enabled,
     setAttach,
     buildPdf,
-    render: (canvas, side) => renderSide(canvas, side || 'front', {}),
+    render: (canvas, side, person) => renderSide(canvas, side || 'front', { person }),
     getReport: () => report(8),
     getProblem: problem,
     setLogoFile,

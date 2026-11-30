@@ -1,8 +1,10 @@
-/* Drukulator 0.26.24v — minimalny zapis PDF z obrazami JPEG (strona = fizyczny rozmiar projektu).
+/* Drukulator 0.26.28v — minimalny zapis PDF z obrazami JPEG (strona = fizyczny rozmiar projektu).
  * Bez bibliotek. Dla stron większych niż 14 400 pt (limit Acrobata, ~508 cm) ustawia /UserUnit, czyli plik jest w skali 1:k.
  * API: Druk24PDF.fromJpeg({ jpeg: Uint8Array, wPx, hPx, wCm, hCm, title }) → { bytes: Uint8Array, scale }
- *      Druk24PDF.fromJpegPages({ pages: [{ jpeg, wPx, hPx }], wMm, hMm, bleedMm, title, creator }) → { bytes: Uint8Array }
- *        (0.26.24v, wizytówki: kilka stron o tym samym rozmiarze; MediaBox = format ze spadem, TrimBox = format netto, BleedBox = MediaBox) */
+ *      Druk24PDF.fromJpegPages({ pages: [{ jpeg, wPx, hPx }], wMm, hMm, bleedMm, title, creator, project }) → { bytes: Uint8Array }
+ *        (0.26.24v, wizytówki: kilka stron o tym samym rozmiarze; MediaBox = format ze spadem, TrimBox = format netto, BleedBox = MediaBox;
+ *         0.26.28v: `project` (Uint8Array, tekst ASCII) trafia do pliku jako osobny strumień /D24Project w katalogu PDF — niewidoczny dla przeglądarek PDF i programów do impozycji;
+ *         generator wizytówek odczytuje z niego projekt do ponownej edycji) */
 (() => {
   'use strict';
   const PT_PER_CM = 72 / 2.54;
@@ -44,7 +46,7 @@
 
   // Wiele stron (np. awers i rewers wizytówki). wMm × hMm to format netto; spad bleedMm z każdej strony jest wliczony w stronę (MediaBox),
   // a TrimBox wskazuje format po przycięciu — tak, jak oczekuje drukarnia.
-  function fromJpegPages({ pages, wMm, hMm, bleedMm, title, creator }) {
+  function fromJpegPages({ pages, wMm, hMm, bleedMm, title, creator, project }) {
     if (!Array.isArray(pages) || !pages.length) throw new Error('PDF: brak stron');
     const enc = new TextEncoder(), PT_PER_MM = 72 / 25.4, b = Math.max(0, Number(bleedMm) || 0);
     const f = n => (Math.round(n * 100) / 100).toString();
@@ -53,10 +55,10 @@
     const push = d => { const x = typeof d === 'string' ? enc.encode(d) : d; parts.push(x); offset += x.length; };
     const begin = k => { xref[k] = offset; push(`${k} 0 obj\n`); };
     const end = () => push('endobj\n');
-    const pageObj = i => 3 + 3 * i, contentObj = i => 4 + 3 * i, imageObj = i => 5 + 3 * i, infoObj = 3 + 3 * n;
+    const pageObj = i => 3 + 3 * i, contentObj = i => 4 + 3 * i, imageObj = i => 5 + 3 * i, infoObj = 3 + 3 * n, projObj = 4 + 3 * n, hasProject = project instanceof Uint8Array && project.length > 0;
 
     push('%PDF-1.4\n%âãÏÓ\n');
-    begin(1); push('<< /Type /Catalog /Pages 2 0 R >>\n'); end();
+    begin(1); push(`<< /Type /Catalog /Pages 2 0 R${hasProject ? ` /D24Project ${projObj} 0 R` : ''} >>\n`); end();
     begin(2); push(`<< /Type /Pages /Kids [${pages.map((_, i) => `${pageObj(i)} 0 R`).join(' ')}] /Count ${n} >>\n`); end();
     const box = `[${f(bPt)} ${f(bPt)} ${f(wPt - bPt)} ${f(hPt - bPt)}]`;
     pages.forEach((pg, i) => {
@@ -70,7 +72,8 @@
       push(pg.jpeg); push('\nendstream\n'); end();
     });
     begin(infoObj); push(`<< /Title (${asciiTitle(title)}) /Creator (${asciiTitle(creator || 'Drukulator - generator wizytowek Druk24')}) /Producer (Druk24) >>\n`); end();
-    const xrefAt = offset, total = infoObj + 1;
+    if (hasProject) { begin(projObj); push(`<< /Type /D24Project /Length ${project.length} >>\nstream\n`); push(project); push('\nendstream\n'); end(); }
+    const xrefAt = offset, total = infoObj + 1 + (hasProject ? 1 : 0);
     push(`xref\n0 ${total}\n0000000000 65535 f \n`);
     for (let i = 1; i < total; i++) push(`${String(xref[i]).padStart(10, '0')} 00000 n \n`);
     push(`trailer\n<< /Size ${total} /Root 1 0 R /Info ${infoObj} 0 R >>\nstartxref\n${xrefAt}\n%%EOF\n`);

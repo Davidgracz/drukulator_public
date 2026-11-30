@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.26v";
+  const VERSION = "0.26.28v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -3460,7 +3460,7 @@
           Array.from(finishControl.options).forEach(option => {
             const nextFinish = option.value;
             if (nextFinish === finish || !normalizeSearchText(nextFinish).includes("folia")) return;
-            const price = C.calculateBusinessCards(state.prices, print, nextFinish, quantity, sides);
+            const price = cardTeamPrice(C.calculateBusinessCards(state.prices, print, nextFinish, quantity, sides));
             candidates.push({
               label: nextFinish,
               note: "wykończenie wizytówek",
@@ -3477,7 +3477,7 @@
           });
 
           if (sides === "Jednostronne" && Array.from(sidesControl.options).some(option => option.value === "Dwustronne")) {
-            const price = C.calculateBusinessCards(state.prices, print, finish, quantity, "Dwustronne");
+            const price = cardTeamPrice(C.calculateBusinessCards(state.prices, print, finish, quantity, "Dwustronne"));
             candidates.push({
               label: "Druk dwustronny",
               note: "więcej miejsca na treść",
@@ -4703,7 +4703,7 @@
       try {
         if (state.page === "Wizytówki 24h" && ["bcFinish", "bcSides", "bcQuantity"].includes(fieldId)) {
           if (v.bcPrint === "Offsetowy" && v.bcSides !== "Dwustronne") return null;
-          result = C.calculateBusinessCards(state.prices, v.bcPrint, v.bcFinish, n("bcQuantity"), v.bcSides);
+          result = cardTeamPrice(C.calculateBusinessCards(state.prices, v.bcPrint, v.bcFinish, n("bcQuantity"), v.bcSides));
         } else if (state.page === "Ulotki 24h" && ["flyFormat", "flyVariant", "flyQuantity"].includes(fieldId)) {
           result = C.calculateFlyers(state.prices, v.flyPrint, v.flyVariant, v.flyFormat, n("flyQuantity"));
         } else if (state.page === "Plakaty 24h" && ["posterFormat", "posterQty"].includes(fieldId) && v.posterFormat !== "Własny wymiar") {
@@ -4800,6 +4800,13 @@
     }
   });
 
+  // 0.26.28v: ile osób ma dołączony PDF z generatora wizytówek (zespół); cena zamówienia = liczba osób × cena nakładu na osobę
+  function cardPersons() {
+    const g = window.Druk24CardSimple, files = g?.getAttachFiles?.() || [];
+    return files.length ? Math.max(1, Math.floor(Number(g?.getAttachPersons?.() || 1))) : 1;
+  }
+  function cardTeamPrice(unit) { const n = cardPersons(); return n > 1 ? Math.round(unit * n * 100) / 100 : unit; }
+
   function renderBusinessCards() {
     const p = state.prices.wizytowki;
     content.innerHTML = `${header("Wizytówki 24h")}<div class="card"><div class="form-grid">
@@ -4824,8 +4831,11 @@
       qty.innerHTML = options(Object.keys(root));
     }); refresh();
     document.getElementById("calculate").addEventListener("click", () => { try {
-      const price = C.calculateBusinessCards(state.prices, print.value, finish.value, Number(qty.value), sides.value);
-      showQuote({ title: "Wizytówki 24h", description: `${value("bcFormat")}, druk ${print.value.toLowerCase()}, ${finish.value}, ${sides.value.toLowerCase()}, ${qty.value} szt.`, price, details: [["Format", value("bcFormat")], ["Nakład", `${qty.value} szt.`]], files: window.Druk24CardSimple?.getAttachFiles?.() || [] });   // 0.26.24v: projekt z generatora wizytówek (PDF ze spadem), jeśli klient go dołączył
+      // 0.26.28v: zespół z generatora wizytówek — dołączony PDF ma kartę każdej osoby; ilość sztuk to nakład na osobę, cena = liczba osób × cena nakładu
+      const files = window.Druk24CardSimple?.getAttachFiles?.() || [], persons = cardPersons();
+      const price = cardTeamPrice(C.calculateBusinessCards(state.prices, print.value, finish.value, Number(qty.value), sides.value));
+      const nakład = persons > 1 ? `${qty.value} szt. × ${persons} os. = ${Number(qty.value) * persons} szt.` : `${qty.value} szt.`;
+      showQuote({ title: "Wizytówki 24h", description: `${value("bcFormat")}, druk ${print.value.toLowerCase()}, ${finish.value}, ${sides.value.toLowerCase()}, ${persons > 1 ? `${persons} os. po ${qty.value} szt.` : `${qty.value} szt.`}`, price, details: [["Format", value("bcFormat")], ["Nakład", nakład], ...(persons > 1 ? [["Zespół", `${persons} osób (karta każdej osoby w pliku PDF)`]] : []), ...(files.length ? [["Projekt", "z generatora wizytówek (PDF można wczytać ponownie w generatorze)"]] : [])], files });   // 0.26.24v: projekt z generatora wizytówek (PDF ze spadem), jeśli klient go dołączył
     } catch (e) { setResultError(e); } });
   }
 
