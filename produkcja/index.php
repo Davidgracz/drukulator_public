@@ -69,7 +69,7 @@ $version = (string) max(filemtime(__DIR__ . '/app.js'), filemtime(__DIR__ . '/im
   <div class="seg" id="filter" role="group" aria-label="Które zlecenia">
     <button data-f="all">Wszystkie</button><button data-f="mine">Moje</button><button data-f="free">Wolne</button>
   </div>
-  <button id="importBtn" hidden>Ze zdjęcia</button>
+  <button id="importBtn" hidden>Importuj</button>
   <button class="primary" id="newBtn" hidden>Nowe zlecenie</button>
   <div class="who">
     <strong id="meName"></strong>

@@ -601,7 +601,7 @@ function closeDrawer(force = false){
   if (openId === 'new' && newDirty && !force) return toast('Zamknąć bez dodania zlecenia?', [['Odrzuć', () => closeDrawer(true)], ['Wróć do formularza', () => {}]], 10000);
   if (openId === 'import'){
     if (importer.adding()) return toast('Poczekaj, trwa dodawanie zleceń.');
-    if (importer.open() && !force) return toast('Zamknąć i porzucić niedodane zlecenia z kartki?', [['Porzuć', () => closeDrawer(true)], ['Zostań', () => {}]], 10000);
+    if (importer.open() && !force) return toast('Zamknąć i porzucić niedodane zlecenia z importu?', [['Porzuć', () => closeDrawer(true)], ['Zostań', () => {}]], 10000);
     importer.reset();
   }
   const el = document.activeElement;

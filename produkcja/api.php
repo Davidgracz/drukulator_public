@@ -112,7 +112,7 @@ try {
     } elseif ($action === 'ocr') {
         $result = $multipart
             ? d24_jobs_ocr_image(is_array($_FILES['image'] ?? null) ? $_FILES['image'] : null, $user)
-            : d24_jobs_ocr_text($text('text'), $user);
+            : d24_jobs_ocr_text($text('text'), $user, !empty($data['csv']));
     } elseif ($action === 'settings') {
         if (!$perms['admin']) {
             d24_jobs_response(false, 'To ustawienie zmienia administrator.', 403);

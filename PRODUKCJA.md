@@ -19,15 +19,43 @@ Zrób wcześniej kopię plików i bazy.
 - Jeśli nadal wypisujecie numerowane kartki, ustaw w „Ustawieniach” **Numery z systemu od** np. 500, żeby się nie zderzały.
 - Identyfikator `D24-…` zostaje bez zmian (widzi go klient na stronie statusu). Stary panel pokazuje tylko ten identyfikator.
 
-## Przenoszenie z kartki („Ze zdjęcia”)
+## Import zleceń (przycisk „Importuj”)
+
+Zlecenia można wczytać z pliku CSV, ze zdjęcia kartki albo z wklejonego tekstu. **Nic nie dodaje się samo**: najpierw
+sprawdzasz listę i klikasz „Dodaj zaznaczone”. Data realizacji bez godziny oznacza 17:00.
+
+### Z pliku CSV
+
+1. „Pobierz wzór” zapisuje plik `wzor-zlecen.csv` z nazwami kolumn. Wypełnij go (jeden wiersz to jedno zlecenie).
+   Możesz też użyć własnego arkusza, jeśli pierwszy wiersz nazywa kolumny.
+2. Zapisz jako CSV (w Excelu najlepiej „CSV UTF-8”). Działają też średnik, przecinek, tabulator i kodowanie Windows-1250.
+3. „Wybierz plik CSV”, przejrzyj listę, w razie potrzeby „Popraw pola”, potem dodaj.
+
+| Kolumna | Przykłady wartości |
+| --- | --- |
+| Numer | `26.12_030`; puste: system nada sam |
+| Klient, Telefon, E-mail | nazwisko albo firma |
+| Zamówienie (lub Produkt), Opis | tekst |
+| Nakład (lub Ilość) | `1000`, `1 000 szt.`; inne zapisy trafiają do opisu |
+| Cena (lub Wartość) | `304`, `1 234,50 zł` |
+| Data przyjęcia, Data realizacji (lub Termin) | `04.12`, `04.12.2026`, `2026-12-04` |
+| Godzina | `14`, `14:00` |
+| Materiał od klienta, Rozliczenie, Dostawa, Uwagi | tekst |
+
+- Potrzebne są co najmniej dwie kolumny o znanych nazwach. Nieznane kolumny i nieczytelne wartości trafiają do uwag.
+- Numer, który ma już inne zlecenie z kartki albo który powtarza się w pliku, jest odznaczony. Dzięki temu ponowny import
+  nie dubluje zleceń **z numerami**. Wiersze bez numeru dodadzą się drugi raz.
+- Do 300 zleceń w jednym pliku. Pliki `.xlsx` i `.numbers` zapisz najpierw jako CSV.
+- Zlecenia z terminem w przeszłości od razu pokażą się jako „po terminie”. Załatwionych nie importuj.
+
+### Z kartki (zdjęcie)
 
 Czytane są rubryki formularza: numer, zamówienie, data przejęcia, data realizacji, dane klienta, materiał od klienta,
-opis, wartość, rozliczenie, odbiór/dostawa. **Nic nie dodaje się samo**: najpierw sprawdzasz i poprawiasz pola.
-Data realizacji bez godziny oznacza 17:00. Zdjęcie można zostawić przy zleceniu.
+opis, wartość, rozliczenie, odbiór/dostawa. Zdjęcie można zostawić przy zleceniu.
 
-### Włączenie czytania zdjęć
+#### Włączenie czytania zdjęć
 
-Bez klucza działa tylko wklejanie tekstu (słabo radzi sobie z odręcznym pismem).
+Bez klucza działa import CSV i wklejanie tekstu.
 
 1. Załóż klucz API w konsoli Claude (<https://platform.claude.com>) i doładuj konto. Odczyty są płatne.
 2. W `wp-config.php` na serwerze, nad wierszem „That's all, stop editing”, dodaj:

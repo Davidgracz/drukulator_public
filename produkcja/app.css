@@ -241,7 +241,10 @@ details[open]>summary{margin-bottom:8px}
 .imp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:10px}
 .imp-grid input.no,.imp-row input[data-k=number]{font-weight:750}
 .imp-row details{margin-top:10px}
-.imp-row:has([data-pick]:not(:checked)) .imp-grid{opacity:.55}
+.imp-sum{margin:8px 0 2px;overflow-wrap:anywhere}
+.imp-sum b{margin-right:6px}
+.imp-row.compact .meta{margin:0 0 6px;overflow-wrap:anywhere}
+.imp-row:has([data-pick]:not(:checked)) :is(.imp-grid,.imp-sum){opacity:.55}
 .imp-warn{margin:8px 0 0;padding:6px 10px;border-left:5px solid var(--yellow);background:var(--lane);font-size:13px}
 .imp-error{border-left-color:var(--magenta);font-weight:600}
 .imp-done{border-left:5px solid var(--green)}
