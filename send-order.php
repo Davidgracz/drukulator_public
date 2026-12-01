@@ -731,6 +731,16 @@ if ($promo_code !== '') {
 if (!$status_saved) {
     d24_monitor_log('order_record_failed', 'warning', 'E-mail przyjęty, ale nie zapisano zlecenia w bazie', $order_id);
 }
+if ($status_saved && $attachments && is_file(__DIR__ . '/produkcja/lib.php')) {
+    // Tablica zleceń: kopia plików klienta przy zleceniu (tylko gdy włączone w aplikacji). Błąd nie może zatrzymać zamówienia.
+    try {
+        require_once __DIR__ . '/produkcja/lib.php';
+        d24_jobs_keep_attachments($order_id, $attachments, $attachment_names);
+    } catch (Throwable $error) {
+        error_log('[Drukulator produkcja] ' . $error->getMessage());
+        d24_monitor_log('job_files_failed', 'warning', 'Nie zapisano plików klienta przy zleceniu na tablicy', $order_id);
+    }
+}
 
 $customer_subject = 'Potwierdzenie otrzymania zamówienia ' . $order_id . ' – Druk24';
 $customer_message = '<!doctype html><html lang="pl"><head><meta charset="UTF-8"></head>';

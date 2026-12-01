@@ -4,7 +4,7 @@ Kalkulator cen druku online dla Druk24 Szczecin: wizytówki, ulotki, plakaty, ba
 obrazy na płótnie, odzież z nadrukiem i inne. Aplikacja działa w przeglądarce (czysty HTML/CSS/JS; jedyny krok budowania to podstrony produktów, niżej)
 i jest osadzona w WordPressie pod adresem `/drukulator/`; zamówienia, wgrywanie plików i panel pracowników obsługują pliki PHP.
 
-**Bieżąca wersja: 0.26.32v** — zobacz `CHANGELOG_0.26.32v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
+**Bieżąca wersja: 0.26.33v** — zobacz `CHANGELOG_0.26.33v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
 
 ## Struktura
 
@@ -20,6 +20,7 @@ i jest osadzona w WordPressie pod adresem `/drukulator/`; zamówienia, wgrywanie
 | `data/prices.json` | **Cennik** — źródło wszystkich cen i progów rabatowych |
 | `data/search-terms.json`, `data/case-items.json` | Słownik wyszukiwarki, przykłady |
 | `assets/` | Style, grafiki, instrukcje zdjęć produktów |
+| `produkcja/` | **Druk24 Produkcja** — tablica zleceń drukarni (numery, alarmy, import z kartki); opis w `PRODUKCJA.md` |
 | `*.php` | Backend (WordPress): `send-order.php`, `upload-files.php`, `save-prices.php`, panel pracowników, monitoring |
 | `tests/` | Testy (Playwright/Python i Node) |
 
@@ -56,5 +57,7 @@ Część starszych testów (`browser_smoke_mocked`, `compact-choices-browser`, `
   tylko wersja bez sekretu.
 - Zdjęcia produktów Malfini i Polstar są ładowane bezpośrednio z serwisów dostawców — patrz `assets/malfini/README.md`
   (prawa do zdjęć, lokalne kopie zapasowe).
+- Klucz API do czytania zdjęć (`D24_ANTHROPIC_API_KEY`) trzymaj tylko w `wp-config.php` na serwerze, nigdy w repozytorium.
+- `data/backups/` i `data/.prices.lock` powstają na serwerze i nie są częścią repozytorium.
 - Ceny i logika liczenia zmieniane są wyłącznie po uzgodnieniu; plik `data/prices.json` jest źródłem prawdy.
 - Repozytorium nie ma pliku licencji — wszystkie prawa zastrzeżone, dopóki właściciel nie wybierze licencji.
