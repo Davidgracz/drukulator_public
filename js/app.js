@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.33v";
+  const VERSION = "0.26.34v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -1244,7 +1244,6 @@
     const input = document.getElementById("quoteAssistantInput");
     const reset = document.getElementById("quoteAssistantReset");
     const purposeLaunch = document.getElementById("openPurposeFinder");
-    const purposeLaunchBottom = document.getElementById("openPurposeFinderBottom");
     if (!launch || !panel || !messages || !choices || !form || !input) return;
 
     const session = { parts: [], readyIntent: null, navigationPage: null, navigationIntent: null, suggestions: [], started: false };
@@ -1396,7 +1395,8 @@
       launch.setAttribute("aria-expanded", "true");
       purposeLaunch?.setAttribute("aria-expanded", "true");
       if (!messages.children.length) resetSession();
-      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      // Okno jest na dole strony: po wstawieniu treści przewijamy do jego początku.
+      setTimeout(() => panel.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
     }
 
     function openPurposeFinder(sourceQuery = "") {
@@ -1425,7 +1425,6 @@
       }
     });
     purposeLaunch?.addEventListener("click", () => openPurposeFinder());
-    purposeLaunchBottom?.addEventListener("click", () => openPurposeFinder());
 
     form.addEventListener("submit", event => {
       event.preventDefault();
@@ -3968,6 +3967,17 @@
         <div class="home-product-grid home-product-grid--compact">${names.map(name => tile(name)).join("")}</div>
       </section>`).join("");
 
+    const contactLinks = variant => `<div class="home-contact ${variant}">
+        <a class="home-contact__link" href="tel:+48918314747">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 3.5h3l1.5 4.5-2 1.5a12 12 0 0 0 5.5 5.5l1.5-2 4.5 1.5v3a2 2 0 0 1-2 2C10.5 19.5 4.5 13.5 4.5 5.5a2 2 0 0 1 2-2Z"></path></svg>
+          <span><small>Zadzwoń</small><strong>91 831 47 47</strong></span>
+        </a>
+        <a class="home-contact__link" href="mailto:${CONTACT_EMAIL}">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3.5 6.5 8.5 6.5 8.5-6.5"></path></svg>
+          <span><small>Napisz e-mail</small><strong>${CONTACT_EMAIL}</strong></span>
+        </a>
+      </div>`;
+
     content.innerHTML = `
       <section class="home-conversion-hero">
         <div class="home-conversion-hero__main">
@@ -3979,32 +3989,8 @@
             <input id="homeProductSearch" type="search" autocomplete="off" placeholder="Wpisz produkt, np. ulotki, wizytówki, plakaty…">
           </div>
           <div id="homeSearchResults" class="home-search-results" aria-live="polite"></div>
-          <p class="home-search-hint">Wyszukaj produkt po nazwie. Jeśli nie znasz parametrów, skorzystaj z osobnego asystenta poniżej.</p>
-          <div class="quote-assistant-launch">
-            <button class="quote-assistant-launch__button" id="openQuoteAssistant" type="button" aria-expanded="false" aria-controls="quoteAssistant">
-              <span class="quote-assistant-launch__icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M8 6h8v4H8z"></path><path d="M8 13h2M14 13h2M8 17h2M14 17h2"></path></svg></span>
-              <span><strong>Uruchom asystenta zamówień</strong><small>Bez AI — dopyta tylko o brakujące parametry</small></span>
-              <b>BEZ AI</b>
-            </button>
-            <button class="quote-purpose-launch" id="openPurposeFinder" type="button" aria-expanded="false" aria-controls="quoteAssistant">
-              <span class="quote-purpose-launch__icon" aria-hidden="true">▦</span>
-              <span><strong>Nie wiem, czego potrzebuję</strong><small>Dobierz produkt według zastosowania</small></span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
-          <section class="quote-assistant" id="quoteAssistant" hidden aria-label="Asystent zamówień">
-            <div class="quote-assistant__head">
-              <div><span class="quote-assistant__status"><i></i> Asystent zamówień</span><strong>Opisz zamówienie po swojemu</strong></div>
-              <button id="quoteAssistantReset" type="button">Zacznij od nowa</button>
-            </div>
-            <div class="quote-assistant__messages" id="quoteAssistantMessages" aria-live="polite"></div>
-            <div class="quote-assistant__choices" id="quoteAssistantChoices"></div>
-            <form class="quote-assistant__form" id="quoteAssistantForm">
-              <input id="quoteAssistantInput" type="text" autocomplete="off" placeholder="Opisz, czego potrzebujesz…" aria-label="Opis zamówienia do kreatora zamówienia">
-              <button type="submit" aria-label="Wyślij do kreatora">Wyślij →</button>
-            </form>
-            <p class="quote-assistant__foot">To nie jest AI. Kreator działa na prostych regułach, słowniku produktów i aktualnym cenniku Druk24. Nie wysyła opisu zamówienia do żadnego modelu AI ani usługi generatywnej. Jeśli czegoś nie da się ustalić jednoznacznie, nie zgaduje — otwiera właściwy kalkulator.</p>
-          </section>
+          <p class="home-search-hint">Wyszukaj produkt po nazwie. Jeśli nie znasz parametrów, skorzystaj z asystenta na dole strony.</p>
+          ${contactLinks("home-contact--hero")}
         </div>
         <aside class="home-simple-steps">
           <span class="home-simple-steps__label">To naprawdę proste</span>
@@ -4017,6 +4003,8 @@
         </aside>
       </section>
 
+      ${contactLinks("home-contact--mobile")}
+
       <section class="home-popular home-popular--conversion" aria-labelledby="homePopularTitle">
         <div class="home-section-head"><div><span class="home-section-kicker">Najczęściej wybierane</span><h2 id="homePopularTitle">Od czego chcesz zacząć?</h2></div></div>
         <div class="home-product-grid home-product-grid--featured">${popularTiles}</div>
@@ -4028,7 +4016,31 @@
 
       <section class="home-help-choice">
         <div><span class="home-section-kicker">Nie wiesz, co wybrać?</span><h2>Nie musisz zgadywać</h2><p>Opisz krótko czego potrzebujesz albo skontaktuj się z nami. Pomożemy dobrać odpowiednią opcję.</p></div>
-        <div class="home-help-choice__actions"><button class="button" id="openPurposeFinderBottom" type="button">Dobierz produkt do zastosowania</button><a class="button secondary" href="mailto:${CONTACT_EMAIL}">Napisz e-mail</a><a class="button secondary" href="tel:+48918314747">Zadzwoń: 91 831 47 47</a></div>
+        <div class="quote-assistant-launch">
+          <button class="quote-assistant-launch__button" id="openQuoteAssistant" type="button" aria-expanded="false" aria-controls="quoteAssistant">
+            <span class="quote-assistant-launch__icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M8 6h8v4H8z"></path><path d="M8 13h2M14 13h2M8 17h2M14 17h2"></path></svg></span>
+            <span><strong>Uruchom asystenta zamówień</strong><small>Bez AI — dopyta tylko o brakujące parametry</small></span>
+            <b>BEZ AI</b>
+          </button>
+          <button class="quote-purpose-launch" id="openPurposeFinder" type="button" aria-expanded="false" aria-controls="quoteAssistant">
+            <span class="quote-purpose-launch__icon" aria-hidden="true">▦</span>
+            <span><strong>Nie wiem, czego potrzebuję</strong><small>Dobierz produkt według zastosowania</small></span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <section class="quote-assistant" id="quoteAssistant" hidden aria-label="Asystent zamówień">
+          <div class="quote-assistant__head">
+            <div><span class="quote-assistant__status"><i></i> Asystent zamówień</span><strong>Opisz zamówienie po swojemu</strong></div>
+            <button id="quoteAssistantReset" type="button">Zacznij od nowa</button>
+          </div>
+          <div class="quote-assistant__messages" id="quoteAssistantMessages" aria-live="polite"></div>
+          <div class="quote-assistant__choices" id="quoteAssistantChoices"></div>
+          <form class="quote-assistant__form" id="quoteAssistantForm">
+            <input id="quoteAssistantInput" type="text" autocomplete="off" placeholder="Opisz, czego potrzebujesz…" aria-label="Opis zamówienia do kreatora zamówienia">
+            <button type="submit" aria-label="Wyślij do kreatora">Wyślij →</button>
+          </form>
+          <p class="quote-assistant__foot">To nie jest AI. Kreator działa na prostych regułach, słowniku produktów i aktualnym cenniku Druk24. Nie wysyła opisu zamówienia do żadnego modelu AI ani usługi generatywnej. Jeśli czegoś nie da się ustalić jednoznacznie, nie zgaduje — otwiera właściwy kalkulator.</p>
+        </section>
       </section>
 
       <section class="home-trust-strip" aria-label="Najważniejsze informacje">
@@ -4981,7 +4993,7 @@
   function renderBanners() {
     const root = state.prices.banery;
     content.innerHTML = `${header("Folie i banery 24h", "Realizacja standardowa: 24h")}<div class="card"><div class="form-grid">
-      <div class="field"><label>Materiał</label><select id="bannerMaterial">${options(Object.keys(root))}</select></div>
+      <div class="field"><label>Materiał</label><select id="bannerMaterial" data-d24-initial-choices="999" data-d24-no-more="1" data-d24-rows="2">${options(Object.keys(root))}</select></div>
       <div class="field third"><label>Szerokość [cm]</label><input id="bannerWidth" type="number" min="0.1" max="1000" step="0.1" value="100"></div>
       <div class="field third"><label>Wysokość [cm]</label><input id="bannerHeight" type="number" min="0.1" max="1000" step="0.1" value="100"></div>
       <div class="field third"><label>Ilość sztuk</label><input id="bannerQty" type="number" min="1" step="1" value="1"></div>

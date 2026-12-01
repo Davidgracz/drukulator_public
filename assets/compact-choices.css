@@ -93,3 +93,11 @@
 /* 0.23.27v — a field that must begin a new grid row (foam custom size). */
 .form-grid .field.third.d24-row-start{grid-column:1 / span 4}
 @media (max-width:760px){.form-grid .field.third.d24-row-start{grid-column:1 / -1}}
+
+/* 0.26.34v — materiały banerów i folii: wszystkie naraz, bez „Pokaż wszystkie”.
+   Dwa rzędy, gdy pole jest dość szerokie; węziej (telefon) zostają kolumny, żeby nazwy się nie łamały. */
+.content .form-grid .field:has(> .d24-smart-options--rows){container-type:inline-size}
+@container (min-width:700px){
+  .content .form-grid .d24-smart-options.d24-smart-options--rows{grid-template-columns:repeat(var(--d24-columns,5),minmax(0,1fr))}
+  .content .d24-smart-options--rows .d24-smart-choice{min-width:0;overflow-wrap:anywhere}
+}

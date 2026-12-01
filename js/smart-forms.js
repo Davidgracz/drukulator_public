@@ -53,6 +53,9 @@
     if (kind === 'paper') { const weight = text.match(/\b\d{2,3}\s*g(?:\/m²|\/m2)?\b/i); return weight ? weight[0] : ''; }
     return '';
   };
+  // 0.26.34: zapisujemy do strony tylko to, co się zmieniło. Każdy zapis (także tej samej wartości) budził
+  // obserwatora i kafelki odświeżały się w kółko, co klatkę — Safari gubiło wtedy kliknięcia w przycisk.
+  const setAttr = (node, name, value) => { if (node.getAttribute(name) !== value) node.setAttribute(name, value); };
   const signatureFor = (select) => Array.from(select.options).map(o => `${o.value}\u0002${o.label}\u0002${o.disabled?'1':'0'}\u0002${o.dataset.d24FinalPrice||''}\u0002${o.dataset.d24FinalTotal||''}\u0002${o.dataset.d24Detail||''}`).join('\u0001');
   let scheduled = false;
   // A single visual control for every available select option. The native select
@@ -100,7 +103,7 @@
       });
     }
     const labelText = field.querySelector(':scope > label')?.textContent?.trim() || tr('Wybierz opcję','Choose an option');
-    host.setAttribute('aria-label',labelText);
+    setAttr(host,'aria-label',labelText);
     const signature = signatureFor(select) + `:${kind}:${document.documentElement.lang}:${select.dataset.d24FeaturedQuantities || ''}`;
     if (host.dataset.signature !== signature) {
       host.dataset.signature = signature;
@@ -139,9 +142,15 @@
       host.dispatchEvent(new CustomEvent('d24-smart-options-rebuilt', {bubbles:true}));
     }
     if (select.dataset.d24OldTabindex === undefined) select.dataset.d24OldTabindex = select.getAttribute('tabindex') || '';
-    select.classList.add('d24-native-covered');
-    select.setAttribute('aria-hidden','true');
-    select.setAttribute('tabindex','-1');
+    if (!select.classList.contains('d24-native-covered')) select.classList.add('d24-native-covered');
+    setAttr(select,'aria-hidden','true');
+    setAttr(select,'tabindex','-1');
+    // Układ w dwóch rzędach (banery): liczba kolumn wynika z liczby opcji.
+    if (select.dataset.d24Rows) {
+      if (!host.classList.contains('d24-smart-options--rows')) host.classList.add('d24-smart-options--rows');
+      const columns = String(Math.ceil(options.length / Number(select.dataset.d24Rows)));
+      if (host.style.getPropertyValue('--d24-columns') !== columns) host.style.setProperty('--d24-columns', columns);
+    }
     syncOptions(host,select);
   }
   function syncOptions(host,select) {
@@ -152,18 +161,21 @@
       const option = select.options[Number(button.dataset.optionIndex)];
       const selected = !!option && option.index === select.selectedIndex;
       const visible = expanded || index < initialChoices(select) || selected;
-      button.hidden = !visible;
-      button.disabled = select.disabled || !option || option.disabled;
-      button.setAttribute('aria-pressed',String(selected));
+      if (button.hidden === visible) button.hidden = !visible;
+      const disabled = select.disabled || !option || option.disabled;
+      if (button.disabled !== disabled) button.disabled = disabled;
+      setAttr(button,'aria-pressed',String(selected));
       if (visible) displayed++;
     });
     const more = host.querySelector('button[data-d24-show-more]');
     if (more) {
-      more.textContent = expanded
+      const text = expanded
         ? tr('Pokaż mniej','Show fewer')
         : tr(`Pokaż wszystkie opcje (${buttons.length})`,`Show all options (${buttons.length})`);
-      more.setAttribute('aria-expanded',String(expanded));
-      more.hidden = displayed === buttons.length && !expanded;
+      if (more.textContent !== text) more.textContent = text;
+      setAttr(more,'aria-expanded',String(expanded));
+      const noMore = displayed === buttons.length && !expanded;
+      if (more.hidden !== noMore) more.hidden = noMore;
     }
   }
   function decorateField(field) {

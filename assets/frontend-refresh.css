@@ -311,9 +311,28 @@ html[data-theme="dark"] .service-badge-24h { background-image: linear-gradient(4
   .druk24-site-header__inner { gap: 4px; }
   .druk24-site-actions { gap: 3px; }
 }
-/* 0.26.33v: na telefonie nie ma bloku powitalnego. Pojawia się tylko samo okno asystenta, gdy coś je otworzy
-   (przycisk na dole strony albo „Przejdź do asystenta” z wyszukiwarki w menu). */
+/* 0.26.34v: telefon i e-mail w miejscu dawnych przycisków asystenta (na telefonie nad kafelkami produktów),
+   a asystent w kafelku „Nie musisz zgadywać”. */
+.home-contact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.home-contact--hero { max-width: 860px; margin-top: 15px; }
+.home-contact--mobile { display: none; }
+.home-contact__link { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--info) 48%, var(--border)); border-radius: 15px;
+  color: var(--text); background: var(--panel); text-decoration: none; }
+.home-contact__link:hover { border-color: var(--info); color: var(--text); }
+.home-contact__link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.home-contact__link svg { flex: 0 0 24px; width: 24px; height: 24px; fill: none; stroke: var(--accent);
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.home-contact__link span { min-width: 0; }
+.home-contact__link small, .home-contact__link strong { display: block; }
+.home-contact__link small { color: var(--muted); font-size: .7rem; }
+.home-contact__link strong { font-size: .88rem; overflow-wrap: anywhere; }
+.home-help-choice { flex-direction: column; align-items: stretch; gap: 14px; }
+.home-help-choice .quote-assistant-launch { margin-top: 0; }
+.home-help-choice .quote-assistant { scroll-margin: 100px 0 90px; }
+/* Na telefonie nie ma bloku powitalnego (0.26.33v). */
 @media (max-width: 760px) {
-  .home-conversion-hero:not(:has(#quoteAssistant:not([hidden]))) { display: none; }
-  .home-conversion-hero__main:has(#quoteAssistant:not([hidden])) > :not(#quoteAssistant) { display: none; }
+  .home-conversion-hero { display: none; }
+  .home-contact--mobile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 14px; }
+  .home-contact--mobile .home-contact__link { min-height: 56px; padding: 9px 14px; }
 }
