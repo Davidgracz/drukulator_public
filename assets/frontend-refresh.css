@@ -311,3 +311,9 @@ html[data-theme="dark"] .service-badge-24h { background-image: linear-gradient(4
   .druk24-site-header__inner { gap: 4px; }
   .druk24-site-actions { gap: 3px; }
 }
+/* 0.26.33v: na telefonie nie ma bloku powitalnego. Pojawia się tylko samo okno asystenta, gdy coś je otworzy
+   (przycisk na dole strony albo „Przejdź do asystenta” z wyszukiwarki w menu). */
+@media (max-width: 760px) {
+  .home-conversion-hero:not(:has(#quoteAssistant:not([hidden]))) { display: none; }
+  .home-conversion-hero__main:has(#quoteAssistant:not([hidden])) > :not(#quoteAssistant) { display: none; }
+}

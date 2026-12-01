@@ -3,3 +3,7 @@ __pycache__/
 .DS_Store
 node_modules/
 *.log
+
+# pliki powstające na serwerze (kopie cennika i blokada zapisu)
+data/backups/
+data/.prices.lock
