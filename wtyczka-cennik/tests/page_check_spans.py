@@ -20,11 +20,11 @@ spans = re.findall(r'<span data-price="([^"]+)">([^<]*)</span>', b)
 bad = [(p, t) for p, t in spans if get(p) is None]
 stale = [(p, t, get(p)) for p, t in spans if get(p) is not None and float(str(t).replace(',', '.')) != float(get(p))]
 # reszta strony: zamaskuj każdy span z ceną i każdą liczbę przed „zł” – cała reszta kodu musi być identyczna
-norm = lambda s: re.sub(r'\d+(?:,\d+)?(?= zł)', '#', re.sub(r'<span data-price="[^"]+">[^<]*</span>', '#', s))
+norm = lambda s: re.sub(r'\d+(?:,\d+)?(?=(?:\s|&nbsp;)*zł)', '#', re.sub(r'<span data-price="[^"]+">[^<]*</span>', '#', s))
 same = norm(a) == norm(b)
 print('spanów:', len(spans), '| ścieżek nie ma w cenniku:', len(bad), '| liczba zapasowa ≠ cennik:', len(stale))
 print('reszta strony identyczna (poza cenami):', same)
-price_re = re.compile(r'(\d+(?:,\d+)?)(?:</span>)? zł')
+price_re = re.compile(r'(\d+(?:,\d+)?)(?:</span>)?(?:\s|&nbsp;)*zł')
 old_vals, new_vals = price_re.findall(a), price_re.findall(b)
 print('liczba cen „… zł”: przed', len(old_vals), '| po', len(new_vals), '| zmienione względem oryginału:', sum(1 for x, y in zip(old_vals, new_vals) if x != y))
 sys.exit(0 if not bad and not stale and same else 1)

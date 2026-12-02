@@ -19,3 +19,7 @@ for p in plotno:obrazy-na-plotnie oprawa:oprawa; do
   python3 "$HERE/../tools/podmien_ceny_plotno_i_oprawa.py" "${p%%:*}" "$HERE/fixtures/${p##*:}-oryginal.txt" "$TMP/strona.txt" | head -1
   python3 -I "$HERE/page_check_spans.py" "$HERE/fixtures/${p##*:}-oryginal.txt" "$TMP/strona.txt" "$REPO/data/prices.json"
 done
+for p in sluby:sluby-wesela-imprezy inne:inne; do
+  python3 "$HERE/../tools/podmien_ceny_sluby_i_inne.py" "${p%%:*}" "$HERE/fixtures/${p##*:}-oryginal.txt" "$TMP/strona.txt" | head -1
+  python3 -I "$HERE/page_check_spans.py" "$HERE/fixtures/${p##*:}-oryginal.txt" "$TMP/strona.txt" "$REPO/data/prices.json"
+done
