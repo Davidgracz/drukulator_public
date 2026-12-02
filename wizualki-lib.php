@@ -20,13 +20,14 @@ if (!defined('ABSPATH')) {
 require_once __DIR__ . '/mail-audit-lib.php';
 require_once __DIR__ . '/produkcja/lib.php';
 
-const D24_PROOFS_DB_VERSION = '1.0';
+const D24_PROOFS_DB_VERSION = '1.1';
 const D24_PROOFS_PERMISSION = 'proofs_manage';
 const D24_PROOFS_MAX_IMAGE_BYTES = 12582912;   // 12 MB na jeden JPG
 const D24_PROOFS_MAX_SPEC_BYTES = 3500000;     // opis edytora wraz z wgranymi grafikami (starsze serwery MySQL mają pakiet 4 MB)
 const D24_PROOFS_KEEP_SPEC_VERSIONS = 3;       // starsze wersje tracą opis edytora (zostaje sam obraz)
 const D24_PROOFS_KEEP_DAYS = 365;              // od ostatniej zmiany
 const D24_PROOFS_MAX_RESPONSES = 10;           // tyle razy klient może zmienić odpowiedź na jedną wersję
+const D24_PROOFS_ORDER_IMAGE_MAX = 41943040;   // grafiki ze zlecenia większe niż 40 MB nie trafiają do edytora
 
 function d24_proofs_table(): string
 {
@@ -57,6 +58,7 @@ function d24_proofs_install(): bool
         customer_name varchar(120) NOT NULL DEFAULT '',
         customer_email varchar(190) NOT NULL DEFAULT '',
         order_ref varchar(64) NOT NULL DEFAULT '',
+        order_id varchar(64) NOT NULL DEFAULT '',
         kind varchar(16) NOT NULL DEFAULT 'tshirt',
         status varchar(12) NOT NULL DEFAULT 'draft',
         version int(10) unsigned NOT NULL DEFAULT 0,
@@ -69,7 +71,8 @@ function d24_proofs_install(): bool
         PRIMARY KEY  (id),
         UNIQUE KEY token (token),
         KEY updated_at (updated_at),
-        KEY status (status)
+        KEY status (status),
+        KEY order_id (order_id)
     ) {$charset};");
     dbDelta("CREATE TABLE {$versions} (
         id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -244,6 +247,7 @@ function d24_proofs_summary(array $row): array
         'customer_name' => (string) $row['customer_name'],
         'customer_email' => (string) $row['customer_email'],
         'order_ref' => (string) $row['order_ref'],
+        'order_id' => (string) ($row['order_id'] ?? ''),
         'kind' => (string) $row['kind'],
         'status' => (string) $row['status'],
         'version' => (int) $row['version'],
@@ -267,6 +271,291 @@ function d24_proofs_unseen_count(): int
 {
     global $wpdb;
     return (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . d24_proofs_table() . ' WHERE unseen = 1');
+}
+
+/* ---------- powiązanie ze zleceniami z Produkcji ---------- */
+
+/** Czy konto ma też wgląd w zlecenia (uprawnienie Produkcji „orders_view”). */
+function d24_proofs_can_orders(?array $user): bool
+{
+    return is_array($user) && d24_jobs_perms($user)['view'];
+}
+
+/** Zlecenie z Produkcji (z plikami) albo null, gdy go nie ma. */
+function d24_proofs_order_get(string $order_id, array $user): ?array
+{
+    if ($order_id === '' || !d24_jobs_install()) {
+        return null;
+    }
+    $job = d24_jobs_detail($order_id, $user);
+    return is_array($job) ? $job : null;
+}
+
+/** Skrót zlecenia dla edytora i listy wyboru. */
+function d24_proofs_order_card(array $job): array
+{
+    return array(
+        'id' => (string) $job['id'],
+        'number' => (string) ($job['number'] ?? ''),
+        'title' => (string) ($job['display_title'] ?? ''),
+        'customer_name' => (string) ($job['customer_name'] ?? ''),
+        'customer_email' => (string) ($job['customer_email'] ?? ''),
+        'stage' => (string) ($job['stage'] ?? ''),
+        'files' => (int) ($job['files_count'] ?? 0),
+    );
+}
+
+/** Typ obrazu po rozszerzeniu pliku; pusty, gdy przeglądarka takiego pliku w edytorze nie pokaże (PDF, AI, PSD, TIFF…). */
+function d24_proofs_image_type(string $name): string
+{
+    $ext = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
+    return array('png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'gif' => 'image/gif', 'svg' => 'image/svg+xml')[$ext] ?? '';
+}
+
+/** Pliki zlecenia z oznaczeniem, które da się wstawić do edytora. */
+function d24_proofs_order_files(array $job): array
+{
+    $out = array();
+    foreach ((array) ($job['files'] ?? array()) as $file) {
+        $name = (string) $file['name'];
+        $size = (int) $file['size'];
+        $type = d24_proofs_image_type($name);
+        $reason = $type === '' ? 'format' : ($size > D24_PROOFS_ORDER_IMAGE_MAX ? 'size' : '');
+        $out[] = array(
+            'id' => (int) $file['id'],
+            'name' => $name,
+            'size' => $size,
+            'source' => (string) ($file['source'] ?? ''),
+            'image' => $reason === '',
+            'reason' => $reason,
+        );
+    }
+    return $out;
+}
+
+/** Lista zleceń do wyboru: otwarte na tablicy, a po wpisaniu frazy także zakończone. */
+function d24_proofs_orders_search(array $user, string $query): array
+{
+    if (!d24_jobs_install()) {
+        return array();
+    }
+    $needle = function_exists('mb_strtolower') ? mb_strtolower(trim($query), 'UTF-8') : strtolower(trim($query));
+    $jobs = d24_jobs_board($user);
+    if ($needle !== '') {
+        $jobs = array_values(array_filter($jobs, static function (array $job) use ($needle): bool {
+            $hay = implode(' ', array((string) ($job['number'] ?? ''), (string) ($job['display_title'] ?? ''), (string) ($job['customer_name'] ?? ''), (string) ($job['customer_email'] ?? ''), (string) $job['id']));
+            return strpos(function_exists('mb_strtolower') ? mb_strtolower($hay, 'UTF-8') : strtolower($hay), $needle) !== false;
+        }));
+    }
+    usort($jobs, static fn(array $a, array $b): int => (int) ($b['created'] ?? 0) <=> (int) ($a['created'] ?? 0));
+    $jobs = array_slice($jobs, 0, 40);
+    if ($needle !== '' && count($jobs) < 40) {
+        $seen = array_flip(array_map(static fn(array $job): string => (string) $job['id'], $jobs));
+        foreach (d24_jobs_archive($user, trim($query)) as $job) {
+            if (!isset($seen[(string) $job['id']]) && count($jobs) < 40) {
+                $jobs[] = $job;
+            }
+        }
+    }
+    return array_map('d24_proofs_order_card', $jobs);
+}
+
+/** Plik zlecenia (id z listy plików Produkcji) razem ze ścieżką na dysku; null, gdy go nie ma. */
+function d24_proofs_order_file(int $file_id): ?array
+{
+    if ($file_id <= 0 || !d24_jobs_install()) {
+        return null;
+    }
+    $file = d24_jobs_file($file_id);
+    if (!$file) {
+        return null;
+    }
+    try {
+        $path = d24_jobs_file_path($file);
+    } catch (RuntimeException $error) {
+        return null;
+    }
+    return is_file($path) ? array('path' => $path, 'name' => (string) $file['original_name'], 'order_id' => (string) $file['order_id']) : null;
+}
+
+/** Typ obrazu po samej zawartości pliku (rozszerzenie można podrobić); pusty, gdy to nie obraz obsługiwany w edytorze. */
+function d24_proofs_sniff_image(string $path): string
+{
+    $head = (string) @file_get_contents($path, false, null, 0, 2048);
+    if (strncmp($head, "\x89PNG\r\n\x1a\n", 8) === 0) {
+        return 'image/png';
+    }
+    if (strncmp($head, "\xFF\xD8\xFF", 3) === 0) {
+        return 'image/jpeg';
+    }
+    if (strncmp($head, 'GIF8', 4) === 0) {
+        return 'image/gif';
+    }
+    if (strlen($head) >= 12 && substr($head, 0, 4) === 'RIFF' && substr($head, 8, 4) === 'WEBP') {
+        return 'image/webp';
+    }
+    if (stripos(ltrim($head, "\xEF\xBB\xBF \t\r\n"), '<') === 0 && stripos($head, '<svg') !== false) {
+        return 'image/svg+xml';
+    }
+    return '';
+}
+
+/** Obrót zapisany w EXIF JPG (1 = bez obrotu); aparat telefonu często zapisuje zdjęcie „na boku”. */
+function d24_proofs_jpeg_orientation(string $path): int
+{
+    $data = (string) @file_get_contents($path, false, null, 0, 65536);
+    if (strlen($data) < 12 || strncmp($data, "\xFF\xD8", 2) !== 0) {
+        return 1;
+    }
+    $pos = 2;
+    $length = strlen($data);
+    while ($pos + 4 <= $length && $data[$pos] === "\xFF") {
+        $marker = ord($data[$pos + 1]);
+        if ($marker === 0xDA || $marker === 0xD9) {
+            break;
+        }
+        $size = (ord($data[$pos + 2]) << 8) | ord($data[$pos + 3]);
+        if ($marker === 0xE1 && substr($data, $pos + 4, 6) === "Exif\0\0") {
+            $tiff = $pos + 10;
+            $little = substr($data, $tiff, 2) === 'II';
+            $u16 = static fn(int $at): int => $little ? (ord($data[$at + 1]) << 8) | ord($data[$at]) : (ord($data[$at]) << 8) | ord($data[$at + 1]);
+            $u32 = static fn(int $at): int => $little
+                ? (ord($data[$at + 3]) << 24) | (ord($data[$at + 2]) << 16) | (ord($data[$at + 1]) << 8) | ord($data[$at])
+                : (ord($data[$at]) << 24) | (ord($data[$at + 1]) << 16) | (ord($data[$at + 2]) << 8) | ord($data[$at + 3]);
+            if ($tiff + 8 > $length) {
+                return 1;
+            }
+            $ifd = $tiff + $u32($tiff + 4);
+            if ($ifd + 2 > $length) {
+                return 1;
+            }
+            $count = $u16($ifd);
+            for ($i = 0; $i < $count && $ifd + 2 + $i * 12 + 12 <= $length; $i++) {
+                $entry = $ifd + 2 + $i * 12;
+                if ($u16($entry) === 0x0112) {
+                    $value = $u16($entry + 8);
+                    return $value >= 1 && $value <= 8 ? $value : 1;
+                }
+            }
+            return 1;
+        }
+        $pos += 2 + $size;
+    }
+    return 1;
+}
+
+/** Zapas pamięci PHP w bajtach (null = bez limitu). */
+function d24_proofs_memory_free(): ?int
+{
+    $raw = trim((string) ini_get('memory_limit'));
+    if ($raw === '' || $raw === '-1') {
+        return null;
+    }
+    $number = (float) $raw;
+    $unit = strtolower(substr($raw, -1));
+    $limit = (int) ($unit === 'g' ? $number * 1073741824 : ($unit === 'm' ? $number * 1048576 : ($unit === 'k' ? $number * 1024 : $number)));
+    return max(0, $limit - memory_get_usage());
+}
+
+/** Miniatura grafiki ze zlecenia (dłuższy bok 240 px) przez GD: ['type' => …, 'data' => …] albo null, gdy się nie da. */
+function d24_proofs_thumbnail(string $path, string $type): ?array
+{
+    $loaders = array('image/png' => 'imagecreatefrompng', 'image/jpeg' => 'imagecreatefromjpeg', 'image/webp' => 'imagecreatefromwebp', 'image/gif' => 'imagecreatefromgif');
+    if (!function_exists('imagecreatetruecolor') || !isset($loaders[$type]) || !function_exists($loaders[$type])) {
+        return null;
+    }
+    $info = @getimagesize($path);
+    if (!$info || $info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > 40000000) {
+        return null;
+    }
+    $free = d24_proofs_memory_free();
+    if ($free !== null && $info[0] * $info[1] * 6 > $free) {
+        return null;   // nie ryzykujemy błędu „Allowed memory size exhausted”
+    }
+    $source = @$loaders[$type]($path);
+    if (!$source) {
+        return null;
+    }
+    $scale = min(1.0, 240 / max($info[0], $info[1]));
+    $w = max(1, (int) round($info[0] * $scale));
+    $h = max(1, (int) round($info[1] * $scale));
+    $thumb = imagecreatetruecolor($w, $h);
+    $alpha = $type !== 'image/jpeg';
+    if ($alpha) {
+        imagealphablending($thumb, false);
+        imagesavealpha($thumb, true);
+        imagefill($thumb, 0, 0, imagecolorallocatealpha($thumb, 255, 255, 255, 127));
+    }
+    imagecopyresampled($thumb, $source, 0, 0, 0, 0, $w, $h, $info[0], $info[1]);
+    imagedestroy($source);
+    if (!$alpha && function_exists('imagerotate')) {
+        $turn = array(3 => 180, 6 => -90, 8 => 90)[d24_proofs_jpeg_orientation($path)] ?? 0;
+        if ($turn !== 0) {
+            $rotated = imagerotate($thumb, $turn, 0);
+            if ($rotated) {
+                imagedestroy($thumb);
+                $thumb = $rotated;
+            }
+        }
+    }
+    ob_start();
+    $alpha ? imagepng($thumb, null, 6) : imagejpeg($thumb, null, 82);
+    $data = (string) ob_get_clean();
+    imagedestroy($thumb);
+    return $data === '' ? null : array('type' => $alpha ? 'image/png' : 'image/jpeg', 'data' => $data);
+}
+
+/** Wizualizacje przypięte do zlecenia, od najnowszej. */
+function d24_proofs_for_order(string $order_id): array
+{
+    if ($order_id === '') {
+        return array();
+    }
+    global $wpdb;
+    $rows = (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_proofs_table() . ' WHERE order_id = %s ORDER BY updated_at DESC, id DESC LIMIT 50', $order_id), ARRAY_A);
+    return array_map('d24_proofs_summary', $rows);
+}
+
+/**
+ * Stan wizualizacji dla kart na tablicy: id zlecenia => ['count' => n, 'status' => …].
+ * Status zbiorczy: poprawki > czeka na klienta > szkic > zaakceptowana (gdy wszystkie zaakceptowane).
+ */
+function d24_proofs_marks(array $order_ids): array
+{
+    $order_ids = array_values(array_filter(array_map('strval', $order_ids), static fn(string $id): bool => $id !== ''));
+    if (!$order_ids) {
+        return array();
+    }
+    global $wpdb;
+    $marks = implode(', ', array_fill(0, count($order_ids), '%s'));
+    $rows = (array) $wpdb->get_results($wpdb->prepare('SELECT order_id, status FROM ' . d24_proofs_table() . " WHERE order_id IN ({$marks})", ...$order_ids), ARRAY_A);
+    $rank = array('changes' => 4, 'sent' => 3, 'draft' => 2, 'approved' => 1);
+    $out = array();
+    foreach ($rows as $row) {
+        $key = (string) $row['order_id'];
+        $status = (string) $row['status'];
+        $out[$key] = $out[$key] ?? array('count' => 0, 'status' => $status);
+        $out[$key]['count']++;
+        if (($rank[$status] ?? 0) > ($rank[$out[$key]['status']] ?? 0)) {
+            $out[$key]['status'] = $status;
+        }
+    }
+    return $out;
+}
+
+/** Wpis w historii zlecenia w Produkcji. Błąd zapisu nigdy nie psuje wizualizacji. */
+function d24_proofs_order_log(string $order_id, array $actor, string $message): void
+{
+    if ($order_id === '') {
+        return;
+    }
+    try {
+        if (d24_jobs_install()) {
+            d24_jobs_log($order_id, $actor, $message);
+        }
+    } catch (Throwable $error) {
+        error_log('[Drukulator wizualki] dziennik zlecenia: ' . $error->getMessage());
+    }
 }
 
 /** Pełne dane jednej wizualizacji: wersje z odpowiedziami klienta i opis edytora ostatniej wersji. */
@@ -323,6 +612,7 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
     }
     $name = d24_proofs_clean_text($data['customer_name'] ?? '', 120);
     $order_ref = d24_proofs_clean_text($data['order_ref'] ?? '', 64);
+    $link = array_key_exists('order_id', $data) ? d24_proofs_clean_text($data['order_id'], 64) : null;   // null = bez zmiany
     $kind = ($data['kind'] ?? 'tshirt') === 'image' ? 'image' : 'tshirt';
     $spec = '';
     if (isset($data['spec']) && is_string($data['spec']) && $data['spec'] !== '') {
@@ -343,6 +633,21 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
         }
     } elseif ($image_path === null) {
         return d24_proofs_result(false, 'Brak obrazu wizualizacji.', 422);
+    }
+
+    $stored_link = $proof ? (string) ($proof['order_id'] ?? '') : '';
+    $order_id = $link ?? $stored_link;
+    if ($order_id !== '' && $order_id === $stored_link) {
+        $order_ref = (string) $proof['order_ref'];   // numer powiązanego zlecenia pochodzi z Produkcji
+    } elseif ($order_id !== '') {
+        if (!d24_proofs_can_orders($user)) {
+            return d24_proofs_result(false, 'Twoje konto nie ma dostępu do zleceń.', 403);
+        }
+        $job = d24_proofs_order_get($order_id, $user);
+        if (!$job) {
+            return d24_proofs_result(false, 'Nie znaleziono tego zlecenia w Produkcji.', 422);
+        }
+        $order_ref = (string) ($job['number'] ?? '') !== '' ? (string) $job['number'] : $order_id;
     }
 
     $width = $height = $bytes = 0;
@@ -375,9 +680,9 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
             $token = bin2hex(random_bytes(16));
             $inserted = $wpdb->insert(d24_proofs_table(), array(
                 'token' => $token, 'title' => $title, 'customer_name' => $name, 'customer_email' => $email, 'order_ref' => $order_ref,
-                'kind' => $kind, 'status' => 'draft', 'version' => 1, 'unseen' => 0, 'created_by' => $author,
+                'order_id' => $order_id, 'kind' => $kind, 'status' => 'draft', 'version' => 1, 'unseen' => 0, 'created_by' => $author,
                 'created_at' => $now, 'updated_at' => $now,
-            ), array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s'));
+            ), array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s'));
             if (!$inserted) {
                 throw new RuntimeException('Nie udało się zapisać wizualizacji w bazie.');
             }
@@ -392,8 +697,8 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
                 throw new RuntimeException('Nie udało się zapisać wersji w bazie.');
             }
         } else {
-            $update = array('title' => $title, 'customer_name' => $name, 'customer_email' => $email, 'order_ref' => $order_ref, 'updated_at' => $now);
-            $formats = array('%s', '%s', '%s', '%s', '%s');
+            $update = array('title' => $title, 'customer_name' => $name, 'customer_email' => $email, 'order_ref' => $order_ref, 'order_id' => $order_id, 'updated_at' => $now);
+            $formats = array('%s', '%s', '%s', '%s', '%s', '%s');
             $version_no = (int) $proof['version'];
             if ($stored !== '') {
                 $latest = d24_proofs_version_row($id, $version_no);
@@ -442,6 +747,14 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
     }
     if ($replaced) {
         d24_proofs_drop_file($replaced);
+    }
+    if ($stored_link !== $order_id) {
+        if ($stored_link !== '') {
+            d24_proofs_order_log($stored_link, $user, 'Wizualizacja „' . $title . '” odpięta od zlecenia.');
+        }
+        if ($order_id !== '') {
+            d24_proofs_order_log($order_id, $user, 'Wizualizacja „' . $title . '” przypisana do zlecenia.');
+        }
     }
     return d24_proofs_result(true, $stored !== '' ? 'Zapisano wersję ' . $version_no . '.' : 'Zapisano dane.', 200, array('id' => $id, 'version' => $version_no));
 }
@@ -541,6 +854,7 @@ function d24_proofs_send(int $id, string $subject, string $message, array $user)
     ));
     $wpdb->update(d24_proofs_table(), array('status' => 'sent', 'sent_at' => $now, 'updated_at' => $now), array('id' => $id), array('%s', '%s', '%s'), array('%d'));
     $again = !empty($version['sent_at']);
+    d24_proofs_order_log((string) ($proof['order_id'] ?? ''), $user, 'Wizualizacja „' . (string) $proof['title'] . '” (wersja ' . $version_no . ') ' . ($again ? 'wysłana ponownie' : 'wysłana') . ' do klienta.');
     return d24_proofs_result(true, ($again ? 'Wysłano ponownie do ' : 'Wysłano do ') . $email . '.', 200, array('sent_at' => d24_proofs_iso($now)));
 }
 
@@ -560,7 +874,7 @@ function d24_proofs_mark_seen(int $id): void
     $wpdb->query($wpdb->prepare('UPDATE ' . d24_proofs_table() . ' SET unseen = 0 WHERE id = %d AND unseen = 1', $id));
 }
 
-function d24_proofs_delete(int $id): array
+function d24_proofs_delete(int $id, ?array $actor = null): array
 {
     $proof = d24_proofs_get($id);
     if (!$proof) {
@@ -573,6 +887,9 @@ function d24_proofs_delete(int $id): array
     }
     $wpdb->query($wpdb->prepare('DELETE FROM ' . d24_proofs_versions_table() . ' WHERE proof_id = %d', $id));
     $wpdb->query($wpdb->prepare('DELETE FROM ' . d24_proofs_table() . ' WHERE id = %d', $id));
+    if ($actor) {
+        d24_proofs_order_log((string) ($proof['order_id'] ?? ''), $actor, 'Wizualizacja „' . (string) $proof['title'] . '” usunięta.');
+    }
     return d24_proofs_result(true, 'Usunięto wizualizację.');
 }
 
@@ -636,6 +953,8 @@ function d24_proofs_respond(array $proof, int $version_no, string $response, str
     }
     $wpdb->update(d24_proofs_table(), $update, array('id' => (int) $proof['id']), $formats, array('%d'));
     $notified = d24_proofs_notify_office($proof, $version_no, $response, $comment, $name, $previous);
+    d24_proofs_order_log((string) ($proof['order_id'] ?? ''), array('id' => 0, 'username' => 'klient', 'display_name' => 'Klient'),
+        'Wizualizacja „' . (string) $proof['title'] . '” (wersja ' . $version_no . '): ' . ($response === 'ok' ? 'klient zaakceptował.' : 'klient prosi o poprawki.'));
     return d24_proofs_result(true, 'Dziękujemy, odpowiedź została zapisana.', 200, array('notified' => $notified));
 }
 

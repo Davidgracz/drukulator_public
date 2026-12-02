@@ -585,10 +585,62 @@ function d24_jobs_collect(array $orders, array $user): array
             }
         }
     }
-    return array_map(static function (array $order) use ($jobs, $counts, $numbers, $user): array {
+    $proofs = d24_jobs_proof_marks($ids, $user);
+    return array_map(static function (array $order) use ($jobs, $counts, $numbers, $proofs, $user): array {
         $id = (string) $order['order_id'];
-        return d24_jobs_public($order, $jobs[$id] ?? null, $user, $counts[$id] ?? 0, $numbers[$id] ?? '');
+        $job = d24_jobs_public($order, $jobs[$id] ?? null, $user, $counts[$id] ?? 0, $numbers[$id] ?? '');
+        $job['proof'] = $proofs[$id] ?? null;   // wizualizacje dla klienta (aplikacja Wizualki): ['count' => n, 'status' => …]
+        return $job;
     }, array_values($orders));
+}
+
+/** Wizualki są osobną aplikacją; Produkcja pokazuje ich stan tylko komuś, kto ma do nich dostęp. */
+function d24_jobs_proofs_available(array $user): bool
+{
+    $lib = dirname(__DIR__) . '/wizualki-lib.php';
+    if (!is_file($lib)) {
+        return false;
+    }
+    try {
+        require_once $lib;
+        return d24_proofs_can($user) && d24_proofs_install();
+    } catch (Throwable $error) {
+        error_log('[Drukulator produkcja] wizualki: ' . $error->getMessage());
+        return false;
+    }
+}
+
+function d24_jobs_proof_marks(array $ids, array $user): array
+{
+    if (!$ids || !d24_jobs_proofs_available($user)) {
+        return array();
+    }
+    try {
+        return d24_proofs_marks($ids);
+    } catch (Throwable $error) {
+        return array();
+    }
+}
+
+/** Wizualizacje jednego zlecenia dla karty w Produkcji; null, gdy ktoś nie ma do nich dostępu. */
+function d24_jobs_proofs_for(string $order_id, array $user): ?array
+{
+    if (!d24_jobs_proofs_available($user)) {
+        return null;
+    }
+    try {
+        return array_map(static fn(array $p): array => array(
+            'id' => (int) $p['id'],
+            'title' => (string) $p['title'],
+            'kind' => (string) $p['kind'],
+            'status' => (string) $p['status'],
+            'version' => (int) $p['version'],
+            'unseen' => (bool) $p['unseen'],
+            'updated_at' => $p['updated_at'],
+        ), d24_proofs_for_order($order_id));
+    } catch (Throwable $error) {
+        return null;
+    }
 }
 
 function d24_jobs_board(array $user): array
@@ -662,6 +714,9 @@ function d24_jobs_detail(string $order_id, array $user): ?array
     $job['files'] = $files;
     $job['log'] = $log;
     $job['undo_id'] = $undo_id;
+    $proofs = d24_jobs_proofs_for($order_id, $user);
+    $job['proofs_can'] = $proofs !== null;
+    $job['proofs'] = $proofs ?? array();
     return $job;
 }
 

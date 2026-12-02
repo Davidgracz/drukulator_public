@@ -11,6 +11,8 @@ const HOLDS = ['','Czeka na pliki','Czeka na akceptację klienta','Czeka na mate
 const PICKUPS = ['Odbiór osobisty','Dostawa na terenie Szczecina','Wysyłka kurierska (do ustalenia)'];
 const SOURCES = ['Lada','Telefon','E-mail','Papier','Inne'];
 const MIN = 60000, HOUR = 3600000;
+const PROOF_STATUS = {draft:'Szkic', sent:'Czeka na klienta', approved:'Zaakceptowana', changes:'Klient prosi o poprawki'};
+const PROOF_TAG = {draft:'Wizualka: szkic', sent:'Wizualka: czeka na klienta', approved:'Wizualka: klient OK', changes:'Wizualka: poprawki od klienta'};
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -290,7 +292,8 @@ function ticket(j){
     j.status === 'received' ? '<span class="tag confirm">Do potwierdzenia z klientem</span>' : '',
     j.hold ? '<span class="tag hold">' + esc(j.hold) + '</span>' : '',
     j.work_started ? '<span class="tag run">Licznik czasu działa</span>' : '',
-    j.files_count ? '<span class="tag">Pliki: ' + j.files_count + '</span>' : ''
+    j.files_count ? '<span class="tag">Pliki: ' + j.files_count + '</span>' : '',
+    j.proof ? '<span class="tag proof ' + esc(j.proof.status) + '">' + esc(PROOF_TAG[j.proof.status] || 'Wizualka') + (j.proof.count > 1 ? ' (' + j.proof.count + ')' : '') + '</span>' : ''
   ].join('');
   const person = j.assignee_id !== null
     ? '<span class="person"><span class="dot ' + (j.mine ? 'me' : '') + '">' + esc((j.assignee_name || '?')[0].toUpperCase()) + '</span>' + esc(j.assignee_name) + '</span>'
@@ -465,6 +468,13 @@ function zoneFiles(j){
     (j.can_edit ? '<button type="button" class="small" data-file-remove="' + f.id + '" data-k="rm-' + f.id + '">Usuń</button>' : '') + '</li>').join('');
   return (list ? '<ul class="files">' + list + '</ul>' : '<p class="meta">Nie ma jeszcze plików.</p>') + (uploadText[j.id] ? '<p class="meta"><b>' + esc(uploadText[j.id]) + '</b></p>' : '');
 }
+function zoneProofs(j){
+  const id = encodeURIComponent(j.id);
+  const list = (j.proofs || []).map(p => '<li><div><a href="../wizualki/?id=' + p.id + '">' + esc(p.title) + '</a>' +
+    '<small><span class="pill proof ' + esc(p.status) + '">' + esc(PROOF_STATUS[p.status] || p.status) + '</span> wersja ' + p.version + (p.unseen ? ', nowa odpowiedź klienta' : '') + ', ' + when(Date.parse(p.updated_at)) + '</small></div></li>').join('');
+  return '<h4>Wizualizacje dla klienta</h4>' + (list ? '<ul class="files">' + list + '</ul>' : '<p class="meta">Nie ma jeszcze wizualizacji tego zlecenia.</p>') +
+    '<div class="row"><a class="button" href="../wizualki/?order=' + id + '&new=tshirt">Nowa wizualizacja koszulek</a><a class="button" href="../wizualki/?order=' + id + '&new=image">Wgraj gotowy obraz</a></div>';
+}
 function zoneHistory(j){
   return '<div class="row" style="justify-content:space-between"><h4 style="margin:0">Historia</h4>' + (j.undo_id ? '<button type="button" data-undo="' + j.undo_id + '" data-k="undo">Cofnij ostatnią zmianę</button>' : '') + '</div>' +
     '<ul class="log" style="margin-top:10px">' + ((j.log || []).map(e => '<li><time>' + when(e.at) + '</time><b>' + esc(e.who) + '</b>: ' + esc(e.text) + '</li>').join('') || '<li class="meta">Brak zmian z tablicy.</li>') + '</ul>';
@@ -522,6 +532,7 @@ function jobHtml(j){
     '<div class="card"><h4>Pliki</h4><div id="zFiles">' + zoneFiles(j) + '</div>' +
       (j.can_add_files ? '<button type="button" data-file-add data-k="file-add">Dodaj pliki</button>' : '') +
       '<label class="f" style="margin-top:10px">Ścieżka na dysku w sieci lub link<input' + orig(j, 'file_path') + ' maxlength="500" value="' + esc(j.file_path) + '" placeholder="np. \\\\serwer\\zlecenia\\' + esc(j.number || j.id) + '"' + edit + '></label></div>' +
+    (j.proofs_can ? '<div class="card" id="zProofs">' + zoneProofs(j) + '</div>' : '') +
     '<div class="card"><h4>Notatka dla zespołu</h4><textarea' + orig(j, 'internal_note') + ' maxlength="4000" aria-label="Notatka dla zespołu"' + edit + '>' + esc(j.internal_note) + '</textarea></div>' +
     '<div class="card" id="zHist">' + zoneHistory(j) + '</div>' +
     '<div class="row" id="zEnd">' + zoneEnd(j) + '</div>' +
@@ -566,6 +577,8 @@ function patchDrawer(){
   $('#zNotice', box).innerHTML = zoneNotice(j);
   $('#zWork', box).textContent = worked(j);
   $('#zFiles', box).innerHTML = zoneFiles(j);
+  const proofs = $('#zProofs', box);
+  if (proofs) proofs.innerHTML = zoneProofs(j);
   $('#zHist', box).innerHTML = zoneHistory(j);
   $('#zEnd', box).innerHTML = zoneEnd(j);
   $('#zStatus', box).textContent = j.status_label + ', źródło: ' + j.source;
@@ -1209,5 +1222,11 @@ document.addEventListener('visibilitychange', poll);
 refresh().then(() => {
   const marker = $('.now');
   if (marker) $('#axisScroll').scrollLeft = Math.max(0, parseFloat(marker.style.left) - $('#axisScroll').clientWidth / 3);
+  // ?order=… otwiera kartę zlecenia (np. z aplikacji Wizualki)
+  const want = new URLSearchParams(location.search).get('order');
+  if (want){
+    history.replaceState(null, '', location.pathname);
+    if (!['new','import','archive','settings'].includes(want)) openDrawer(want);
+  }
 }).catch(e => { $('#board').innerHTML = '<p class="empty">' + esc(e.message) + ' Odśwież stronę.</p>'; });
 })();

@@ -4,6 +4,7 @@
 declare(strict_types=1);
 $stub_dir = (string) getenv('D24_STUB_DIR');
 define('ABSPATH', $stub_dir . '/abspath/');
+define('D24_JOBS_FILES_DIR', $stub_dir . '/files');   // pliki zleceń i wizualek leżą poza stroną (jak w produkcji)
 const ARRAY_A = 'ARRAY_A';
 const DAY_IN_SECONDS = 86400;
 date_default_timezone_set('UTC');
@@ -39,6 +40,14 @@ function wp_json_encode($v, $flags = 0) { return json_encode($v, $flags); }
 function wp_safe_redirect($url, $status = 302) { header('Location: ' . $url, true, 303); return true; }
 function get_temp_dir() { return sys_get_temp_dir() . '/'; }
 function current_time($t, $gmt = 0) { return gmdate('Y-m-d H:i:s'); }
+function wp_generate_password($len = 12, $special = true, $extra = false) { $c = 'abcdefghijklmnopqrstuvwxyz0123456789'; $o = ''; for ($i = 0; $i < $len; $i++) { $o .= $c[random_int(0, strlen($c) - 1)]; } return $o; }
+function sanitize_file_name($s) { return preg_replace('/[^A-Za-z0-9._ -]/', '-', basename((string) $s)); }
+function sanitize_key($s) { return strtolower(preg_replace('/[^a-zA-Z0-9_\-]/', '', (string) $s)); }
+function wp_parse_url($u, $c = -1) { return parse_url((string) $u, $c); }
+function wp_timezone() { return new DateTimeZone('Europe/Warsaw'); }
+function wp_timezone_string() { return 'Europe/Warsaw'; }
+function delete_option($k) { d24_stub_pdo()->exec('DELETE FROM opts WHERE k = ' . d24_stub_pdo()->quote('o_' . $k)); return true; }
+function delete_transient($k) { d24_stub_pdo()->exec('DELETE FROM opts WHERE k = ' . d24_stub_pdo()->quote('t_' . $k)); return true; }
 
 class D24StubWpdb
 {
@@ -76,6 +85,7 @@ class D24StubWpdb
         foreach ($where as $field => $value) { $cond[] = $field . ' = ' . $this->fmt_value($wf[$j++] ?? '%s', $value); }
         return $this->pdo->exec("UPDATE {$table} SET " . implode(', ', $set) . ' WHERE ' . implode(' AND ', $cond));
     }
+    public function esc_like($text) { return addcslashes((string) $text, '_%\\'); }
     public function query($sql) { return $this->pdo->exec((string) $sql); }
     public function get_var($sql)
     {
@@ -110,5 +120,11 @@ function dbDelta($sql)
     if ($auto) { $keys = array_values(array_filter($keys, fn($k) => stripos($k, 'PRIMARY KEY') !== 0)); }
     $exists = $wpdb->pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name=" . $wpdb->pdo->quote($table))->fetchColumn();
     if (!$exists) { $wpdb->pdo->exec("CREATE TABLE {$table} (" . implode(', ', array_merge(array_values($columns), $keys)) . ')'); }
+    else {   // jak prawdziwy dbDelta: dopisuje brakujące kolumny do istniejącej tabeli
+        $have = array_column($wpdb->pdo->query("PRAGMA table_info({$table})")->fetchAll(PDO::FETCH_ASSOC), 'name');
+        foreach ($columns as $name => $definition) {
+            if (!in_array($name, $have, true)) { $wpdb->pdo->exec("ALTER TABLE {$table} ADD COLUMN {$definition}"); }
+        }
+    }
     foreach ($unique as [$name, $cols]) { $wpdb->pdo->exec("CREATE UNIQUE INDEX IF NOT EXISTS ux_{$table}_{$name} ON {$table} ({$cols})"); }
 }

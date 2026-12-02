@@ -56,7 +56,7 @@ try {
                 $files_error = $error->getMessage();
             }
             d24_proofs_api_response(true, 'OK', 200, array(
-                'me' => array('id' => (int) $user['id'], 'name' => (string) $user['display_name'], 'is_admin' => !empty($user['is_admin'])),
+                'me' => array('id' => (int) $user['id'], 'name' => (string) $user['display_name'], 'is_admin' => !empty($user['is_admin']), 'can_orders' => d24_proofs_can_orders($user)),
                 'csrf' => d24_staff_csrf_token(),
                 'proofs' => d24_proofs_list(),
                 'files_ok' => $files_ok,
@@ -72,6 +72,23 @@ try {
             d24_proofs_mark_seen($id);
             $detail['unseen'] = false;
             d24_proofs_api_response(true, 'OK', 200, array('proof' => $detail));
+        }
+        if ($action === 'orders' || $action === 'order') {
+            if (!d24_proofs_can_orders($user)) {
+                d24_proofs_api_response(false, 'Twoje konto nie ma dostępu do zleceń.', 403);
+            }
+            if ($action === 'orders') {
+                d24_proofs_api_response(true, 'OK', 200, array('orders' => d24_proofs_orders_search($user, d24_proofs_clean_text(wp_unslash($_GET['q'] ?? ''), 80))));
+            }
+            $job = d24_proofs_order_get((string) wp_unslash($_GET['order_id'] ?? ''), $user);
+            if (!$job) {
+                d24_proofs_api_response(false, 'Nie znaleziono zlecenia.', 404);
+            }
+            d24_proofs_api_response(true, 'OK', 200, array(
+                'order' => d24_proofs_order_card($job),
+                'files' => d24_proofs_order_files($job),
+                'proofs' => array_map(static fn(array $p): array => array_diff_key($p, array('token' => 1)), d24_proofs_for_order((string) $job['id'])),
+            ));
         }
         d24_proofs_api_response(false, 'Nieznana akcja.', 404);
     }
@@ -108,7 +125,7 @@ try {
     } elseif ($action === 'send') {
         $result = d24_proofs_send((int) $text('id'), $text('subject'), $text('message'), $user);
     } elseif ($action === 'delete') {
-        $result = d24_proofs_delete((int) $text('id'));
+        $result = d24_proofs_delete((int) $text('id'), $user);
     } elseif ($action === 'seen') {
         d24_proofs_mark_seen((int) $text('id'));
         $result = d24_proofs_result(true, 'OK');

@@ -161,6 +161,13 @@ a.button.primary{background:var(--cyan);border-color:var(--cyan);color:var(--on-
 .ticket.fixed{cursor:pointer}
 .flag.fixed{cursor:pointer}
 .tag.confirm{background:var(--yellow);border-color:var(--yellow);color:var(--on-yellow)}
+.tag.proof{border-color:var(--cyan);color:var(--cyan)}
+.tag.proof.approved{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.tag.proof.changes{background:var(--magenta);border-color:var(--magenta);color:var(--on-magenta)}
+.pill.proof{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--cyan);color:var(--cyan);border-radius:3px;padding:0 6px;margin-right:4px}
+.pill.proof.approved{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.pill.proof.changes{background:var(--magenta);border-color:var(--magenta);color:var(--on-magenta)}
+a.button:hover{border-color:var(--ink)}
 .notice{border-left:5px solid var(--yellow);background:var(--sheet);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .item{border:0;border-top:1px solid var(--rule);margin:0;padding:10px 0 2px;min-width:0}
 .item:first-child{border-top:0;padding-top:0}

@@ -25,15 +25,45 @@ Strona klienta: `/drukulator/wizualka.php?t=<długi losowy token>`.
    odpowiedzi, w panelu licznik. Po uwagach przycisk **Popraw (nowa wersja)** otwiera edytor z poprzednim nadrukiem.
    Wersja, której klient jeszcze nie dostał, jest poprawiana na miejscu; wysłana zostaje w historii.
 
+## Powiązanie ze zleceniami z Produkcji
+
+Wizualizację można podpiąć pod konkretne zlecenie, a aplikacje Produkcja i Wizualki przenoszą się wzajemnie do siebie.
+Potrzebne jest do tego konto z uprawnieniem do wizualizacji **i** do podglądu zleceń („Podgląd zleceń” w panelu, zakładka
+Pracownicy). Kto ma tylko jedno z nich, używa Wizualek po staremu (z wolnym polem „numer zlecenia”).
+
+- **Z Produkcji do wizualki**: w karcie zlecenia jest sekcja **Wizualizacje dla klienta**: lista wizualizacji tego zlecenia
+  (status, wersja, kiedy zmieniona; link otwiera ją w Wizualkach) oraz przyciski „Nowa wizualizacja koszulek” i „Wgraj gotowy
+  obraz”. Nowa wizualizacja otwiera się od razu z nazwą, klientem i e-mailem ze zlecenia.
+- **Grafiki ze zlecenia**: w edytorze, pod polami, jest panel **Grafiki ze zlecenia** z miniaturami plików, które klient dołączył
+  do zamówienia albo dodał zespół. „Dodaj na koszulkę” wstawia grafikę na wybraną teraz stronę (przód albo tył); przy gotowym
+  obrazie „Użyj jako wizualizacji” ustawia plik jako obraz do wysłania. Edytor pokazuje PNG, JPG, WebP, GIF i SVG do 40 MB;
+  PDF, AI, PSD i podobne są wyszarzone (wyeksportuj je do PNG i dodaj do zlecenia).
+- **Z Wizualek do zlecenia**: numer zlecenia w szczegółach wizualizacji jest linkiem, jest też przycisk „Otwórz zlecenie
+  w Produkcji”; w edytorze link „Otwórz w Produkcji” obok powiązanego zlecenia.
+- **Wybór zlecenia w edytorze**: przycisk „Wybierz zlecenie z Produkcji” pokazuje zlecenia z tablicy (od najnowszych),
+  a po wpisaniu frazy (numer, nazwa, klient) także zakończone. Wybranie zlecenia uzupełnia **tylko puste** pola (nazwa, klient,
+  e-mail); „Odepnij” wraca do wolnego pola z numerem.
+- **Tablica Produkcji**: kafelek zlecenia z wizualizacją ma znacznik „Wizualka: …” (szkic, czeka na klienta, klient OK,
+  poprawki od klienta; przy kilku wizualizacjach liczy się najpilniejsza).
+- **Historia zlecenia**: w karcie zlecenia (Historia) pojawiają się wpisy: wizualizacja przypisana lub odpięta, wysłana do klienta
+  (z numerem wersji), klient zaakceptował albo prosi o poprawki (autor: „Klient”), wizualizacja usunięta.
+  Aplikacja **nie zmienia** etapu ani statusu „Wstrzymane” zlecenia; to zostaje decyzją pracownika.
+- **Adresy**: `produkcja/?order=<id zlecenia>` otwiera kartę zlecenia; `wizualki/?order=<id>&new=tshirt|image` otwiera nową
+  wizualizację dla zlecenia (bez `new`: istniejącą, a gdy jej nie ma, nową). Adres jest po wejściu czyszczony.
+- Gdy zlecenie zniknie z Produkcji, wizualizacja zostaje i da się ją zapisywać; edytor zaznacza, że zlecenia już nie ma.
+
 ## Wgranie na serwer
 
 1. Wgraj cały folder `wizualki/` (razem z `assets/` i `swatches.json`) oraz pliki `wizualka.php` i `wizualki-lib.php` do `/drukulator/`.
 2. Wgraj `staff-panel.php` (link i licznik) i `mail-audit-lib.php` (nowe rodzaje wiadomości w historii poczty).
+   Do powiązania ze zleceniami wgraj też zaktualizowane `produkcja/lib.php`, `produkcja/app.js`, `produkcja/app.css` i
+   `produkcja/index.php`. Wizualki działają bez nich, ale wtedy nie ma przejść między aplikacjami.
 3. Nowe uprawnienie: w `staff-auth-lib.php`, w funkcji `d24_staff_permissions_catalog()`, dopisz linię
    `'proofs_manage' => 'Wizualizacje dla klientów (tworzenie, wysyłka)',` (albo wgraj plik z repozytorium, jeśli na serwerze
    nie ma w nim własnych zmian). Potem w panelu, w zakładce **Pracownicy**, zaznacz je osobom, które mają robić wizualizacje.
    Administrator WordPressa ma dostęp od razu.
-4. Wejdź na `/drukulator/wizualki/` po zalogowaniu. Tabele w bazie (`drukulator_proofs`, `drukulator_proof_versions`) utworzą się same.
+4. Wejdź na `/drukulator/wizualki/` po zalogowaniu. Tabele w bazie (`drukulator_proofs`, `drukulator_proof_versions`) utworzą się same;
+   starsza instalacja sama dostaje nową kolumnę `order_id` (powiązanie ze zleceniem), istniejące wizualizacje zostają bez zmian.
 
 Pliki obrazów leżą w podfolderze `wizualki` tego samego folderu poza stroną, co pliki zleceń z Produkcji
 (zob. `PRODUKCJA.md`, „Gdzie leżą pliki zleceń”). Klient widzi obraz tylko przez swój token, pracownik przez `wizualki/image.php`.
@@ -47,6 +77,9 @@ Pliki obrazów leżą w podfolderze `wizualki` tego samego folderu poza stroną,
 - „Wysłano” oznacza, że WordPress przyjął wiadomość (tak samo jak w historii poczty w panelu), nie że klient ją odebrał.
   Link do strony klienta można też skopiować z karty wizualizacji i wysłać innym kanałem.
 - Aplikacja generuje na razie koszulki (przód i tył). Inne produkty przechodzą przez „Wgraj gotowy obraz”.
+- Miniatury grafik ze zlecenia robi serwer biblioteką GD (jest na większości hostingów). Bez GD, dla bardzo dużych obrazów
+  albo gdy brakuje pamięci PHP kafelek pokazuje „brak podglądu”, ale plik nadal można dodać do edytora.
+- Typ pliku ze zlecenia jest rozpoznawany po zawartości, nie po rozszerzeniu; plik „.png”, który nie jest obrazem, zostanie odrzucony.
 
 ## Palety i szablon
 
@@ -60,3 +93,8 @@ Pliki obrazów leżą w podfolderze `wizualki` tego samego folderu poza stroną,
 zapisywana do pliku) i przechodzi cały obieg w Chromium: uprawnienia, edytor, zapis, wysyłkę, stronę klienta, odpowiedzi,
 nowe wersje, błąd poczty, usuwanie i sprzątanie. Zmienna `D24_SAMPLE_BLUE=/ścieżka/wizualka.jpg` dodaje porównanie rysunku
 z prawdziwą wizualką, a `D24_OUT=/katalog` zapisuje zrzuty ekranu.
+
+`python3 tests/wizualki_produkcja_e2e.py` sprawdza powiązanie ze zleceniami na **prawdziwym kodzie Produkcji** (atrapą jest tylko
+WordPress, poczta i logowanie): uprawnienia do wizualek i zleceń, wyszukiwanie zleceń, pliki zlecenia (miniatury, obrót EXIF,
+rozpoznawanie po zawartości), zapis z powiązaniem, wpisy w historii zlecenia, sekcję w karcie zlecenia, znacznik na tablicy,
+wejścia `?order=` w obu aplikacjach, wybór zlecenia w edytorze, usunięte zlecenie i aktualizację bazy z wersji 1.0.

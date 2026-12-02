@@ -1,5 +1,6 @@
 <?php
-// Atrapa logowania pracowników: ciasteczko „staff” = off (wylogowany) | noperm (bez uprawnienia) | brak (pracownik z uprawnieniem proofs_manage).
+// Atrapa logowania pracowników: ciasteczko „staff” = off (wylogowany) | noperm (tylko podgląd zleceń, bez wizualizacji)
+// | full (wizualizacje + zlecenia z pełnym dostępem) | brak (pracownik tylko z uprawnieniem proofs_manage).
 if (!defined('ABSPATH')) { exit; }
 function d24_staff_install(): bool { return true; }
 function d24_staff_gate_is_open(): bool { return true; }
@@ -7,7 +8,12 @@ function d24_staff_current_user(bool $fresh = false): ?array
 {
     $mode = $_COOKIE['staff'] ?? '';
     if ($mode === 'off') { return null; }
-    return array('id' => 7, 'username' => 'dawid', 'display_name' => 'Dawid Gracz', 'permissions' => $mode === 'noperm' ? array('orders_view') : array('proofs_manage'), 'is_admin' => false);
+    $permissions = array('noperm' => array('orders_view'), 'full' => array('proofs_manage', 'orders_view', 'orders_production'))[$mode] ?? array('proofs_manage');
+    return array('id' => 7, 'username' => 'dawid', 'display_name' => 'Dawid Gracz', 'permissions' => $permissions, 'is_admin' => false);
 }
 function d24_staff_csrf_token(): string { return 'tok-test'; }
 function d24_staff_verify_csrf(string $t): bool { return $t === 'tok-test'; }
+function d24_staff_list_users(): array
+{
+    return array(array('id' => 7, 'display_name' => 'Dawid Gracz', 'active' => true, 'permissions' => array('proofs_manage', 'orders_view', 'orders_production')));
+}

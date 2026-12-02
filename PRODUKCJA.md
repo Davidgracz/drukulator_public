@@ -126,6 +126,14 @@ wpis zostaje, dopóki nie wybierzesz czegoś innego. Pole „Razem do zapłaty�
 Kolory przed godziną odbioru (żółty, pomarańczowy, czerwony), „czas odbioru” i „po terminie”. Progi zależą od nakładu
 i produktu; zmienia je osoba z pełnym dostępem w „Ustawieniach”. Tablica musi być otwarta, a dźwięk rusza po pierwszym kliknięciu.
 
+## Wizualizacje dla klienta (Wizualki)
+
+Jeśli konto ma uprawnienie „Wizualizacje dla klientów”, karta zlecenia ma sekcję **Wizualizacje dla klienta** (lista z
+statusem i przyciski „Nowa wizualizacja koszulek” oraz „Wgraj gotowy obraz”), kafelek na tablicy ma znacznik „Wizualka: …”,
+a w nagłówku jest link do Wizualek. Adres `produkcja/?order=<id zlecenia>` otwiera kartę zlecenia (tak wracają użytkownicy
+z Wizualek). Pliki zlecenia można w Wizualkach wstawiać do wizualizacji; szczegóły w `WIZUALKI.md`. Bez tego uprawnienia
+(albo bez plików Wizualek na serwerze) nic z tego nie jest widoczne.
+
 ## Czego nie sprawdzono
 
 Aplikacja była testowana na atrapie WordPressa z bazą SQLite, nie na prawdziwym WordPressie i MySQL.

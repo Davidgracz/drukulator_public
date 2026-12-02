@@ -103,6 +103,13 @@ $version = (string) max(filemtime(__DIR__ . '/app.js'), filemtime(__DIR__ . '/ed
     </div>
   </form>
 </dialog>
+<dialog id="orderDlg">
+  <h2>Wybierz zlecenie z Produkcji</h2>
+  <input type="search" id="orderQ" placeholder="Numer, nazwa albo klient" aria-label="Szukaj zlecenia" autocomplete="off">
+  <ul class="olist" id="orderList"></ul>
+  <p class="note">Bez frazy widać zlecenia z tablicy, od najnowszych. Wpisz numer lub nazwisko, żeby znaleźć też zakończone.</p>
+  <div class="row"><button type="button" id="orderCancel">Anuluj</button></div>
+</dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="editor.js?v=<?php echo esc_attr($version); ?>"></script>
 <script src="app.js?v=<?php echo esc_attr($version); ?>"></script>

@@ -78,6 +78,7 @@ $calculators_version = is_file($calculators) ? (string) filemtime($calculators) 
     <button class="plain" id="soundBtn">Dźwięk: wł.</button>
     <button class="plain" id="notifyBtn" hidden>Włącz powiadomienia</button>
     <button class="plain" id="settingsBtn" hidden>Ustawienia</button>
+    <?php if (d24_jobs_proofs_available($user)) : ?><a href="../wizualki/">Wizualki</a><?php endif; ?>
     <a href="../staff-panel.php">Panel</a>
     <a href="../staff-logout.php">Wyloguj</a>
   </div>

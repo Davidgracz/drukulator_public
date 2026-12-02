@@ -40,11 +40,14 @@ def check(cond, msg):
 def build_tree():
     (stub / 'abspath/wp-admin/includes').mkdir(parents=True)
     (stub / 'abspath/wp-admin/includes/upgrade.php').write_text('<?php\n')
-    (site / 'drukulator/produkcja').mkdir(parents=True)
+    (site / 'drukulator').mkdir(parents=True)
     shutil.copy(root / 'tests/wizualki_stub/wp-load.php', site / 'wp-load.php')
     for name in ('staff-auth-lib.php', 'mail-audit-lib.php'):
         shutil.copy(root / 'tests/wizualki_stub' / name, site / 'drukulator' / name)
-    shutil.copy(root / 'tests/wizualki_stub/produkcja/lib.php', site / 'drukulator/produkcja/lib.php')
+    # prawdziwa Produkcja (zlecenia, pliki, dziennik) na atrapie WordPressa; atrapa dotyczy tylko WP, poczty i logowania
+    for name in ('order-status-lib.php', 'production-lib.php'):
+        shutil.copy(root / name, site / 'drukulator' / name)
+    shutil.copytree(root / 'produkcja', site / 'drukulator/produkcja')
     shutil.copy(root / 'wizualki-lib.php', site / 'drukulator/wizualki-lib.php')
     shutil.copy(root / 'wizualka.php', site / 'drukulator/wizualka.php')
     shutil.copytree(root / 'wizualki', site / 'drukulator/wizualki')
@@ -97,7 +100,7 @@ def mails():
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
-def main():
+def main(runner=None):
     build_tree()
     make_assets()
     port = free_port()
@@ -111,7 +114,7 @@ def main():
                 break
             except OSError:
                 time.sleep(0.1)
-        run(base)
+        (runner or run)(base)
     finally:
         server.terminate()
         err = server.stderr.read().decode('utf-8', 'replace')
@@ -120,9 +123,9 @@ def main():
         if os.environ.get('D24_OUT'):
             out = Path(os.environ['D24_OUT'])
             out.mkdir(parents=True, exist_ok=True)
-            for name in ('edytor.png', 'klient-ok.png', 'szczegoly.png'):
-                if (tmp / name).exists():
-                    shutil.copy(tmp / name, out / name)
+            for shot in tmp.glob('*.png'):
+                if shot.name not in ('logo.png',):
+                    shutil.copy(shot, out / shot.name)
         shutil.rmtree(tmp, ignore_errors=True)
     print(f'{passed} sprawdzeń OK, {len(failures)} błędów')
     sys.exit(1 if failures else 0)
