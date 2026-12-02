@@ -30,6 +30,22 @@ pracownik, przez `file.php`; nazwy plików na dysku są losowe.
 - Jeśli nadal wypisujecie numerowane kartki, ustaw w „Ustawieniach” **Numery z systemu od** np. 500, żeby się nie zderzały.
 - Identyfikator `D24-…` zostaje bez zmian (widzi go klient na stronie statusu). Stary panel pokazuje tylko ten identyfikator.
 
+## Termin wykonania ustawiany sam
+
+Zamówienie bez terminu dostaje go przy pierwszym pokazaniu na tablicy: **data przyjęcia + 1 dzień dla cyfry, + 7 dni dla offsetu**,
+o godzinie 17:00. Zlecenie dodane ręcznie albo z importu bez „Daty realizacji” też.
+
+- **Offset** to zamówienie, w którego nazwie, opisie albo szczegółach stoi „offsetowy” jako rodzaj druku (ulotki, plakaty,
+  wizytówki). „Papier offsetowy 80 g” albo „Offset 80 g” to papier i liczy się jako cyfra. Wszystko, co nie jest offsetem
+  (także wielki format), dostaje termin jak cyfra. Gdy w zamówieniu jest choć jedna pozycja offsetowa, liczy się 7 dni.
+- Dni zmienisz w „Ustawieniach” (karta „Termin wykonania sam”), tam też wyłączysz funkcję. Zakres 1–60.
+- **Klient go nie widzi.** Termin leży tylko w danych tablicy i starego panelu pracowniczego; nie ma go w e-mailach,
+  historii zamówienia ani na stronie statusu. Pierwszy ręczny zmieniony termin zostaje zapisany jako „pierwotny”,
+  a wyliczony automatycznie nie.
+- Dotyczy zamówień złożonych **po** pierwszym otwarciu tablicy z tą wersją. Starsze zostają bez terminu.
+- Zamówienia gotowe i anulowane nie dostają terminu. Dni nie uwzględniają weekendów ani świąt.
+- Dopisek „Termin ustawiony automatycznie” jest w historii zlecenia.
+
 ## Import zleceń (przycisk „Importuj”)
 
 Zlecenia można wczytać z pliku CSV, ze zdjęcia kartki albo z wklejonego tekstu. **Nic nie dodaje się samo**: najpierw

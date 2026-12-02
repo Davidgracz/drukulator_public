@@ -53,7 +53,7 @@ try {
             if (!empty($user['is_admin'])) {
                 array_unshift($staff, array('id' => (int) $user['id'], 'name' => (string) $user['display_name']));
             }
-            $settings = array('number_start' => d24_jobs_number_start(), 'keep_files' => d24_jobs_keep_enabled(), 'files_ok' => true, 'files_error' => '', 'alerts' => d24_jobs_alerts(), 'ocr' => d24_jobs_ocr_key() !== '');
+            $settings = array('number_start' => d24_jobs_number_start(), 'keep_files' => d24_jobs_keep_enabled(), 'files_ok' => true, 'files_error' => '', 'alerts' => d24_jobs_alerts(), 'auto_due' => array_diff_key(d24_jobs_auto_due_settings(), array('since' => 1)), 'ocr' => d24_jobs_ocr_key() !== '');
             if ($perms['admin']) {
                 try {
                     d24_jobs_files_root();
@@ -134,6 +134,11 @@ try {
             update_option('d24_jobs_number_start', (int) $start, false);
             $result = d24_jobs_ok('Kolejne numery z systemu będą od ' . str_pad((string) (int) $start, 3, '0', STR_PAD_LEFT) . ' albo wyżej.');
         }
+    } elseif ($action === 'auto_due') {
+        if (!$perms['admin'] && !$perms['all']) {
+            d24_jobs_response(false, 'Ten termin zmienia osoba z pełnym dostępem.', 403);
+        }
+        $result = d24_jobs_save_auto_due($data['on'] ?? false, $data['digital'] ?? null, $data['offset'] ?? null);
     } elseif ($action === 'alerts') {
         $result = d24_jobs_save_alerts($data['pickup_minutes'] ?? null, $data['rules'] ?? null, $user);
     } elseif ($action === 'file_remove') {

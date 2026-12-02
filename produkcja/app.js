@@ -817,6 +817,22 @@ function bindAlertsCard(){
     }
   });
 }
+function autoDueCard(){
+  const a = S.settings.auto_due;
+  return '<div class="card" id="autoDueCard"><h4>Termin wykonania sam</h4><p class="meta">Zamówienie bez terminu dostaje go od daty przyjęcia: cyfra (i wszystko, co nie jest offsetem) po pierwszej liczbie dni, offset po drugiej. Termin widzi tylko zespół na tablicy: klient go nie widzi, nie ma go w e-mailach ani na stronie zamówienia. Dotyczy zamówień złożonych po włączeniu. Zmienisz go w karcie zlecenia.</p>' +
+    '<label class="check"><input type="checkbox" id="autoDueOn"' + (a.on ? ' checked' : '') + '>Ustawiaj termin automatycznie</label>' +
+    '<div class="row" style="margin-top:10px"><label class="f" style="width:150px">Cyfra, dni<input id="autoDueDigital" inputmode="numeric" maxlength="2" value="' + a.digital + '"></label>' +
+    '<label class="f" style="width:150px">Offset, dni<input id="autoDueOffset" inputmode="numeric" maxlength="2" value="' + a.offset + '"></label>' +
+    '<button type="button" data-auto-due-save>Zapisz</button></div></div>';
+}
+function bindAutoDueCard(){
+  const card = $('#autoDueCard'); if (!card) return;
+  card.addEventListener('click', async e => {
+    if (!e.target.closest('[data-auto-due-save]')) return;
+    const data = await act('auto_due', {on:$('#autoDueOn', card).checked, digital:$('#autoDueDigital', card).value.trim(), offset:$('#autoDueOffset', card).value.trim()});
+    if (data){ toast(data.message); refresh(); }
+  });
+}
 function numberCard(){
   return '<div class="card" id="numberCard"><h4>Numeracja zleceń</h4><p class="meta">Numer to rok.miesiąc_kolejny, jak na kartkach (np. 26.12_010). System bierze następny wolny w miesiącu. Jeśli dalej wypisujecie numerowane kartki, ustaw wyższy początek, np. 500, żeby numery się nie zderzały.</p>' +
     '<div class="row"><label class="f" style="width:150px">Numery z systemu od<input id="numberStart" inputmode="numeric" maxlength="4" value="' + S.settings.number_start + '"></label>' +
@@ -831,11 +847,12 @@ function bindNumberCard(){
   });
 }
 function renderSettings(){
-  const head = '<div class="d-top"><b>Ustawienia tablicy</b><button type="button" data-close data-k="close">Zamknij</button></div><div class="d-body">' + (S.me.can_all ? numberCard() + alertsCard() : '');
+  const head = '<div class="d-top"><b>Ustawienia tablicy</b><button type="button" data-close data-k="close">Zamknij</button></div><div class="d-body">' + (S.me.can_all ? numberCard() + autoDueCard() + alertsCard() : '');
   if (!S.me.is_admin){
     box.innerHTML = head + '</div>';
     $('[data-close]', box).focus();
     bindNumberCard();
+    bindAutoDueCard();
     return bindAlertsCard();
   }
   box.innerHTML = head + '<div class="card"><h4>Czytanie zleceń ze zdjęcia</h4><p class="meta">' + (S.settings.ocr
@@ -848,6 +865,7 @@ function renderSettings(){
     '<div class="card"><h4>Kto może zmieniać zlecenia</h4><p class="meta">Osoba, która robi zlecenie, zmienia w nim wszystko. Żeby ktoś mógł zmieniać także cudze, włącz mu w panelu (zakładka Pracownicy) uprawnienie do terminów, priorytetów i czasu pracy.</p><a href="../staff-panel.php">Otwórz panel</a></div></div>';
   $('[data-close]', box).focus();
   bindNumberCard();
+  bindAutoDueCard();
   bindAlertsCard();
   $('#keepFiles').addEventListener('change', async e => {
     const data = await act('settings', {keep_files:e.target.checked});

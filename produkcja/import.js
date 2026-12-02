@@ -175,7 +175,7 @@ function fields(r){
 function summary(r){
   const facts = [
     r.product, r.quantity ? r.quantity + ' szt.' : '',
-    r.date ? 'odbiór ' + plDate(r.date) + (r.time ? ' ' + r.time : '') : 'bez terminu',
+    r.date ? 'odbiór ' + plDate(r.date) + (r.time ? ' ' + r.time : '') : (host.settings().auto_due && host.settings().auto_due.on ? 'termin ustawi się sam' : 'bez terminu'),
     r.price ? r.price + ' zł' : ''
   ].filter(Boolean).join(', ');
   return '<p class="imp-sum"><b>' + esc(r.number || 'numer nada się sam') + '</b> ' + esc(who(r)) + '</p><p class="meta">' + esc(facts) + '</p>';

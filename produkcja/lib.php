@@ -382,6 +382,75 @@ function d24_jobs_due(array $order, ?array $job): string
     return $date . ' ' . D24_JOBS_DEFAULT_TIME;
 }
 
+/* ---------- termin wykonania ustawiany automatycznie (tylko tablica produkcji; klient go nie widzi) ---------- */
+
+/** Ustawienia: włączone, dni na cyfrę, dni na offset oraz od kiedy (starych zleceń nie ruszamy). */
+function d24_jobs_auto_due_settings(): array
+{
+    $saved = get_option('d24_jobs_auto_due', array());
+    $saved = is_array($saved) ? $saved : array();
+    $since = (string) get_option('d24_jobs_auto_due_since', '');
+    if ($since === '') {
+        $since = d24_jobs_now();
+        update_option('d24_jobs_auto_due_since', $since, false);
+    }
+    return array(
+        'on' => !array_key_exists('on', $saved) || !empty($saved['on']),
+        'digital' => max(1, min(60, (int) ($saved['digital'] ?? 1))),
+        'offset' => max(1, min(60, (int) ($saved['offset'] ?? 7))),
+        'since' => $since,
+    );
+}
+
+function d24_jobs_save_auto_due($on, $digital, $offset): array
+{
+    foreach (array($digital, $offset) as $days) {
+        if (!is_scalar($days) || !preg_match('/^\d{1,2}$/', trim((string) $days)) || (int) $days < 1 || (int) $days > 60) {
+            return d24_jobs_fail('Dni wpisz liczbą od 1 do 60.');
+        }
+    }
+    update_option('d24_jobs_auto_due', array('on' => !empty($on), 'digital' => (int) $digital, 'offset' => (int) $offset), false);
+    return d24_jobs_ok(!empty($on) ? 'Termin ustawi się sam: cyfra ' . (int) $digital . ' dn., offset ' . (int) $offset . ' dn.' : 'Termin nie będzie ustawiany automatycznie.');
+}
+
+/** „offset” tylko dla druku offsetowego. „Papier offsetowy 80 g” to papier, a nie sposób druku. */
+function d24_jobs_print_kind($items): string
+{
+    foreach (d24_jobs_items($items) as $item) {
+        $text = (string) $item['title'] . ' ' . (string) $item['description'];
+        foreach ((array) $item['details'] as $detail) {
+            $text .= ' ' . $detail[0] . ' ' . $detail[1];
+        }
+        if (preg_match('/(?<![\p{L}\p{N}])(?<!papier )(?<!papieru )(?<!papierze )(?<!papierem )offsetow\p{L}*/iu', $text)) {
+            return 'offset';
+        }
+    }
+    return 'digital';
+}
+
+/**
+ * Termin wykonania dla zamówienia bez terminu: data przyjęcia + dni (cyfra albo offset) o domyślnej godzinie.
+ * Tylko dla zamówień z chwili po włączeniu funkcji i tylko otwartych. Zwraca null, gdy nic nie ustawiać.
+ */
+function d24_jobs_auto_due(array $order): ?array
+{
+    $settings = d24_jobs_auto_due_settings();
+    $created = (string) ($order['created_at'] ?? '');
+    $date = (string) ($order['due_date'] ?? '');
+    if (!$settings['on'] || ($date !== '' && $date !== '0000-00-00') || $created === '' || $created < $settings['since']
+        || in_array((string) ($order['status'] ?? ''), array('ready', 'cancelled'), true) || !d24_jobs_items($order['items'] ?? array())) {
+        return null;
+    }
+    $kind = d24_jobs_print_kind($order['items'] ?? array());
+    $days = (int) $settings[$kind];
+    try {
+        $due = (new DateTimeImmutable(substr($created, 0, 10)))->modify('+' . $days . ' days')->format('Y-m-d') . ' ' . D24_JOBS_DEFAULT_TIME;
+    } catch (Exception $error) {
+        return null;
+    }
+    return array('due' => $due, 'kind' => $kind, 'days' => $days);
+}
+
 function d24_jobs_default_pos(array $order): float
 {
     $ms = d24_jobs_ms((string) ($order['created_at'] ?? ''));
@@ -496,10 +565,19 @@ function d24_jobs_collect(array $orders, array $user): array
     }
     d24_jobs_number_all();
     $numbers = d24_jobs_numbers($ids);
+    foreach ($orders as $index => $order) {
+        $id = (string) $order['order_id'];
+        if (!isset($jobs[$id]) && d24_jobs_auto_due($order)) {
+            $jobs[$id] = d24_jobs_ensure($order);
+            if (!empty($jobs[$id]['due_at'])) {
+                $orders[$index]['due_date'] = substr((string) $jobs[$id]['due_at'], 0, 10);
+            }
+        }
+    }
     return array_map(static function (array $order) use ($jobs, $counts, $numbers, $user): array {
         $id = (string) $order['order_id'];
         return d24_jobs_public($order, $jobs[$id] ?? null, $user, $counts[$id] ?? 0, $numbers[$id] ?? '');
-    }, $orders);
+    }, array_values($orders));
 }
 
 function d24_jobs_board(array $user): array
@@ -578,7 +656,7 @@ function d24_jobs_detail(string $order_id, array $user): ?array
 
 /* ---------- zapis ---------- */
 
-function d24_jobs_ensure(array $order): array
+function d24_jobs_ensure(array $order, bool $auto_due = true): array
 {
     $order_id = (string) $order['order_id'];
     $job = d24_jobs_row($order_id);
@@ -587,18 +665,46 @@ function d24_jobs_ensure(array $order): array
     }
     global $wpdb;
     $values = d24_jobs_values($order, null);
-    $wpdb->insert(d24_jobs_table('s'), array(
+    $auto = $values['due'] === '' && $auto_due ? d24_jobs_auto_due($order) : null;
+    if ($auto) {
+        $values['due'] = $auto['due'];
+    }
+    $created = $wpdb->insert(d24_jobs_table('s'), array(
         'order_id' => $order_id,
         'stage' => $values['stage'],
         'pos' => $values['pos'],
         'due_at' => $values['due'] !== '' ? $values['due'] : null,
-        'first_due_at' => $values['due'] !== '' ? $values['due'] : null,
+        'first_due_at' => $values['due'] !== '' && !$auto ? $values['due'] : null,   // automatyczny termin to szacunek, nie „pierwotny”
         'hold' => '',
         'source' => 'Drukulator',
         'file_path' => '',
         'updated_at' => d24_jobs_now(),
     ), array('%s', '%s', '%f', '%s', '%s', '%s', '%s', '%s', '%s'));
+    if ($auto && $created !== false) {
+        $wpdb->update(drukulator_orders_table_name(), array('due_date' => substr($auto['due'], 0, 10)), array('order_id' => $order_id), array('%s'), array('%s'));
+        d24_jobs_log_auto_due($order_id, $auto);
+    }
     return (array) d24_jobs_row($order_id);
+}
+
+function d24_jobs_log_auto_due(string $order_id, array $auto): void
+{
+    d24_jobs_log($order_id, array('id' => 0, 'username' => 'system', 'display_name' => 'System'),
+        'Termin ustawiony automatycznie: ' . ($auto['kind'] === 'offset' ? 'offset' : 'cyfra') . ', ' . $auto['days'] . ($auto['days'] === 1 ? ' dzień' : ' dni') . ' od przyjęcia.');
+}
+
+/** Dla zlecenia dodanego ręcznie bez terminu; wywoływane po wpisie o autorze, bo to on wskazuje, kto dodał zlecenie. */
+function d24_jobs_set_auto_due(string $order_id): void
+{
+    global $wpdb;
+    $order = drukulator_orders_get($order_id);
+    $auto = $order ? d24_jobs_auto_due($order) : null;
+    if (!$auto || !empty(d24_jobs_ensure($order, false)['due_at'])) {
+        return;
+    }
+    $wpdb->update(drukulator_orders_table_name(), array('due_date' => substr($auto['due'], 0, 10)), array('order_id' => $order_id), array('%s'), array('%s'));
+    $wpdb->update(d24_jobs_table('s'), array('due_at' => $auto['due']), array('order_id' => $order_id), array('%s'), array('%s'));
+    d24_jobs_log_auto_due($order_id, $auto);
 }
 
 /** Zapisuje podane pola (te same klucze co d24_jobs_values). */
@@ -1237,24 +1343,26 @@ function d24_jobs_create(array $data, array $user): array
         d24_jobs_number_claim($order_id, $number[0], $number[1], $user);
     }
     d24_jobs_number_all();
-    d24_jobs_ensure($order);
+    d24_jobs_ensure($order, false);
     global $wpdb;
     $wpdb->update(d24_jobs_table('s'), array('source' => $source), array('order_id' => $order_id), array('%s'), array('%s'));
-    $saved = d24_jobs_write($order_id, array(
+    $saved = d24_jobs_write($order_id, array_merge(array(
         'status' => 'confirmed',          // przyjęte osobiście — bez e-maili do klienta
         'stage' => 'new',
-        'due' => $due,
         'priority' => !empty($data['urgent']) ? 'urgent' : 'normal',
         'assignee_id' => $assignee,
         'assignee_name' => $assignee_name,
         'title' => d24_jobs_clean_text($data['title'] ?? '', 190),
         'internal_note' => d24_jobs_clean_text($data['internal_note'] ?? '', 4000, true),
         'file_path' => d24_jobs_clean_text($data['file_path'] ?? '', 500),
-    ), $user);
+    ), $due !== '' ? array('due' => $due) : array()), $user);   // bez terminu zostaje ten ustawiony automatycznie
     if (!$saved) {
         return d24_jobs_fail('Zlecenie zapisane, ale bez części danych. Sprawdź je na tablicy.', 500, array('order_id' => $order_id));
     }
     d24_jobs_log($order_id, $user, 'Zlecenie dodane ręcznie (' . $source . ')');
+    if ($due === '') {
+        d24_jobs_set_auto_due($order_id);
+    }
     d24_production_event($order_id, 'job_created', $user);
     $label = d24_jobs_numbers(array($order_id))[$order_id] ?? $order_id;
     return d24_jobs_ok('Dodane zlecenie ' . $label . '.', array('order_id' => $order_id, 'number' => $label));
