@@ -282,6 +282,13 @@ try {
 flock($lockHandle, LOCK_UN);
 fclose($lockHandle);
 
+// Daje wtyczce „Druk24 Cennik” (tabele cen w ofercie) znać, że cennik się zmienił.
+try {
+    do_action('drukulator_prices_saved');
+} catch (Throwable $hookError) {
+    // Błąd w cudzym haku nie może unieważnić poprawnego zapisu cennika.
+}
+
 $currentUser = wp_get_current_user();
 $updatedAt = wp_date('d.m.Y H:i:s');
 

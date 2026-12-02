@@ -1,0 +1,15 @@
+#!/bin/sh
+# Sprawdza wtyczkę „Druk24 Cennik” na prawdziwym data/prices.json (bez WordPressa, na atrapach funkcji WP).
+# Użycie: sh wtyczka-cennik/tests/run.sh   (wymaga php i python3)
+set -e
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/wp"
+ln -s "$REPO" "$TMP/wp/drukulator"
+export D24_ABSPATH="$TMP/wp/" D24_OUT="$TMP/out"
+php "$HERE/render_all.php" > /dev/null
+python3 -I "$HERE/verify.py" | tail -1
+python3 -I "$HERE/placement.py" | tail -1
+php "$HERE/behav.php"
