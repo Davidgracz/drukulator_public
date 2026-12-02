@@ -6,7 +6,7 @@ Zmieniasz cenę w panelu cennika → po zapisie strony oferty pokazują nową ce
 ## Instalacja
 
 1. **Zainstaluj wtyczkę:** panel WordPressa → *Wtyczki → Dodaj nową → Wyślij wtyczkę na serwer* → wybierz `druk24-cennik.zip` → *Zainstaluj* → *Włącz*.
-2. **Podmień plik `save-prices.php`** w katalogu `drukulator/` na serwerze na wersję z tej paczki. Zmiana to jedna linijka: po zapisie cennika
+2. **Podmień plik `save-prices.php`** w katalogu `drukulator/` na serwerze na nową wersję (dostajesz ją obok wtyczki, jest też w repozytorium). Zmiana to kilka linijek: po zapisie cennika
    Drukulator wysyła do wtyczki sygnał „cennik się zmienił”, a wtyczka czyści pamięć podręczną stron (WP Rocket, WP Super Cache, W3 Total Cache,
    WP Fastest Cache, SiteGround, LiteSpeed). Bez tego kroku ceny też się zmienią, ale dopiero po wyczyszczeniu cache ręcznie lub po jego wygaśnięciu.
 3. Sprawdź w *Narzędzia → Cennik Druk24*, że wtyczka widzi plik cennika (pokazuje ścieżkę i datę ostatniej zmiany) i zobacz listę skrótów.
