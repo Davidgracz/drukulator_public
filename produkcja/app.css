@@ -166,6 +166,17 @@ a.button.primary{background:var(--cyan);border-color:var(--cyan);color:var(--on-
 .item:first-child{border-top:0;padding-top:0}
 .item .line{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px}
 .item textarea{min-height:52px}
+.pk{background:var(--lane);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;margin-bottom:10px}
+.pk>.f{margin-bottom:0}
+.pk-fields{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin-top:8px}
+.pk-fields:empty{display:none}
+.pk-fields .f{margin-bottom:0}
+.pk-qty{display:flex;gap:6px}
+.pk-qty select,.pk-qty input{flex:1 1 0;min-width:0}
+.pk-msg{margin:7px 0 0;font-size:12px;color:var(--muted)}
+.pk-msg[data-kind=ok]{color:var(--green)}
+.pk-msg[data-kind=error]{color:var(--magenta);font-weight:600}
+@media (max-width:560px){.pk-fields{grid-template-columns:1fr}}
 .item .f{margin-bottom:6px}
 .detail-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) 34px;gap:6px;margin-bottom:5px}
 .detail-row input{padding:5px 8px;font-size:13px}

@@ -5,7 +5,7 @@ pracowniczym, a zamówienia z Drukulatora pojawiają się na tablicy same (ta sa
 
 ## Wgranie na serwer
 
-1. Skopiuj cały folder `produkcja/` oraz `send-order.php` i `staff-panel.php` do `/drukulator/`.
+1. Skopiuj cały folder `produkcja/` (jest w nim też `picker.js`) oraz `send-order.php` i `staff-panel.php` do `/drukulator/`.
 2. Nie nadpisuj `staff-auth-lib.php` ani `data/prices.json` wersją z repozytorium.
 3. Otwórz `/drukulator/produkcja/` po zalogowaniu. Tabele w bazie utworzą się przy pierwszym wejściu.
 
@@ -101,6 +101,25 @@ Bez klucza działa import CSV i wklejanie tekstu.
 Koszt jednego zdjęcia to szacunkowo kilka–kilkanaście groszy (sprawdź zużycie w konsoli po pierwszych próbach).
 Limit w kodzie: 200 zdjęć na dobę. Zdjęcia z danymi klientów są wysyłane do firmy Anthropic, więc
 **dopisz to w polityce prywatności** i sprawdź warunki przetwarzania danych.
+
+## Wybór produktu z cennika w „Nowe zlecenie”
+
+W każdej pozycji nowego zlecenia nad polami jest lista **„Wybierz z cennika”**. Wybierasz produkt, a potem z list: rodzaj druku,
+wariant, format, nakład. Nazwa, opis, nakład, cechy i **cena** wpisują się same. Wszystko można potem poprawić ręcznie, a ręczny
+wpis zostaje, dopóki nie wybierzesz czegoś innego. Pole „Razem do zapłaty” przelicza się z pozycji.
+
+- Ceny liczy ten sam kod co w Drukulatorze (`js/calculators.js`) z tego samego pliku `data/prices.json`. Zmiana cennika w panelu
+  działa tu po odświeżeniu strony. Nic w cenach ani w kalkulatorze nie zostało zmienione.
+- Pokryte: wizytówki, ulotki, plakaty (formaty standardowe, także wielkoformatowe), notesy i bloczki, koperty / teczki / papier firmowy,
+  kalendarze, restauracje i hotele, roll-upy i X-banery, banery i folie (wpisujesz wymiar w cm), naklejki / etykiety / magnesy
+  (wymiar w mm) i taxi, laminowanie.
+- Nie ma jeszcze: druku cyfrowego i ksero, oprawy, plakatu na własny wymiar, odzieży z nadrukiem, płótna, PVC i pianki, ślubów.
+  Te pozycje wpisujesz ręcznie albo wczytujesz z koszyka Drukulatora, tak jak dotąd.
+- Gdy nakład lub wymiar wykracza poza kalkulator (np. baner powyżej 160 cm krótszego boku), pod listą pojawia się komunikat
+  i cena zostaje pusta. Wpisujesz ją ręcznie.
+- Opis „Offsetowy” (ulotki, wizytówki, plakaty) sprawia, że termin ustawia się o 7 dni, reszta dostaje 1 dzień.
+- Do działania potrzebne są na serwerze `/drukulator/js/calculators.js` i `/drukulator/data/prices.json` (są już w Drukulatorze).
+  Bez nich lista pokazuje „Cennik niedostępny”, a formularz działa jak wcześniej.
 
 ## Alarmy czasowe
 

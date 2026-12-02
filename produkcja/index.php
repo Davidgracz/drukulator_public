@@ -46,7 +46,9 @@ if (!d24_jobs_perms($user)['view']) {
     d24_jobs_message_page(403, 'Brak dostępu do zleceń', 'Administrator może go włączyć w panelu, w zakładce Pracownicy (podgląd zleceń).', '../staff-panel.php', 'Wróć do panelu');
 }
 
-$version = (string) max(filemtime(__DIR__ . '/app.js'), filemtime(__DIR__ . '/import.js'), filemtime(__DIR__ . '/app.css'));
+$version = (string) max(filemtime(__DIR__ . '/app.js'), filemtime(__DIR__ . '/import.js'), filemtime(__DIR__ . '/picker.js'), filemtime(__DIR__ . '/app.css'));
+$calculators = dirname(__DIR__) . '/js/calculators.js';
+$calculators_version = is_file($calculators) ? (string) filemtime($calculators) : '0';
 ?>
 <!doctype html>
 <html lang="pl">
@@ -107,6 +109,8 @@ $version = (string) max(filemtime(__DIR__ . '/app.js'), filemtime(__DIR__ . '/im
   <div><h2>Sesja wygasła</h2><p>Zaloguj się ponownie tak jak do panelu pracowniczego, potem odśwież tę stronę.</p>
   <p><a class="button primary" href="../" target="_blank" rel="noopener">Otwórz Drukulator</a> <button id="reloadBtn">Odśwież</button></p></div>
 </div>
+<script src="../js/calculators.js?v=<?php echo esc_attr($calculators_version); ?>"></script>
+<script src="picker.js?v=<?php echo esc_attr($version); ?>"></script>
 <script src="import.js?v=<?php echo esc_attr($version); ?>"></script>
 <script src="app.js?v=<?php echo esc_attr($version); ?>"></script>
 </body>

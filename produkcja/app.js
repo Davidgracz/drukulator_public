@@ -391,10 +391,10 @@ function render(){
 function detailRow(name = '', value = '', off = ''){
   return '<div class="detail-row"><input data-dl value="' + esc(name) + '" placeholder="Cecha" aria-label="Cecha"' + off + '><input data-dv value="' + esc(value) + '" placeholder="Wartość" aria-label="Wartość"' + off + '><button type="button" data-detail-remove aria-label="Usuń cechę"' + off + '>×</button></div>';
 }
-function itemHtml(item, off = ''){
+function itemHtml(item, off = '', pick = false){
   const qi = item.details.findIndex(d => d[0] === 'Nakład');
   const found = qi < 0 ? itemQty(item) : 0;
-  return '<fieldset class="item" data-qi="' + qi + '"><div class="line"><label class="f">Produkt<input data-it="title" maxlength="190" value="' + esc(item.title) + '" placeholder="np. Ulotki A5"' + off + '></label>' +
+  return '<fieldset class="item" data-qi="' + qi + '">' + (pick && window.D24Pick ? D24Pick.boxHtml() : '') + '<div class="line"><label class="f">Produkt<input data-it="title" maxlength="190" value="' + esc(item.title) + '" placeholder="np. Ulotki A5"' + off + '></label>' +
     '<label class="f">Nakład<input data-it="qty" inputmode="numeric" maxlength="60" value="' + esc(qi < 0 ? '' : item.details[qi][1]) + '" placeholder="' + (found || 'szt.') + '"' + off + '></label>' +
     '<label class="f">Cena zł<input data-it="price" inputmode="decimal" value="' + (item.price ? amount(item.price) : '') + '"' + off + '></label></div>' +
     '<label class="f">Opis<textarea data-it="description" maxlength="2000"' + off + '>' + esc(item.description) + '</textarea></label>' +
@@ -403,6 +403,25 @@ function itemHtml(item, off = ''){
     '</fieldset>';
 }
 const emptyItem = () => ({title:'', description:'', price:0, details:[['Nakład',''],['Format',''],['Materiał',''],['Wykończenie','']]});
+/** Wpisuje do pozycji wynik wyboru z cennika (nazwa, nakład, cena, opis, cechy). Dalej wszystko można poprawić ręcznie. */
+function fillItem(el, r){
+  $('[data-it="title"]', el).value = r.title;
+  $('[data-it="qty"]', el).value = r.qty || '';
+  $('[data-it="description"]', el).value = r.description;
+  el.dataset.qi = '0';
+  $('[data-details]', el).innerHTML = r.details.filter(d => d[0] !== 'Nakład' && d[1] !== '').map(d => detailRow(d[0], d[1])).join('');
+  const price = $('[data-it="price"]', el);
+  price.value = r.price ? amount(r.price) : '';
+  price.dataset.auto = price.value;
+  price.dispatchEvent(new Event('input', {bubbles:true}));
+}
+/** Wybór z cennika nie ma ceny (zły wymiar, za duży nakład): znika tylko cena wpisana przez cennik, ręczna zostaje. */
+function clearAutoPrice(el){
+  const price = $('[data-it="price"]', el);
+  if (price.dataset.auto === undefined || price.value !== price.dataset.auto) return;
+  price.value = ''; delete price.dataset.auto;
+  price.dispatchEvent(new Event('input', {bubbles:true}));
+}
 /** Zbiera pozycje z formularza; puste wiersze pomija. Zwraca null, gdy któraś cena jest błędna. */
 function collectItems(root){
   const items = [];
@@ -698,7 +717,7 @@ function renderNew(){
     '<p class="meta" style="margin:-4px 0 12px">Numer nadaje się sam: następny po ostatnim w tym miesiącu. Zmień go tylko, gdy przepisujesz kartkę.</p>' +
     '<div class="card"><h4>Co robimy</h4>' +
       '<div class="row" style="margin-bottom:10px"><button type="button" data-cart>Wczytaj z koszyka Drukulatora' + (cart ? ' (' + cart + ')' : '') + '</button><a href="../" target="_blank" rel="noopener">Wyceń w Drukulatorze</a></div>' +
-      '<div id="newItems">' + itemHtml(emptyItem()) + '</div>' +
+      '<div id="newItems">' + itemHtml(emptyItem(), '', true) + '</div>' +
       '<button type="button" class="small" data-item-add>+ Dodaj pozycję</button>' +
       '<div class="sum"><label class="f">Razem do zapłaty, zł<input name="total" inputmode="decimal" placeholder="0,00"></label></div></div>' +
     '<div class="card"><h4>Klient</h4><div class="grid2">' +
@@ -734,18 +753,28 @@ function renderNew(){
   }).catch(() => {});
   form.elements.number.addEventListener('input', e => { numberTouched = true; e.target.value = e.target.value.replace(/^\s*\d{2}\s*[.,]\s*\d{1,2}\s*_\s*/, '').replace(/\D+/g, '').slice(0, 4); });   // wklejony cały numer też działa
   form.addEventListener('input', e => { if (e.target !== form.elements.number) newDirty = true; if (e.target === total) totalTouched = total.value !== ''; else sum(); });
+  // Wybór z cennika Drukulatora: ceny liczy ten sam kod co w Drukulatorze (picker.js), pozycja wypełnia się sama
+  if (window.D24Pick){
+    form.addEventListener('change', e => { D24Pick.handle(e); });
+    form.addEventListener('input', e => { D24Pick.handle(e); });
+    form.addEventListener('pk-result', e => { const el = e.target.closest('.item'); if (el){ fillItem(el, e.detail); newDirty = true; } });
+    form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-pk-n]')) e.preventDefault(); });   // Enter przy wymiarze nie wysyła zlecenia
+    form.addEventListener('pk-clear', e => { const el = e.target.closest('.item'); if (el) clearAutoPrice(el); });
+    D24Pick.load('../data/prices.json').then(() => D24Pick.fill(form), () => D24Pick.fill(form));
+  }
   form.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.type === 'submit') return;
     if (b.hasAttribute('data-cart')){
       const list = cartItems();
       if (!list.length) return toast('Koszyk w tej przeglądarce jest pusty. Dodaj produkty w Drukulatorze i spróbuj ponownie.', [], 9000);
       if (!collectItems(items)?.length) items.innerHTML = '';
-      items.insertAdjacentHTML('beforeend', list.map(i => itemHtml(i)).join(''));
+      items.insertAdjacentHTML('beforeend', list.map(i => itemHtml(i, '', true)).join(''));
+      if (window.D24Pick) D24Pick.fill(items);
       newDirty = true; totalTouched = false; sum();
       toast('Wczytane pozycje: ' + list.length + '. Koszyk w Drukulatorze zostaje bez zmian.');
     }
-    else if (b.hasAttribute('data-item-add')){ items.insertAdjacentHTML('beforeend', itemHtml(emptyItem())); $('.item:last-child [data-it="title"]', items).focus(); }
-    else if (b.hasAttribute('data-item-remove')){ b.closest('.item').remove(); if (!$('.item', items)) items.innerHTML = itemHtml(emptyItem()); sum(); }
+    else if (b.hasAttribute('data-item-add')){ items.insertAdjacentHTML('beforeend', itemHtml(emptyItem(), '', true)); ($('.item:last-child [data-pk="product"]', items) || $('.item:last-child [data-it="title"]', items)).focus(); }
+    else if (b.hasAttribute('data-item-remove')){ b.closest('.item').remove(); if (!$('.item', items)) items.innerHTML = itemHtml(emptyItem(), '', true); sum(); }
     else if (b.hasAttribute('data-detail-add')){ $('[data-details]', b.closest('.item')).insertAdjacentHTML('beforeend', detailRow()); }
     else if (b.hasAttribute('data-detail-remove')){ b.closest('.detail-row').remove(); }
     else if (b.dataset.newDue){
