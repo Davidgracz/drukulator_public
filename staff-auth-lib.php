@@ -26,6 +26,7 @@ function d24_staff_permissions_catalog(): array
         'orders_production' => 'Terminy, priorytety i czas pracy',
         'analytics_view' => 'Podgląd Analytics',
         'promo_manage' => 'Kody rabatowe (tworzenie i edycja)',
+        'proofs_manage' => 'Wizualizacje dla klientów (tworzenie, wysyłka)',
     );
 }
 

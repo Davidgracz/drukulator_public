@@ -1,0 +1,186 @@
+[
+ {
+  "name": "00 WHITE",
+  "hex": "#e7e9e7"
+ },
+ {
+  "name": "95 Mint",
+  "hex": "#87d8c3"
+ },
+ {
+  "name": "25 ANTIQUE SILVER",
+  "hex": "#848283"
+ },
+ {
+  "name": "36 STEEL GRAY",
+  "hex": "#726f70"
+ },
+ {
+  "name": "67 CASTOR GRAY",
+  "hex": "#646762"
+ },
+ {
+  "name": "94 EBONY GRAY",
+  "hex": "#413e3d"
+ },
+ {
+  "name": "01 BLACK",
+  "hex": "#2d2c2f"
+ },
+ {
+  "name": "40 MAGENTA",
+  "hex": "#d23c77"
+ },
+ {
+  "name": "63 RASBERRY PINK",
+  "hex": "#d94f70"
+ },
+ {
+  "name": "30 PINK",
+  "hex": "#f0a1bf"
+ },
+ {
+  "name": "A1 CORAL",
+  "hex": "#ff6f61"
+ },
+ {
+  "name": "13 BURGUNDY",
+  "hex": "#ad3e48"
+ },
+ {
+  "name": "23 MARBOLO RED",
+  "hex": "#b31a38"
+ },
+ {
+  "name": "49 FUCHSIA RED",
+  "hex": "#b73275"
+ },
+ {
+  "name": "43 RHODODENDRON",
+  "hex": "#722b3f"
+ },
+ {
+  "name": "64 PURPLE",
+  "hex": "#6a397b"
+ },
+ {
+  "name": "47 LAVENDER",
+  "hex": "#a692ba"
+ },
+ {
+  "name": "15 SKY BLUE",
+  "hex": "#93b4d7"
+ },
+ {
+  "name": "14 AZURE BLUE",
+  "hex": "#497ab7"
+ },
+ {
+  "name": "26 LIGHT KHAKI",
+  "hex": "#a49a79"
+ },
+ {
+  "name": "09 KHAKI",
+  "hex": "#666b54"
+ },
+ {
+  "name": "ARMY",
+  "hex": "#5b4f3b"
+ },
+ {
+  "name": "69 MILITARY",
+  "hex": "#414832"
+ },
+ {
+  "name": "27 COFFE",
+  "hex": "#493b39"
+ },
+ {
+  "name": "38 CHOCOLATE",
+  "hex": "#6e493a"
+ },
+ {
+  "name": "08 SAND",
+  "hex": "#b89b72"
+ },
+ {
+  "name": "51 ICE GARY",
+  "hex": "#c1b7b0"
+ },
+ {
+  "name": "10 NATURAL",
+  "hex": "#dfd1bb"
+ },
+ {
+  "name": "21 ALMOND",
+  "hex": "#eee7d3"
+ },
+ {
+  "name": "07 RED",
+  "hex": "#c71f2d"
+ },
+ {
+  "name": "11 ORANGE",
+  "hex": "#f05627"
+ },
+ {
+  "name": "A2 TANGERINE ORANGE",
+  "hex": "#ff8d00"
+ },
+ {
+  "name": "04 YELLOW",
+  "hex": "#ffc300"
+ },
+ {
+  "name": "96 LEMON",
+  "hex": "#fee715"
+ },
+ {
+  "name": "85 BOURBON VANILLA",
+  "hex": "#fade85"
+ },
+ {
+  "name": "05 ROYAL BLUE",
+  "hex": "#203c7f"
+ },
+ {
+  "name": "87 MIDNIGHT BLUE",
+  "hex": "#263056"
+ },
+ {
+  "name": "02 NAVY BLUE",
+  "hex": "#363b48"
+ },
+ {
+  "name": "60 DENIM",
+  "hex": "#516b84"
+ },
+ {
+  "name": "93 PETROL BLUE",
+  "hex": "#0f4e67"
+ },
+ {
+  "name": "44 BLUE ATOLL",
+  "hex": "#00b1d2"
+ },
+ {
+  "name": "39 GRASS GREEN",
+  "hex": "#7bb369"
+ },
+ {
+  "name": "92 APPLE GREEN",
+  "hex": "#7fc844"
+ },
+ {
+  "name": "62 LIME PUNCH",
+  "hex": "#c0d725"
+ },
+ {
+  "name": "06 BOTTLE GREEN",
+  "hex": "#37503d"
+ },
+ {
+  "name": "16 KELLY GREEN",
+  "hex": "#008658"
+ }
+]

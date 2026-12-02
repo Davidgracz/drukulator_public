@@ -41,7 +41,7 @@ function d24_mail_audit_record(string $category, string $order_id, bool $accepte
     try {
         if (!d24_mail_audit_install()) return false;
         global $wpdb;
-        $categories = array('office_order', 'customer_confirmation', 'customer_ready', 'admin_alert', 'admin_test');
+        $categories = array('office_order', 'customer_confirmation', 'customer_ready', 'customer_proof', 'office_proof', 'admin_alert', 'admin_test');
         $category = in_array($category, $categories, true) ? $category : 'admin_test';
         $error_code = preg_replace('/[^a-zA-Z0-9_.:-]/', '', substr($error_code, 0, 64));
         $ok = $wpdb->insert(d24_mail_audit_table(), array(

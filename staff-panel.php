@@ -10,6 +10,7 @@ if (!is_file($wpLoad)) {
 require_once $wpLoad;
 require_once __DIR__ . '/staff-auth-lib.php';
 require_once __DIR__ . '/order-status-lib.php';
+require_once __DIR__ . '/wizualki-lib.php';
 
 d24_staff_install();
 drukulator_orders_install();
@@ -95,6 +96,17 @@ if (!$user) {
       <?php if (!empty($user['is_admin'])): ?><button data-tab="staff">Pracownicy</button><button data-tab="settings">Ustawienia</button><?php endif; ?>
     </nav>
     <?php if (d24_staff_can('orders_view')): ?><a class="board-link" href="produkcja/">Druk24 Produkcja ↗</a><?php endif; ?>
+    <?php
+    if (d24_staff_can(D24_PROOFS_PERMISSION)) {
+        $proofs_unseen = 0;
+        try {
+            $proofs_unseen = d24_proofs_install() ? d24_proofs_unseen_count() : 0;
+        } catch (Throwable $ignored) {
+            $proofs_unseen = 0;
+        }
+        echo '<a class="board-link" href="wizualki/" style="background:#1ed5cb">Wizualki ↗' . ($proofs_unseen > 0 ? ' <span style="background:#c20d62;color:#fff;border-radius:99px;padding:1px 8px;font-size:12px">' . (int) $proofs_unseen . '</span>' : '') . '</a>';
+    }
+    ?>
     <div class="side-bottom"><a href="/drukulator/">← Drukulator</a><a href="staff-logout.php">Wyloguj</a></div>
   </aside>
   <main class="main">
@@ -121,7 +133,7 @@ if (!$user) {
         <div class="row-between"><div><h3 style="margin:0">Historia wysyłki e-mail</h3><p class="muted">Odrębny dziennik techniczny dla zamówień, potwierdzeń, powiadomień „gotowe” i alertów.</p></div><span id="mailAuditCount" class="pill">—</span></div>
         <div id="mailAuditMetrics" class="mail-audit-metrics"></div>
         <p id="mailAuditNote" class="sub">Dostarczenie wiadomości nie jest potwierdzone przez WordPress.</p>
-        <div class="mail-audit-tools"><select id="mailAuditFilter" aria-label="Filtr historii poczty"><option value="">Wszystkie typy</option><option value="office_order">Zamówienia do drukarni</option><option value="customer_confirmation">Potwierdzenia klienta</option><option value="customer_ready">Powiadomienia gotowe</option><option value="admin_alert">Alerty</option><option value="admin_test">Testy</option></select><select id="mailAuditState" aria-label="Filtr statusu"><option value="">Wszystkie wyniki</option><option value="accepted">Przyjęte przez WordPress</option><option value="failed">Błędy</option></select><input id="mailAuditSearch" type="search" placeholder="Numer zgłoszenia" maxlength="64" aria-label="Szukaj numeru zlecenia"></div>
+        <div class="mail-audit-tools"><select id="mailAuditFilter" aria-label="Filtr historii poczty"><option value="">Wszystkie typy</option><option value="office_order">Zamówienia do drukarni</option><option value="customer_confirmation">Potwierdzenia klienta</option><option value="customer_ready">Powiadomienia gotowe</option><option value="customer_proof">Wizualizacje do klientów</option><option value="office_proof">Odpowiedzi klientów na wizualizacje</option><option value="admin_alert">Alerty</option><option value="admin_test">Testy</option></select><select id="mailAuditState" aria-label="Filtr statusu"><option value="">Wszystkie wyniki</option><option value="accepted">Przyjęte przez WordPress</option><option value="failed">Błędy</option></select><input id="mailAuditSearch" type="search" placeholder="Numer zgłoszenia" maxlength="64" aria-label="Szukaj numeru zlecenia"></div>
         <div id="mailAuditList" class="mail-audit-list"></div>
       </div>
       <div id="monitorMetrics" class="metrics"></div>
@@ -737,7 +749,7 @@ if (!$user) {
   function renderMailAudit(){
     if(!initialUser.is_admin) return;
     const audit=payload?.mail_audit||{},all=audit.rows||[];
-    const titles={office_order:'Zapytanie do drukarni',customer_confirmation:'Potwierdzenie klienta',customer_ready:'Powiadomienie „gotowe”',admin_alert:'Alert techniczny',admin_test:'Test poczty'};
+    const titles={office_order:'Zapytanie do drukarni',customer_confirmation:'Potwierdzenie klienta',customer_ready:'Powiadomienie „gotowe”',customer_proof:'Wizualizacja do klienta',office_proof:'Odpowiedź klienta na wizualizację',admin_alert:'Alert techniczny',admin_test:'Test poczty'};
     $('#mailAuditMetrics').innerHTML=`<span class="mail-ok">Przyjęte przez WP (24 h): <strong>${Number(audit.accepted_24h||0)}</strong></span><span class="mail-bad">Nieudane (24 h): <strong>${Number(audit.failed_24h||0)}</strong></span><span>Historia: do 100 ostatnich prób</span>`;
     $('#mailAuditNote').textContent=audit.note||'Nie można pobrać danych audytu.';
     const filter=$('#mailAuditFilter').value,state=$('#mailAuditState').value,q=$('#mailAuditSearch').value.trim().toLowerCase();
