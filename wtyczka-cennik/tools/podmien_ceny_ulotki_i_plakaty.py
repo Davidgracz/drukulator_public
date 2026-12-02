@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Podmienia ceny w kodzie strony /oferta/ulotki-i-plakaty/ na skróty [d24_cena k="…"].
+"""Podpina ceny na stronie /oferta/ulotki-i-plakaty/ pod cennik Drukulatora (mechanizm data-price).
 
-Reszta strony (teksty, nagłówki, układ) zostaje bez zmian — tylko każda liczba przed „zł” w sekcji
-„Cennik wydruków” staje się skrótem, który w chwili wyświetlenia strony czyta cenę z data/prices.json.
+Reszta strony (teksty, nagłówki, układ) zostaje bez zmian — każda liczba przed „zł” w sekcji „Cennik wydruków”
+trafia do <span data-price="ścieżka|w|prices.json">liczba</span>. Skrypt strony (ten sam, co na pozostałych
+stronach oferty) podmienia liczbę w przeglądarce na aktualną z /drukulator/data/prices.json; liczba w kodzie jest
+wartością zapasową (widzą ją wyszukiwarki i przeglądarki bez JavaScriptu), dlatego wpisujemy w nią bieżącą cenę.
 
-Użycie: python3 podmien_ceny_ulotki_i_plakaty.py kod_strony.txt wynik.txt
+Użycie: python3 podmien_ceny_ulotki_i_plakaty.py kod_strony.txt wynik.txt [prices.json]
 """
+import json
+import os
 import re
 import sys
 
@@ -20,11 +24,24 @@ SECTIONS = {
 LINE = re.compile(r'^(?P<pre>(?:plakat )?(?P<fmt>(?:[A-Z]\d|DL)(?: do (?:[A-Z]\d|DL))?)(?: \([^)]*\))?(?: –)? ?(?:(?P<qty>\d+) sztuk)? ?[-–] )(?P<price>\d+(?:,\d+)?) zł$')
 
 
-def shortcode(key):
-    return '[d24_cena k="%s"]' % '|'.join(key)
+def fmt(value):
+    """Tak samo jak toLocaleString("pl-PL", maxFractionDigits 2) na stronie: 7,5 / 90 (bez separatora tysięcy w zapasie)."""
+    value = float(value)
+    return str(int(value)) if value == int(value) else ('%.2f' % value).rstrip('0').replace('.', ',')
 
 
-def convert(text):
+def lookup(prices, key):
+    node = prices
+    for seg in key:
+        node = node[int(seg)] if isinstance(node, list) else node[seg]
+    return node
+
+
+def span(prices, key):
+    return '<span data-price="%s">%s</span>' % ('|'.join(key), fmt(lookup(prices, key)))
+
+
+def convert(text, prices):
     out, n_total, n_done, skipped = [], 0, 0, []
     # dzielimy po nagłówkach h3, żeby wiedzieć, w której sekcji jesteśmy
     parts = re.split(r'(<h3 class="wp-block-heading">[^<]*</h3>)', text)
@@ -62,10 +79,12 @@ def convert(text):
                 if root == 'ulotki':
                     key = [root, sub, kind, lm.group('fmt'), lm.group('qty')]
                 elif sub == 'Wielkoformatowy 24h':
-                    key = [root, sub, lm.group('fmt'), 'progi_ilosciowe', 'min_szt=1', 'cena_sztuki']
+                    key = [root, sub, lm.group('fmt'), 'progi_ilosciowe', '0', 'cena_sztuki']
+                    tiers = lookup(prices, key[:-1])
+                    assert tiers['min_szt'] == 1, key
                 else:
                     key = [root, sub, lm.group('fmt'), lm.group('qty')]
-                new_lines.append(lm.group('pre') + shortcode(key))
+                new_lines.append(lm.group('pre') + span(prices, key) + ' zł')
                 n_done += 1
             return '<p>' + '<br>'.join(new_lines) + '</p>'
 
@@ -75,8 +94,10 @@ def convert(text):
 
 if __name__ == '__main__':
     src, dst = sys.argv[1], sys.argv[2]
-    result, total, done, skipped = convert(open(src, encoding='utf-8').read())
-    open(dst, 'w', encoding='utf-8').write(result)
-    print('cen w sekcji:', total, '| podmienionych na skróty:', done)
+    prices_path = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'prices.json')
+    prices = json.load(open(prices_path, encoding='utf-8'))
+    result, total, done, skipped = convert(open(src, encoding='utf-8', newline='').read(), prices)
+    open(dst, 'w', encoding='utf-8', newline='').write(result)
+    print('cen w sekcji:', total, '| podpiętych pod cennik:', done)
     for line in skipped:
         print('POMINIĘTO:', line)

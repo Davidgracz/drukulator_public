@@ -1,5 +1,10 @@
 # Druk24 Cennik (wtyczka WordPress)
 
+> **Uwaga (2 grudnia 2026):** strony oferty mają już własny mechanizm podmiany cen — skrypt na stronie czyta `/drukulator/data/prices.json`
+> i wpisuje cenę w każdy znacznik `<span data-price="ścieżka|w|prices.json">liczba</span>`. Do podpinania cen na stronach używaj właśnie jego
+> (narzędzia w `../tools/`). Ta wtyczka jest **opcjonalna**: przydaje się tylko wtedy, gdy ceny mają być widoczne także bez JavaScriptu
+> (skróty `[d24_cena]`, `[d24_cennik]`) albo gdy chcesz gotowe tabele.
+
 Wstawia na podstrony oferty (`/oferta/…`) ceny **prosto z cennika Drukulatora** (`/drukulator/data/prices.json`).
 Zmieniasz cenę w panelu cennika → po zapisie strony oferty pokazują nową cenę. Nie trzeba już poprawiać oferty ręcznie.
 
@@ -15,7 +20,7 @@ Zmieniasz cenę w panelu cennika → po zapisie strony oferty pokazują nową ce
 
 Są dwa sposoby. Podstawowy zachowuje wygląd strony dokładnie taki, jaki jest, i podmienia tylko same ceny.
 
-### 1. Cena w tekście strony (zalecane — strona wygląda jak dotąd)
+### 1. Cena w tekście strony (skrót po stronie serwera)
 
 W miejscu każdej liczby przed „zł” stoi skrót, który przy wyświetleniu strony czyta cenę z cennika:
 
@@ -28,11 +33,7 @@ Klucz `k` to ścieżka w `prices.json` rozdzielona znakiem `|`; element listy ws
 Opcja `zl="nie"` daje samą liczbę, bez „ zł” (gdy w tekście strony po cenie stoi np. „zł brutto”).
 Gdy ceny nie ma w cenniku, odwiedzający widzi „—”, a zalogowany redaktor czerwoną informację, której ceny brakuje.
 
-Kod strony z podmienionymi cenami przygotowuje skrypt w `tools/` (tekst, układ i nagłówki zostają, zmieniają się tylko liczby);
-test `tests/page_check.py` sprawdza, że poza cenami nic się nie zmieniło. Strony wstawia się w edytorze kodu (trzy kropki → Edytor kodu).
 W edytorze wizualnym zamiast cen widać same skróty — to normalne, nie trzeba ich ruszać.
-
-Stan stron oferty: `ulotki-i-plakaty` — gotowa (`tools/podmien_ceny_ulotki_i_plakaty.py`); pozostałe — po przesłaniu kodu strony.
 
 ### 2. Gotowe tabele (opcjonalnie, nowy wygląd)
 

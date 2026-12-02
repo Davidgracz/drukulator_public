@@ -14,4 +14,4 @@ python3 -I "$HERE/verify.py" | tail -1
 python3 -I "$HERE/placement.py" | tail -1
 php "$HERE/behav.php"
 python3 "$HERE/../tools/podmien_ceny_ulotki_i_plakaty.py" "$HERE/fixtures/ulotki-i-plakaty-oryginal.txt" "$TMP/strona.txt" | head -1
-python3 -I "$HERE/page_check.py" "$HERE/fixtures/ulotki-i-plakaty-oryginal.txt" "$TMP/strona.txt"
+python3 -I "$HERE/page_check_spans.py" "$HERE/fixtures/ulotki-i-plakaty-oryginal.txt" "$TMP/strona.txt" "$REPO/data/prices.json"

@@ -21,7 +21,7 @@ i jest osadzona w WordPressie pod adresem `/drukulator/`; zamówienia, wgrywanie
 | `data/search-terms.json`, `data/case-items.json` | Słownik wyszukiwarki, przykłady |
 | `assets/` | Style, grafiki, instrukcje zdjęć produktów |
 | `produkcja/` | **Druk24 Produkcja** — tablica zleceń drukarni (numery, alarmy, import z kartki); opis w `PRODUKCJA.md` |
-| `wtyczka-cennik/` | Wtyczka WordPressa **Druk24 Cennik**: wstawia na podstrony `/oferta/` ceny prosto z `data/prices.json` (skróty `[d24_cena …]` w tekście i `[d24_cennik …]` jako gotowe tabele); instalacja i lista skrótów w `wtyczka-cennik/druk24-cennik/README.md`. Nie wgrywać do `/drukulator/` — instaluje się jako wtyczka |
+| `wtyczka-cennik/` | Narzędzia do cen na podstronach `/oferta/`: `tools/` — skrypty podpinające ceny pod znaczniki `data-price` (podmienia je skrypt strony z `data/prices.json`) i audyt oferty; `druk24-cennik/` — opcjonalna wtyczka WordPressa (skróty `[d24_cena]`, `[d24_cennik]`). Nie wgrywać do `/drukulator/` |
 | `*.php` | Backend (WordPress): `send-order.php`, `upload-files.php`, `save-prices.php`, panel pracowników, monitoring |
 | `tests/` | Testy (Playwright/Python i Node) |
 
