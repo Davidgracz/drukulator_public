@@ -18,7 +18,7 @@ button:disabled{opacity:.55;cursor:default}
 button.primary,a.button.primary{background:var(--cyan);border-color:var(--cyan);color:var(--on-cyan)}
 button.danger{color:var(--red)}
 button.plain{background:transparent;border-color:transparent;text-decoration:underline;padding:4px 2px;font-weight:500;color:var(--muted)}
-a.button{display:inline-block;text-decoration:none;padding:8px 14px;border-radius:6px;font-weight:600}
+a.button{display:inline-block;text-decoration:none;color:var(--ink);padding:8px 14px;border-radius:6px;font-weight:600}
 input,select,textarea{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
 input[type=color]{padding:2px;height:34px;width:48px}
 input[type=range]{padding:0;border:0;background:transparent}

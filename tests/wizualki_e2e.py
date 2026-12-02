@@ -120,7 +120,7 @@ def main():
         if os.environ.get('D24_OUT'):
             out = Path(os.environ['D24_OUT'])
             out.mkdir(parents=True, exist_ok=True)
-            for name in ('edytor.png', 'klient-ok.png'):
+            for name in ('edytor.png', 'klient-ok.png', 'szczegoly.png'):
                 if (tmp / name).exists():
                     shutil.copy(tmp / name, out / name)
         shutil.rmtree(tmp, ignore_errors=True)
@@ -270,6 +270,7 @@ def run(base):
         page.click('#plist .item')
         page.wait_for_selector('.answer.changes:has-text("prosi o poprawki")')
         check('Napis na plecach większy' in page.inner_text('.answer'), 'szczegóły pokazują uwagi klienta')
+        page.screenshot(path=str(tmp / 'szczegoly.png'))
         check(proofs()[0]['unseen'] == 0, 'otwarcie szczegółów oznacza odpowiedź jako obejrzaną')
         check(page.locator('[data-act=send]').is_disabled(), 'po odpowiedzi klienta nie wysyłamy tej samej wersji ponownie')
 
