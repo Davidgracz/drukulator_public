@@ -26,6 +26,10 @@ pracownik, przez `file.php`; nazwy plików na dysku są losowe.
 
 - Każde zlecenie dostaje kolejny wolny numer w miesiącu, w którym przyszło. Starsze zlecenia też (przy pierwszym wejściu).
 - Numer można wpisać albo poprawić ręcznie (formularz i karta zlecenia). Szukajka i archiwum znajdują po numerze.
+- W formularzu „Nowe zlecenie” rok i miesiąc są na stałe (np. `26.12_`), a obok wpisana jest propozycja: największy numer w tym
+  miesiącu + 1 (po `26.12_101` będzie `102`). Zostaw ją, a system nada pierwszy wolny numer także wtedy, gdy ktoś zdążył
+  zająć ten sam. Zmień tylko, gdy przepisujesz kartkę: wystarczy cyfra (`7` to `26.12_007`). Numery z innych miesięcy
+  wpisuje się w imporcie albo w karcie zlecenia.
 - Numer z kartki (źródło „Papier”) ma pierwszeństwo: jeśli system nadał go wcześniej innemu zleceniu, tamto dostaje następny wolny.
 - Jeśli nadal wypisujecie numerowane kartki, ustaw w „Ustawieniach” **Numery z systemu od** np. 500, żeby się nie zderzały.
 - Identyfikator `D24-…` zostaje bez zmian (widzi go klient na stronie statusu). Stary panel pokazuje tylko ten identyfikator.

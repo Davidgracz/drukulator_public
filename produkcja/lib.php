@@ -193,6 +193,17 @@ function d24_jobs_number_start(): int
     return max(1, min(9000, (int) get_option('d24_jobs_number_start', 1)));
 }
 
+/** Następny numer w bieżącym miesiącu: największy dotąd + 1, nie mniej niż „numery z systemu od”. */
+function d24_jobs_next_number(): array
+{
+    global $wpdb;
+    d24_jobs_number_all();
+    $period = substr(d24_jobs_now(), 0, 7) . '-01';
+    $seq = max(d24_jobs_number_start(), 1 + (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(seq) FROM ' . d24_jobs_table('_numbers') . ' WHERE period = %s', $period)));
+    $number = d24_jobs_number_label($period, $seq);
+    return array('number' => $number, 'prefix' => substr($number, 0, 6), 'suffix' => substr($number, 6));
+}
+
 /** Zapis, który przy zajętym numerze zwraca false zamiast wypisywać błąd bazy. */
 function d24_jobs_number_insert(string $order_id, string $period, int $seq, bool $manual): bool
 {

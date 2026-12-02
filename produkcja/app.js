@@ -687,13 +687,15 @@ function cartItems(){
     details:(Array.isArray(c.details) ? c.details : []).filter(d => Array.isArray(d) && d.length >= 2).map(d => [String(d[0] ?? ''), String(d[1] ?? '')])
   }));
 }
+const monthPrefix = () => { const d = toLocal(now()); return d.slice(2, 4) + '.' + d.slice(5, 7) + '_'; };
 function renderNew(){
   const cart = cartItems().length;
   const people = [['', 'Nikt jeszcze'], ...S.staff.filter(s => S.me.can_assign || (s.id === S.me.id && s.name === S.me.name)).map(s => [s.id, s.name])];
   box.innerHTML = '<div class="d-top"><b>Nowe zlecenie</b><button type="button" data-close data-k="close">Zamknij</button></div>' +
   '<form class="d-body" id="newForm" novalidate>' +
-    '<div class="headline"><label class="f">Numer<input class="title-input no" name="number" maxlength="20" placeholder="sam"></label>' +
+    '<div class="headline"><label class="f">Numer<span class="no-field"><b class="no no-prefix" id="numPrefix">' + monthPrefix() + '</b><input class="title-input no" name="number" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="sam"></span></label>' +
     '<label class="f">Nazwa zlecenia (opcjonalnie)<input class="title-input" name="title" maxlength="190" placeholder="np. Ulotki dla Bistro Zielone"></label></div>' +
+    '<p class="meta" style="margin:-4px 0 12px">Numer nadaje się sam: następny po ostatnim w tym miesiącu. Zmień go tylko, gdy przepisujesz kartkę.</p>' +
     '<div class="card"><h4>Co robimy</h4>' +
       '<div class="row" style="margin-bottom:10px"><button type="button" data-cart>Wczytaj z koszyka Drukulatora' + (cart ? ' (' + cart + ')' : '') + '</button><a href="../" target="_blank" rel="noopener">Wyceń w Drukulatorze</a></div>' +
       '<div id="newItems">' + itemHtml(emptyItem()) + '</div>' +
@@ -722,7 +724,16 @@ function renderNew(){
     const value = $$('[data-it="price"]', items).reduce((s, el) => s + (parseMoney(el.value) || 0), 0);
     total.value = value ? amount(value) : '';
   };
-  form.addEventListener('input', e => { newDirty = true; if (e.target === total) totalTouched = total.value !== ''; else sum(); });
+  // Numer: rok i miesiąc na stałe, do wpisania tylko kolejny. Podpowiedź to następny wolny; nietknięta zostaje „sam”.
+  let suggested = '', prefix = monthPrefix(), numberTouched = false;
+  get('next_number').then(data => {
+    if (openId !== 'new' || numberTouched || !data.next) return;
+    prefix = data.next.prefix; suggested = data.next.suffix;
+    $('#numPrefix').textContent = prefix;
+    form.elements.number.value = suggested;
+  }).catch(() => {});
+  form.elements.number.addEventListener('input', e => { numberTouched = true; e.target.value = e.target.value.replace(/^\s*\d{2}\s*[.,]\s*\d{1,2}\s*_\s*/, '').replace(/\D+/g, '').slice(0, 4); });   // wklejony cały numer też działa
+  form.addEventListener('input', e => { if (e.target !== form.elements.number) newDirty = true; if (e.target === total) totalTouched = total.value !== ''; else sum(); });
   form.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.type === 'submit') return;
     if (b.hasAttribute('data-cart')){
@@ -755,7 +766,7 @@ function renderNew(){
     submit.disabled = true;
     const files = [...f.files.files];
     const data = await act('create', {
-      number:oneLine(f.number.value), title:oneLine(f.title.value), items:list, total:total.value.trim() ? parseMoney(total.value) : '',
+      number:f.number.value === '' || f.number.value === suggested ? '' : prefix + f.number.value.padStart(3, '0'), title:oneLine(f.title.value), items:list, total:total.value.trim() ? parseMoney(total.value) : '',
       customer_name:oneLine(f.customer_name.value), customer_phone:oneLine(f.customer_phone.value), customer_email:f.customer_email.value.trim(),
       pickup:f.pickup.value, customer_notes:f.customer_notes.value.trim(), due:fromLocal(f.due.value), source:f.source.value,
       assignee_id:f.assignee_id.value === '' ? '' : Number(f.assignee_id.value), internal_note:f.internal_note.value.trim(), urgent:f.urgent.checked

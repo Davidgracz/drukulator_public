@@ -82,6 +82,9 @@ try {
             $job = d24_jobs_detail((string) wp_unslash($_GET['order_id'] ?? ''), $user);
             $job ? d24_jobs_response(true, 'OK', 200, array('job' => $job)) : d24_jobs_response(false, 'Nie znaleziono zlecenia.', 404);
         }
+        if ($action === 'next_number') {
+            d24_jobs_response(true, 'OK', 200, array('next' => d24_jobs_next_number()));
+        }
         if ($action === 'archive') {
             $query = d24_jobs_clean_text(wp_unslash($_GET['q'] ?? ''), 80);
             d24_jobs_response(true, 'OK', 200, array('jobs' => d24_jobs_archive($user, $query)));

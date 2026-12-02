@@ -224,7 +224,10 @@ a.button.primary{background:var(--cyan);border-color:var(--cyan);color:var(--on-
 .no{font-stretch:75%;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .body .name .no{display:block;font-size:19px;line-height:1.15}
 .d-top b.no{font-size:20px}
-.headline{display:grid;grid-template-columns:124px minmax(0,1fr);gap:8px}
+.headline{display:grid;grid-template-columns:168px minmax(0,1fr);gap:8px}
+.no-field{display:flex;align-items:center;gap:2px;min-width:0}
+.no-field .no-prefix{font-size:19px;color:var(--muted);white-space:nowrap}
+.no-field input{min-width:0;flex:1}
 .headline input.no{font-size:19px}
 
 /* Przenoszenie z kartki */
