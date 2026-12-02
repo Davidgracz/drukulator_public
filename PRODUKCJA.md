@@ -11,6 +11,17 @@ pracowniczym, a zamówienia z Drukulatora pojawiają się na tablicy same (ta sa
 
 Zrób wcześniej kopię plików i bazy.
 
+## Gdzie leżą pliki zleceń
+
+Pliki dołączone do zleceń (także zdjęcia kartek) trafiają do folderu `drukulator-pliki-zlecen`. Pobiera je tylko zalogowany
+pracownik, przez `file.php`; nazwy plików na dysku są losowe.
+
+1. **Poza stroną** (najlepiej): folder obok katalogu strony, np. obok `public_html`. Dzieje się to samo, jeśli serwer pozwala.
+2. **Własny folder**: `define('D24_JOBS_FILES_DIR', '/pełna/ścieżka');` w `wp-config.php` (folder zapisywalny dla PHP).
+3. **Gdy hosting nie pozwala pisać poza stroną** (albo pokazuje stronę jako cały dysk, wtedy w Zdrowiu witryny ścieżki
+   zaczynają się od `//`): folder powstaje w `wp-content/drukulator-pliki-zlecen`, z blokadą w `.htaccess`. Aplikacja raz
+   sprawdza, czy z internetu da się go otworzyć, i jeśli tak, nie zapisuje plików, tylko pokazuje komunikat.
+
 ## Numer zlecenia: rok.miesiąc_kolejny (np. `26.12_010`)
 
 - Każde zlecenie dostaje kolejny wolny numer w miesiącu, w którym przyszło. Starsze zlecenia też (przy pierwszym wejściu).

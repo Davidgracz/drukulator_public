@@ -1345,41 +1345,109 @@ function d24_jobs_keep_enabled(): bool
     return (string) get_option('d24_jobs_keep_files', '0') === '1';
 }
 
-/** Katalog na pliki zawsze poza stroną WWW (nie da się go otworzyć adresem). */
+/**
+ * Katalog na pliki. Najpierw poza stroną WWW (nie da się go otworzyć adresem).
+ * Gdy serwer widzi stronę jako cały dysk (hosting w „klatce”) albo nie pozwala pisać obok niej,
+ * folder leży w wp-content i pilnują go reguły .htaccess, losowe nazwy plików i sprawdzenie dostępu z internetu.
+ */
 function d24_jobs_files_root(): string
 {
     $forbidden = array();
+    $whole = false;   // strona to cały widoczny dysk: „poza stroną” nie istnieje
     foreach (array((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), ABSPATH) as $path) {
         $real = $path !== '' ? @realpath($path) : false;
-        if ($real !== false) {
-            $forbidden[] = rtrim($real, '/\\');
-        }
-    }
-    $candidates = array();
-    if (defined('D24_JOBS_FILES_DIR') && D24_JOBS_FILES_DIR !== '') {
-        $candidates[] = (string) D24_JOBS_FILES_DIR;
-    } else {
-        foreach (array_reverse($forbidden) as $base) {
-            $candidates[] = dirname($base) . DIRECTORY_SEPARATOR . 'drukulator-pliki-zlecen';
-        }
-    }
-    foreach ($candidates as $dir) {
-        $exists = @is_dir($dir);
-        $parent = @realpath($exists ? $dir : dirname($dir));
-        if ($parent === false) {
+        if ($real === false) {
             continue;
         }
-        $planned = $exists ? $parent : $parent . DIRECTORY_SEPARATOR . basename($dir);
-        foreach ($forbidden as $base) {
-            if ($planned === $base || strpos($planned, $base . DIRECTORY_SEPARATOR) === 0) {
-                continue 2;
-            }
-        }
-        if (($exists || @mkdir($dir, 0700, true)) && @is_writable($dir)) {
-            return (string) realpath($dir);
+        $real = rtrim($real, '/\\');
+        if ($real === '') {
+            $whole = true;
+        } else {
+            $forbidden[] = $real;
         }
     }
+    $custom = defined('D24_JOBS_FILES_DIR') && D24_JOBS_FILES_DIR !== '' ? (string) D24_JOBS_FILES_DIR : '';
+    if (!$whole) {
+        $candidates = array();
+        if ($custom !== '') {
+            $candidates[] = $custom;
+        } else {
+            foreach (array_reverse($forbidden) as $base) {
+                $candidates[] = dirname($base) . DIRECTORY_SEPARATOR . 'drukulator-pliki-zlecen';
+            }
+        }
+        foreach ($candidates as $dir) {
+            $exists = @is_dir($dir);
+            $parent = @realpath($exists ? $dir : dirname($dir));
+            if ($parent === false) {
+                continue;
+            }
+            $planned = $exists ? $parent : $parent . DIRECTORY_SEPARATOR . basename($dir);
+            foreach ($forbidden as $base) {
+                if ($planned === $base || strpos($planned, $base . DIRECTORY_SEPARATOR) === 0) {
+                    continue 2;
+                }
+            }
+            if (($exists || @mkdir($dir, 0700, true)) && @is_writable($dir)) {
+                return (string) realpath($dir);
+            }
+        }
+    }
+    if ($whole || $custom === '') {
+        $content = defined('WP_CONTENT_DIR') ? (string) WP_CONTENT_DIR : rtrim(ABSPATH, '/\\') . '/wp-content';
+        return d24_jobs_files_inside($custom !== '' ? $custom : rtrim($content, '/\\') . DIRECTORY_SEPARATOR . 'drukulator-pliki-zlecen');
+    }
     throw new RuntimeException('Serwer nie pozwala zapisać plików poza stroną. Ustaw D24_JOBS_FILES_DIR w wp-config.php.');
+}
+
+/** Folder wewnątrz strony: blokada w .htaccess, pusty index.html i jednorazowy test, czy z internetu da się go otworzyć. */
+function d24_jobs_files_inside(string $dir): string
+{
+    $problem = 'Serwer nie pozwala zapisać plików na stronie. Poproś hosting o zapisywalny folder i wpisz go w wp-config.php jako D24_JOBS_FILES_DIR.';
+    if (!@is_dir($dir) && !@mkdir($dir, 0700, true) && !@is_dir($dir)) {
+        throw new RuntimeException($problem);
+    }
+    $real = @realpath($dir);
+    if ($real === false || !@is_writable($real)) {
+        throw new RuntimeException($problem);
+    }
+    $rules = array(
+        '.htaccess' => "Require all denied\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n",
+        'index.html' => '',
+    );
+    foreach ($rules as $name => $body) {
+        if (!is_file($real . DIRECTORY_SEPARATOR . $name)) {
+            @file_put_contents($real . DIRECTORY_SEPARATOR . $name, $body);
+        }
+    }
+    if ((string) get_option('d24_jobs_files_probe', '') === md5($real) || get_transient('d24_jobs_files_probe_wait')) {
+        return $real;
+    }
+    $site = @realpath(ABSPATH);
+    $site = $site === false ? false : rtrim($site, '/\\');
+    if ($site === false || strpos($real . DIRECTORY_SEPARATOR, $site . DIRECTORY_SEPARATOR) !== 0) {
+        return $real;   // nie da się ustalić adresu, zostają reguły i losowe nazwy
+    }
+    $token = bin2hex(random_bytes(12));
+    $probe = $real . DIRECTORY_SEPARATOR . 'probe-' . $token . '.txt';
+    if (@file_put_contents($probe, $token) === false) {
+        return $real;
+    }
+    try {
+        $path = str_replace(DIRECTORY_SEPARATOR, '/', ltrim(substr($real, strlen($site)), '/\\'));
+        $answer = wp_remote_get(site_url('/' . $path . '/probe-' . $token . '.txt'), array('timeout' => 6, 'redirection' => 2, 'sslverify' => false));
+    } finally {
+        @unlink($probe);
+    }
+    if (is_wp_error($answer)) {
+        set_transient('d24_jobs_files_probe_wait', 1, HOUR_IN_SECONDS);   // serwer nie łączy się sam ze sobą, zostają reguły i losowe nazwy
+        return $real;
+    }
+    if ((int) wp_remote_retrieve_response_code($answer) === 200 && trim((string) wp_remote_retrieve_body($answer)) === $token) {
+        throw new RuntimeException('Folder na pliki da się otworzyć z internetu, bo serwer pomija reguły .htaccess. Poproś hosting o folder poza stroną i wpisz go w wp-config.php jako D24_JOBS_FILES_DIR.');
+    }
+    update_option('d24_jobs_files_probe', md5($real), false);
+    return $real;
 }
 
 function d24_jobs_dir(string $name): string
