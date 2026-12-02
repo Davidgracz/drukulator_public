@@ -1,0 +1,219 @@
+<!-- wp:columns {"className":"page_baner main_container bkg_color"} -->
+<div class="wp-block-columns page_baner main_container bkg_color"><!-- wp:column -->
+<div class="wp-block-column"><!-- wp:heading {"level":1,"className":"h1_baner h1_ulotki"} -->
+<h1 class="wp-block-heading h1_baner h1_ulotki">Ulotki i plakaty</h1>
+<!-- /wp:heading --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:columns {"className":"main_container flex_row","style":{"color":{"background":"#f2f3f2"}}} -->
+<div class="wp-block-columns main_container flex_row has-background" style="background-color:#f2f3f2"><!-- wp:column -->
+<div class="wp-block-column"><!-- wp:image {"id":227,"sizeSlug":"full","linkDestination":"none"} -->
+<figure class="wp-block-image size-full"><img src="https://druk24.szczecin.pl/wp-content/uploads/2022/11/img02.jpg" alt="" class="wp-image-227"/></figure>
+<!-- /wp:image -->
+
+<!-- wp:image {"id":226,"sizeSlug":"full","linkDestination":"none"} -->
+<figure class="wp-block-image size-full"><img src="https://druk24.szczecin.pl/wp-content/uploads/2022/11/img03.jpg" alt="" class="wp-image-226"/></figure>
+<!-- /wp:image -->
+
+<!-- wp:image {"id":225,"sizeSlug":"full","linkDestination":"none"} -->
+<figure class="wp-block-image size-full"><img src="https://druk24.szczecin.pl/wp-content/uploads/2022/11/img04.jpg" alt="" class="wp-image-225"/></figure>
+<!-- /wp:image --></div>
+<!-- /wp:column -->
+
+<!-- wp:column -->
+<div class="wp-block-column"><!-- wp:heading {"className":"iconbox icon_ulotki"} -->
+<h2 class="wp-block-heading iconbox icon_ulotki">Ulotki </h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p><strong>Ulotki to skuteczna i niedroga forma reklamy, która pozwala szybko dotrzeć z ofertą do szerokiego grona odbiorców.</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p><strong>Służą do przekazywania krótkich, treciwych informacji o ﬁrmie, produkcie lub wydarzeniu. Mogą być jednostronne lub dwustronne.</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Najpopularniejsze formaty ulotek w naszej ofercie:</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:list {"className":"lista"} -->
+<ul class="wp-block-list lista"><!-- wp:list-item -->
+<li>A6 (105 × 148 mm) – mały, podręczny format, łatwy do rozdawania i przechowywania.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>DL (99 × 210 mm) – smukły, elegancki, często używany w korespondencji lub jako kupon.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>A5 (148 × 210 mm) – uniwersalny format, mieszczący więcej treści i graﬁki.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>A4 (210 × 297 mm) – duży format, idealny do szczegółowych ofert i prezentacji produktów.</li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Plakaty</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p><strong>Plakat to wyrazista forma reklamy, która dzięki dużemu formatowi<br>i efektownej graﬁce skutecznie przyciąga wzrok.</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Najpopularniejsze formaty plakatów:</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li>A4 (210 × 297 mm) ‑ mały format, dobry do ogłoszeń w pomieszczeniach lub na tablicach informacyjnych.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>A3 (297 × 420mm) ‑ popularny w sklepach, kawiarniach i biurach; dobrze widoczny z bliska. A2 (420 × 594 mm) ‑ średni format, przyciąga uwagę z większej odległości.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>A1 (594 × 841 mm) ‑ duży format, idealny na zewnątrz lub w dużych przestrzeniach publicznych.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>A0 (841 × 1189 mm) ‑ bardzo duży format, zapewniający maksymalną widoczność i silny efekt reklamowy.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>B4 (250 × 353 mm) ‑ nieco większy od A4, daje więcej miejsca na treść przy zachowaniu kompaktowego rozmiaru.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>B3 (353 × 500 mm) ‑ zbliżony do A3, ale większy i bardziej czytelny z dalszej odległości. B2 (500 × 707 mm) ‑ popularny w reklamie zewnętrznej i wewnętrznej;</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>B1 (707 × 1000 mm) ‑ bardzo widoczny, często stosowany w kampaniach outdoorowych i eventach.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>B0 (1000 × 1414 mm) ‑ olbrzymi format, maksymalny efekt wizualny i świetna ekspozycja.</li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:columns {"className":"main_container prices_table"} -->
+<div class="wp-block-columns main_container prices_table"><!-- wp:column {"width":"100%"} -->
+<div class="wp-block-column" style="flex-basis:100%"><!-- wp:heading {"style":{"spacing":{"margin":{"top":"50px","right":"0","bottom":"0","left":"0"}},"typography":{"textAlign":"center"}}} -->
+<h2 class="wp-block-heading has-text-align-center" style="margin-top:50px;margin-right:0;margin-bottom:0;margin-left:0">Cennik wydruków</h2>
+<!-- /wp:heading -->
+
+<!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">ULOTKI - DRUK CYFROWY</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p><strong>ULOTKI 130G KOLOR DWUSTRONNY</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>A6 – 100 sztuk - 90 zł<br>A6 – 200 sztuk - 150 zł<br>A6 – 500 sztuk - 265 zł<br>A5 – 100 sztuk - 165 zł<br>A5 – 200 sztuk - 290 zł<br>A5 – 500 sztuk - 495 zł<br>DL – 100 sztuk - 120 zł<br>DL – 200 sztuk - 200 zł<br>DL – 500 sztuk - 385 zł</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p><strong>ULOTKI SKŁADANE 130G KOLOR DWUSTRONNY</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>A5 do A6 100 sztuk - 190 zł<br>A5 do A6 200 sztuk - 310 zł<br>A5 do A6 500 sztuk - 530 zł<br>A4 do A5 100 sztuk - 310 zł<br>A4 do A5 200 sztuk - 530 zł<br>A4 do A5 500 sztuk - 990 zł<br>A4 do DL 100 sztuk - 310 zł<br>A4 do DL 200 sztuk - 530 zł<br>A4 do DL 500 sztuk - 990 zł</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:columns {"className":"main_container prices_table"} -->
+<div class="wp-block-columns main_container prices_table"><!-- wp:column {"width":"100%"} -->
+<div class="wp-block-column" style="flex-basis:100%"><!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">ULOTKI - DRUK OFFSETOWY</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p><strong>ULOTKI 130G KOLOR DWUSTRONNY</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>A7 – 500 sztuk - 160 zł<br>A7 – 1000 sztuk - 200 zł<br>A7 – 2500 sztuk - 235 zł<br>A6 – 500 sztuk - 200 zł<br>A6 – 1000 sztuk - 245 zł<br>A6 – 2500 sztuk - 315 zł<br>A5 – 500 sztuk - 270 zł<br>A5 – 1000 sztuk - 340 zł<br>A5 – 2500 sztuk - 470 zł<br>DL – 500 sztuk - 235 zł<br>DL – 1000 sztuk - 300 zł<br>DL – 2500 sztuk - 375 zł</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p><strong>ULOTKI SKŁADANE 130G KOLOR DWUSTRONNY</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>A5 do A6 500 sztuk - 315 zł<br>A5 do A6 1000 sztuk - 345 zł<br>A5 do A6 2500 sztuk - 454 zł<br>A4 do A5 500 sztuk - 475 zł<br>A4 do A5 1000 sztuk - 555 zł<br>A4 do A5 2500 sztuk - 860 zł<br>A4 do DL 500 sztuk - 455 zł<br>A4 do DL 1000 sztuk - 540 zł<br>A4 do DL 2500 sztuk - 935 zł</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:columns {"className":"main_container prices_table"} -->
+<div class="wp-block-columns main_container prices_table"><!-- wp:column {"width":"100%"} -->
+<div class="wp-block-column" style="flex-basis:100%"><!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">PLAKATY - DRUK CYFROWY</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p><strong>PLAKATY 170G KOLOR JEDNOSTRONNY</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>A4 10 sztuk - 45 zł<br>A4 20 sztuk - 65 zł<br>A4 50 sztuk - 165 zł<br>A3 10 sztuk - 65 zł<br>A3 20 sztuk - 110 zł<br>A3 50 sztuk - 255 zł</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:columns {"className":"main_container prices_table"} -->
+<div class="wp-block-columns main_container prices_table"><!-- wp:column {"width":"100%"} -->
+<div class="wp-block-column" style="flex-basis:100%"><!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">PLAKATY - DRUK OFFSETOWY</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p><strong>PLAKATY 130G KOLOR JEDNOSTRONNY</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>A3 100 sztuk - 305 zł<br>A3 250 sztuk - 425 zł<br>A3 500 sztuk - 575 zł<br>A2 50 sztuk - 475 zł<br>A2 100 sztuk - 595 zł<br>A2 250 sztuk - 785 zł<br>A1 50 sztuk - 945 zł<br>A1 100 sztuk - 1075 zł<br>A1 250 sztuk - 1390 zł<br>B2 50 sztuk - 480 zł<br>B2 100 sztuk - 680 zł<br>B2 250 sztuk - 840 zł<br>B1 50 sztuk - 945 zł<br>B1 100 sztuk - 1320 zł<br>B1 250 sztuk - 2050 zł</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:columns {"className":"main_container prices_table"} -->
+<div class="wp-block-columns main_container prices_table"><!-- wp:column {"width":"100%"} -->
+<div class="wp-block-column" style="flex-basis:100%"><!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">DRUK WIELKOFORMATOWY</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p><strong>PAPIER SATYNOWY 135G</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>plakat A2 (42x59cm) - 30 zł<br>plakat A1 (59x84cm) - 55 zł<br>plakat A0 (84x120cm) - 100 zł<br>plakat B2 (50x70cm) - 35 zł<br>plakat B1 (70x100cm) - 65 zł<br>plakat B0 (100x140cm) - 110 zł<br>Inne rozmiary kalkulowane z powierzchni.</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:columns {"className":"main_container prices_bottom"} -->
+<div class="wp-block-columns main_container prices_bottom"><!-- wp:column -->
+<div class="wp-block-column"><!-- wp:paragraph {"style":{"typography":{"textAlign":"center"}}} -->
+<p class="has-text-align-center"><strong>Czas realizacji:<br></strong>druk cyfrowy - realizacja w 24h<br>druk offsetowy - realizacja od 3 do 7 dni roboczych.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph {"style":{"typography":{"textAlign":"center"}}} -->
+<p class="has-text-align-center"><strong>Wszystkie podane ceny są cenami BRUTTO.</strong></p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:block {"ref":263} /-->

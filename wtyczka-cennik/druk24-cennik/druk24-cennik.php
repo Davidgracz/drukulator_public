@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Druk24 Cennik z Drukulatora
- * Description: Wstawia tabele cen z Drukulatora (plik data/prices.json) na strony oferty. Ceny w ofercie zmieniają się razem z cennikiem w Drukulatorze. Użycie: [d24_cennik strona="ulotki-i-plakaty"]
- * Version: 1.0.0
+ * Description: Wstawia ceny z Drukulatora (plik data/prices.json) na strony oferty. Pojedyncza cena w tekście: [d24_cena k="ulotki|Cyfrowy|Standard|A6|100"]; gotowe tabele: [d24_cennik strona="ulotki-i-plakaty"].
+ * Version: 1.1.0
  * Author: Druk24
  * License: GPLv2 or later
  */
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
 
 final class D24_Cennik
 {
-    const VERSION = '1.0.0';
+    const VERSION = '1.1.0';
 
     private static $data = null;
     private static $css_done = false;
@@ -21,6 +21,7 @@ final class D24_Cennik
     public static function init()
     {
         add_shortcode('d24_cennik', array(__CLASS__, 'shortcode'));
+        add_shortcode('d24_cena', array(__CLASS__, 'price_shortcode'));
         add_action('drukulator_prices_saved', array(__CLASS__, 'purge_caches'));
         add_action('admin_menu', array(__CLASS__, 'admin_menu'));
     }
@@ -1111,6 +1112,62 @@ final class D24_Cennik
             $note .= '<p>Aktualny cennik znajdziesz w <a href="' . esc_url(home_url('/drukulator/')) . '">Drukulatorze</a>.</p>';
         }
         return $prefix . $html . $note;
+    }
+
+    /**
+     * Pojedyncza cena w zwykłym tekście strony: [d24_cena k="ulotki|Cyfrowy|Standard|A6|100"].
+     * Klucz to ścieżka w prices.json rozdzielona znakiem |; element listy można wskazać przez min_szt=1.
+     * Wynik to sama liczba i „ zł” (np. „90 zł”), więc reszta tekstu na stronie zostaje bez zmian.
+     */
+    public static function price_shortcode($atts)
+    {
+        $a = shortcode_atts(array('k' => '', 'zl' => 'tak'), (array) $atts, 'd24_cena');
+        $path = trim((string) $a['k']);
+        $value = $path === '' ? null : self::lookup($path);
+        if ($value === null) {
+            if (function_exists('current_user_can') && current_user_can('edit_posts')) {
+                return '<span style="color:#c20d62;font-weight:600">[brak ceny: ' . self::e($path === '' ? 'nie podano klucza k' : $path) . ']</span>';
+            }
+            return '—';
+        }
+        $text = number_format($value, abs($value - round($value)) > 0.000001 ? 2 : 0, ',', '');
+        return self::e($text) . (self::truthy_default($a['zl']) ? ' zł' : '');
+    }
+
+    /** Odczyt liczby z prices.json po ścieżce „a|b|c”; null, gdy nie ma jej w cenniku albo nie jest liczbą. */
+    public static function lookup($path)
+    {
+        $node = self::data();
+        foreach (explode('|', (string) $path) as $segment) {
+            $segment = trim($segment);
+            if ($segment === '' || !is_array($node)) {
+                return null;
+            }
+            if (strpos($segment, '=') !== false && array_values($node) === $node) {
+                list($field, $want) = array_map('trim', explode('=', $segment, 2));
+                $found = null;
+                foreach ($node as $item) {
+                    if (is_array($item) && isset($item[$field]) && (string) $item[$field] === $want) {
+                        $found = $item;
+                        break;
+                    }
+                }
+                if ($found === null) {
+                    return null;
+                }
+                $node = $found;
+            } elseif (array_key_exists($segment, $node)) {
+                $node = $node[$segment];
+            } else {
+                return null;
+            }
+        }
+        return (is_int($node) || is_float($node)) ? (float) $node : null;
+    }
+
+    private static function truthy_default($value)
+    {
+        return !in_array(strtolower(trim((string) $value)), array('0', 'nie', 'no', 'false'), true);
     }
 
     private static function truthy($value)

@@ -30,3 +30,15 @@ t(strpos($x, '<script>alert') === false, 'nieprawidłowa nazwa tabeli nie przech
 $GLOBALS['purged'] = 0; add_action('d24_cennik_purged', function () { $GLOBALS['purged']++; });
 do_action('drukulator_prices_saved');
 t($GLOBALS['purged'] === 1, 'hak drukulator_prices_saved czyści cache');
+// --- [d24_cena]: pojedyncze ceny w tekście ---
+putenv('D24_ADMIN=0');
+$p = function ($k, $extra = []) { return call_user_func($GLOBALS['sc']['d24_cena'], array_merge(['k' => $k], $extra)); };
+t($p('ulotki|Cyfrowy|Standard|A6|100') === '90 zł', 'd24_cena: zwykła cena → „90 zł”');
+t($p('plakaty|Wielkoformatowy 24h|A2|progi_ilosciowe|min_szt=1|cena_sztuki') === '30 zł', 'd24_cena: wybór progu przez min_szt=1');
+t($p('plakaty|Cyfrowy 24h|A4|5') === '17,50 zł', 'd24_cena: grosze z przecinkiem');
+t($p('ulotki|Cyfrowy|Standard|A6|100', ['zl' => 'nie']) === '90', 'd24_cena: zl="nie" daje samą liczbę');
+t($p('ulotki|Cyfrowy|Standard|A6|99999') === '—', 'd24_cena: brak ceny → „—” dla odwiedzającego');
+t($p('ulotki|Cyfrowy') === '—', 'd24_cena: klucz wskazujący nie na liczbę → „—”');
+putenv('D24_ADMIN=1');
+t(strpos($p('ulotki|Cyfrowy|Standard|A6|99999'), 'brak ceny') !== false, 'd24_cena: edytor widzi, której ceny brakuje');
+t(strpos($p('x"><script>'), '<script>') === false, 'd24_cena: klucz jest escapowany');

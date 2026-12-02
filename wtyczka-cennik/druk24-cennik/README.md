@@ -1,6 +1,6 @@
 # Druk24 Cennik (wtyczka WordPress)
 
-Wstawia na podstrony oferty (`/oferta/…`) tabele cen **prosto z cennika Drukulatora** (`/drukulator/data/prices.json`).
+Wstawia na podstrony oferty (`/oferta/…`) ceny **prosto z cennika Drukulatora** (`/drukulator/data/prices.json`).
 Zmieniasz cenę w panelu cennika → po zapisie strony oferty pokazują nową cenę. Nie trzeba już poprawiać oferty ręcznie.
 
 ## Instalacja
@@ -9,42 +9,44 @@ Zmieniasz cenę w panelu cennika → po zapisie strony oferty pokazują nową ce
 2. **Podmień plik `save-prices.php`** w katalogu `drukulator/` na serwerze na nową wersję (dostajesz ją obok wtyczki, jest też w repozytorium). Zmiana to kilka linijek: po zapisie cennika
    Drukulator wysyła do wtyczki sygnał „cennik się zmienił”, a wtyczka czyści pamięć podręczną stron (WP Rocket, WP Super Cache, W3 Total Cache,
    WP Fastest Cache, SiteGround, LiteSpeed). Bez tego kroku ceny też się zmienią, ale dopiero po wyczyszczeniu cache ręcznie lub po jego wygaśnięciu.
-3. Sprawdź w *Narzędzia → Cennik Druk24*, że wtyczka widzi plik cennika (pokazuje ścieżkę i datę ostatniej zmiany) i zobacz listę skrótów.
+3. Sprawdź w *Narzędzia → Cennik Druk24*, że wtyczka widzi plik cennika (pokazuje ścieżkę i datę ostatniej zmiany).
 
 ## Jak użyć
 
-Na podstronie oferty usuń starą, ręcznie wpisaną tabelę z cenami (sekcja „Cennik wydruków”) i w jej miejsce wstaw blok **Skrót** (Shortcode):
+Są dwa sposoby. Podstawowy zachowuje wygląd strony dokładnie taki, jaki jest, i podmienia tylko same ceny.
+
+### 1. Cena w tekście strony (zalecane — strona wygląda jak dotąd)
+
+W miejscu każdej liczby przed „zł” stoi skrót, który przy wyświetleniu strony czyta cenę z cennika:
 
 ```
-[d24_cennik strona="ulotki-i-plakaty"]
+A6 – 100 sztuk - [d24_cena k="ulotki|Cyfrowy|Standard|A6|100"]
 ```
 
-Pojedynczą tabelę wstawisz tak: `[d24_cennik tabela="rollup"]`, kilka naraz: `[d24_cennik tabela="taxi,naklejki"]`.
+Na stronie widać `A6 – 100 sztuk - 90 zł`, a po zmianie ceny w panelu cennika tekst sam pokaże nową wartość.
+Klucz `k` to ścieżka w `prices.json` rozdzielona znakiem `|`; element listy wskazuje się przez `min_szt=1`.
+Opcja `zl="nie"` daje samą liczbę, bez „ zł” (gdy w tekście strony po cenie stoi np. „zł brutto”).
+Gdy ceny nie ma w cenniku, odwiedzający widzi „—”, a zalogowany redaktor czerwoną informację, której ceny brakuje.
 
-Opcje:
+Kod strony z podmienionymi cenami przygotowuje skrypt w `tools/` (tekst, układ i nagłówki zostają, zmieniają się tylko liczby);
+test `tests/page_check.py` sprawdza, że poza cenami nic się nie zmieniło. Strony wstawia się w edytorze kodu (trzy kropki → Edytor kodu).
+W edytorze wizualnym zamiast cen widać same skróty — to normalne, nie trzeba ich ruszać.
+
+Stan stron oferty: `ulotki-i-plakaty` — gotowa (`tools/podmien_ceny_ulotki_i_plakaty.py`); pozostałe — po przesłaniu kodu strony.
+
+### 2. Gotowe tabele (opcjonalnie, nowy wygląd)
+
+Cała sekcja cen jako tabele zamiast zwykłego tekstu, np. `[d24_cennik strona="ulotki-i-plakaty"]`; pojedyncza tabela: `[d24_cennik tabela="rollup"]`,
+kilka naraz: `[d24_cennik tabela="taxi,naklejki"]`.
 
 | Opcja | Działanie |
 |---|---|
-| `h="2"` | poziom nagłówków tabel (domyślnie `3`, jak „ULOTKI” na dzisiejszych stronach); `h="0"` — bez nagłówków |
+| `h="2"` | poziom nagłówków tabel (domyślnie `3`); `h="0"` — bez nagłówków |
 | `brutto="tak"` | dopisuje pod tabelami „Wszystkie podane ceny są cenami brutto.” (tylko gdy w cenniku włączone są ceny brutto) |
 
-## Który skrót na którą stronę
-
-| Strona oferty | Skrót |
-|---|---|
-| `/oferta/ulotki-i-plakaty/` | `[d24_cennik strona="ulotki-i-plakaty"]` |
-| `/oferta/wizytowkii-papier-firmowy/` | `[d24_cennik strona="wizytowkii-papier-firmowy"]` |
-| `/oferta/notesy-biuwary-bloczki/` | `[d24_cennik strona="notesy-biuwary-bloczki"]` |
-| `/oferta/etykiety-wlepki-i-magnesy/` | `[d24_cennik strona="etykiety-wlepki-i-magnesy"]` |
-| `/oferta/koszulki-i-czapki-z-nadrukiem/` | `[d24_cennik strona="koszulki-i-czapki-z-nadrukiem"]` |
-| `/oferta/folie-i-banery/` | `[d24_cennik strona="folie-i-banery"]` |
-| `/oferta/obrazy-na-plotnie/` | `[d24_cennik strona="obrazy-na-plotnie"]` |
-| `/oferta/rollupy-i-x-banery/` | `[d24_cennik strona="rollupy-i-x-banery"]` |
-| `/oferta/druk-cyfrowy-i-ksero/` | `[d24_cennik strona="druk-cyfrowy-i-ksero"]` |
-| `/oferta/oprawa-prac-i-laminowanie/` | `[d24_cennik strona="oprawa-prac-i-laminowanie"]` |
-| `/oferta/sluby-wesela-imprezy/` | `[d24_cennik strona="sluby-wesela-imprezy"]` |
-| `/oferta/inne/` | `[d24_cennik strona="inne"]` |
-| (jeszcze nie ma strony) restauracje i hotele | `[d24_cennik strona="restauracje-i-hotele"]` |
+Strony: `ulotki-i-plakaty`, `wizytowkii-papier-firmowy`, `notesy-biuwary-bloczki`, `etykiety-wlepki-i-magnesy`, `koszulki-i-czapki-z-nadrukiem`,
+`folie-i-banery`, `obrazy-na-plotnie`, `rollupy-i-x-banery`, `druk-cyfrowy-i-ksero`, `oprawa-prac-i-laminowanie`, `sluby-wesela-imprezy`, `inne`,
+`restauracje-i-hotele` (strony jeszcze nie ma). Tabele mają własny prosty styl, który może się różnić od reszty serwisu.
 
 Nazwy pojedynczych tabel (`tabela="…"`): `ulotki-cyfrowe`, `ulotki-skladane-cyfrowe`, `ulotki-offset`, `ulotki-skladane-offset`, `plakaty-cyfrowe`, `plakaty-offset`,
 `plakaty-wielkoformatowe`, `wizytowki-cyfrowe`, `wizytowki-cyfrowe-folia`, `wizytowki-offset`, `papier-firmowy`, `notesy`, `biuwary`, `bloczki`, `naklejki`, `taxi`,
@@ -55,11 +57,12 @@ Nazwy pojedynczych tabel (`tabela="…"`): `ulotki-cyfrowe`, `ulotki-skladane-cy
 
 - **Projektowanie graficzne** nie jest w Drukulatorze — ta strona zostaje ręczna.
 - **Dekoracja stołów** (winietki, standy, etykiety) na stronie ślubnej też zostaje ręczna — nie ma jej w cenniku.
-- Teksty opisowe i zdjęcia na stronach oferty zostają, jak są; wtyczka podmienia tylko tabele cen.
-- Wtyczka pokazuje **to, co jest w Drukulatorze**. Rzeczy, których tam nie ma, znikną ze strony po podmianie, np. kalendarz na spirali A3/A4
+- Teksty opisowe i zdjęcia na stronach oferty zostają, jak są. Przy sposobie 1 (cena w tekście) wtyczka nie dodaje ani nie usuwa wierszy:
+  nowy nakład dopisany w cenniku trzeba dopisać na stronie ręcznie (albo użyć gotowych tabel, sposób 2).
+- Gotowe tabele (sposób 2) pokazują **to, co jest w Drukulatorze**. Rzeczy, których tam nie ma, znikną ze strony po podmianie, np. kalendarz na spirali A3/A4
   oraz ceny „z białymi kopertami” przy kalendarzach trójdzielnych na stronie `inne`. Jeśli mają zostać, dopisz je do cennika Drukulatora
   albo zostaw pod skrótem ręczny akapit.
-- Zalecana kolejność: wstaw skrót na jednej stronie (np. `rollupy-i-x-banery`, ceny już się tam zgadzają), porównaj ze starą tabelą i dopiero potem podmieniaj kolejne.
+- Zalecana kolejność: najpierw jedna strona, sprawdź ją na telefonie i komputerze, dopiero potem kolejne.
 
 ## Skąd wtyczka bierze ceny
 
