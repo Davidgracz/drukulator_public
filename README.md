@@ -20,7 +20,7 @@ i jest osadzona w WordPressie pod adresem `/drukulator/`; zamówienia, wgrywanie
 | `data/prices.json` | **Cennik** — źródło wszystkich cen i progów rabatowych |
 | `data/search-terms.json`, `data/case-items.json` | Słownik wyszukiwarki, przykłady |
 | `assets/` | Style, grafiki, instrukcje zdjęć produktów |
-| `produkcja/` | **Druk24 Produkcja** — tablica zleceń drukarni (numery, alarmy, import z kartki); opis w `PRODUKCJA.md` |
+| `produkcja/` | **Druk24 Produkcja** — tablica zleceń drukarni (numery, alarmy, import z kartki, miniatury zleceń); opis w `PRODUKCJA.md` |
 | `wizualki/`, `wizualka.php`, `wizualki-lib.php` | **Druk24 Wizualki** — wizualizacje koszulek dla klientów z wysyłką mailem i akceptacją online, powiązane ze zleceniami z Produkcji (grafiki ze zlecenia, przejścia w obie strony); opis w `WIZUALKI.md` |
 | `wtyczka-cennik/` | Narzędzia do cen na podstronach `/oferta/`: `tools/` — skrypty podpinające ceny pod znaczniki `data-price` (podmienia je skrypt strony z `data/prices.json`) i audyt oferty; `druk24-cennik/` — opcjonalna wtyczka WordPressa (skróty `[d24_cena]`, `[d24_cennik]`). Nie wgrywać do `/drukulator/` |
 | `*.php` | Backend (WordPress): `send-order.php`, `upload-files.php`, `save-prices.php`, panel pracowników, monitoring |

@@ -25,6 +25,7 @@ const store = {
 };
 
 const S = {me:null, csrf:'', staff:[], jobs:[], settings:{}, offset:0};
+const badThumbs = new Set();   // pliki, z których serwer nie zrobił miniatury (to nie obraz albo za duży) — nie pytamy o nie przy każdym odświeżeniu
 const ui = Object.assign({filter:'all', tab:'new', hideFilesBanner:false}, store.get('d24_board_ui', {}));
 const saveUi = () => store.set('d24_board_ui', ui);
 
@@ -280,6 +281,9 @@ function detailValue(j, name){
   const row = item && item.details.find(d => d[0] === name);
   return row ? row[1] : '';
 }
+function thumbHtml(id, cls){
+  return id && !badThumbs.has(Number(id)) ? '<img class="' + cls + '" src="thumb.php?id=' + Number(id) + '" data-thumb="' + Number(id) + '" alt="" loading="lazy" draggable="false">' : '';
+}
 function ticket(j){
   const u = urgency(j);
   const index = STAGES.findIndex(s => s[0] === j.stage);
@@ -301,8 +305,8 @@ function ticket(j){
   const action = !canMove(j) ? '' : next ? '<button data-act="next" aria-label="Przesuń do etapu ' + esc(STAGE_NAME[next]) + '">' + NEXT_LABEL[next] + '</button>' : '<button data-act="done">Wydane</button>';
   return '<article class="ticket ' + u.cls + (canMove(j) ? '' : ' fixed') + '" data-id="' + esc(j.id) + '">' +
     '<div class="clock"><b>' + esc(u.big) + '</b><small>' + esc(u.small) + '</small></div>' +
-    '<div class="body"><button class="name" data-act="open">' + (j.number ? '<span class="no">' + esc(j.number) + '</span> ' : '') + esc(j.display_title) + '</button>' +
-    '<div class="meta">' + meta + '</div>' + (tags ? '<div class="flags">' + tags + '</div>' : '') +
+    '<div class="body"><div class="top"><div class="txt"><button class="name" data-act="open">' + (j.number ? '<span class="no">' + esc(j.number) + '</span> ' : '') + esc(j.display_title) + '</button>' +
+    '<div class="meta">' + meta + '</div></div>' + thumbHtml(j.cover_id, 'cover') + '</div>' + (tags ? '<div class="flags">' + tags + '</div>' : '') +
     '<div class="foot">' + person + action + '</div></div></article>';
 }
 function renderBoard(){
@@ -463,10 +467,22 @@ function staffOptions(j){
 function zoneClock(j){ const u = urgency(j), note = limitsNote(j); return '<div class="' + u.cls + '"><div class="clock"><b>' + esc(u.big) + '</b><small>' + esc(u.small) + '</small></div></div>' + (note ? '<p class="limits">' + esc(note) + '</p>' : ''); }
 function zoneFirstDue(j){ return j.first_due && j.first_due !== j.due ? 'Pierwotny termin: ' + when(j.first_due) : ''; }
 function zoneStages(j){ return STAGES.map(([id, n]) => '<button type="button" data-to="' + id + '" data-k="to-' + id + '" aria-pressed="' + (j.stage === id) + '"' + off(canMove(j)) + '>' + n + '</button>').join(''); }
+function coverBar(j){
+  if (!(j.files || []).some(f => f.image)) return '';
+  const note = j.cover === 'none' ? 'Miniatura na tablicy: wyłączona.' : j.cover && j.cover_id === Number(j.cover) ? 'Miniatura na tablicy: wybrany plik.' : 'Miniatura na tablicy: pierwszy obraz z plików.';
+  const can = j.can_add_files;
+  return '<div class="row coverbar"><span class="meta">' + note + '</span>' +
+    (can && j.cover !== '' ? '<button type="button" class="small" data-cover="auto" data-k="cv-auto">Automatycznie</button>' : '') +
+    (can && j.cover !== 'none' ? '<button type="button" class="small" data-cover="none" data-k="cv-none">Bez miniatury</button>' : '') + '</div>';
+}
 function zoneFiles(j){
-  const list = (j.files || []).map(f => '<li><div><a href="file.php?id=' + f.id + '">' + esc(f.name) + '</a><small>' + fileSize(f.size) + ', ' + (f.source === 'klient' ? 'od klienta' : 'dodał(a) ' + esc(f.added_by)) + '</small></div>' +
-    (j.can_edit ? '<button type="button" class="small" data-file-remove="' + f.id + '" data-k="rm-' + f.id + '">Usuń</button>' : '') + '</li>').join('');
-  return (list ? '<ul class="files">' + list + '</ul>' : '<p class="meta">Nie ma jeszcze plików.</p>') + (uploadText[j.id] ? '<p class="meta"><b>' + esc(uploadText[j.id]) + '</b></p>' : '');
+  const list = (j.files || []).map(f => {
+    const current = j.cover_id === f.id;
+    return '<li><div class="fl">' + (f.image ? thumbHtml(f.id, 'fthumb') : '') + '<div><a href="file.php?id=' + f.id + '">' + esc(f.name) + '</a><small>' + fileSize(f.size) + ', ' + (f.source === 'klient' ? 'od klienta' : 'dodał(a) ' + esc(f.added_by)) + (current ? ', <b>miniatura na tablicy</b>' : '') + '</small></div></div>' +
+      '<div class="fact">' + (f.image && !current && j.can_add_files ? '<button type="button" class="small" data-cover="' + f.id + '" data-k="cv-' + f.id + '">Na tablicę</button>' : '') +
+      (j.can_edit ? '<button type="button" class="small" data-file-remove="' + f.id + '" data-k="rm-' + f.id + '">Usuń</button>' : '') + '</div></li>';
+  }).join('');
+  return coverBar(j) + (list ? '<ul class="files">' + list + '</ul>' : '<p class="meta">Nie ma jeszcze plików.</p>') + (uploadText[j.id] ? '<p class="meta"><b>' + esc(uploadText[j.id]) + '</b></p>' : '');
 }
 function zoneProofs(j){
   const id = encodeURIComponent(j.id);
@@ -926,6 +942,14 @@ function renderSettings(){
   });
 }
 
+/* ---------- miniatury, których nie da się zrobić ---------- */
+document.addEventListener('error', e => {
+  const img = e.target;
+  if (!img || img.tagName !== 'IMG' || !img.dataset.thumb) return;
+  badThumbs.add(Number(img.dataset.thumb));
+  img.remove();
+}, true);
+
 /* ---------- zdarzenia karty ---------- */
 box.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -947,6 +971,7 @@ box.addEventListener('click', e => {
   }
   else if (b.dataset.undo) undo(id, Number(b.dataset.undo)).then(repaintAfter);
   else if (b.hasAttribute('data-file-add')){ pickTarget = id; $('#filePicker').click(); }
+  else if (b.dataset.cover !== undefined) act('cover', {order_id:id, value:b.dataset.cover}).then(data => { if (data) toast(data.message, undoAction(id, data)); repaintAfter(); });
   else if (b.dataset.fileRemove){
     if (b.dataset.sure) act('file_remove', {file_id:Number(b.dataset.fileRemove)}).then(repaintAfter);
     else { b.dataset.sure = '1'; b.textContent = 'Na pewno?'; }

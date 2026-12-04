@@ -158,6 +158,9 @@ try {
             case 'update':
                 $result = d24_jobs_update($order, $text('field'), $data['value'] ?? null, $data, $user);
                 break;
+            case 'cover':
+                $result = d24_jobs_set_cover($order, $text('value'), $user);
+                break;
             case 'take':
                 $result = d24_jobs_take($order, $user);
                 break;

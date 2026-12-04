@@ -5,7 +5,7 @@ pracowniczym, a zamówienia z Drukulatora pojawiają się na tablicy same (ta sa
 
 ## Wgranie na serwer
 
-1. Skopiuj cały folder `produkcja/` (jest w nim też `picker.js`) oraz `send-order.php` i `staff-panel.php` do `/drukulator/`.
+1. Skopiuj cały folder `produkcja/` (jest w nim też `picker.js`, `thumb.php` i `thumb-lib.php`) oraz `send-order.php` i `staff-panel.php` do `/drukulator/`.
 2. Nie nadpisuj `staff-auth-lib.php` ani `data/prices.json` wersją z repozytorium.
 3. Otwórz `/drukulator/produkcja/` po zalogowaniu. Tabele w bazie utworzą się przy pierwszym wejściu.
 
@@ -121,6 +121,18 @@ wpis zostaje, dopóki nie wybierzesz czegoś innego. Pole „Razem do zapłaty�
 - Do działania potrzebne są na serwerze `/drukulator/js/calculators.js` i `/drukulator/data/prices.json` (są już w Drukulatorze).
   Bez nich lista pokazuje „Cennik niedostępny”, a formularz działa jak wcześniej.
 
+## Miniatura zlecenia na tablicy
+
+Kafelek zlecenia pokazuje po prawej małą miniaturę obrazu, żeby od razu było widać, czego dotyczy zlecenie.
+
+- **Automatycznie** bierze pierwszy obraz spośród plików zlecenia (JPG, PNG, WebP, GIF, SVG; najpierw te od klienta, bo dodano je jako pierwsze). PDF-y i pliki z programów graficznych nie dostają miniatury.
+- **Ręcznie**: w karcie zlecenia, w sekcji „Pliki”, przy każdym obrazie jest przycisk „Na tablicę”. „Bez miniatury” wyłącza obrazek na kafelku, „Automatycznie” wraca do pierwszego obrazu. Wybór zapisuje się w historii zlecenia i da się go cofnąć. Ustawia go ten, kto robi zlecenie, albo osoba z pełnym dostępem.
+- Jeśli wybrany plik zostanie usunięty, kafelek wraca do automatu.
+- Miniatury (dłuższy bok 240 px, z uwzględnieniem obrotu ze zdjęć z telefonu) powstają przy pierwszym wyświetleniu i leżą w podfolderze `_thumbs` obok plików zleceń. Znikają razem z plikiem. Przeglądarka trzyma je do doby, więc odświeżanie tablicy ich nie pobiera na nowo.
+- Zdjęcie, którego serwer nie zmniejszy (za duże dla limitu pamięci PHP, uszkodzone, fałszywe rozszerzenie), po prostu nie dostaje miniatury; reszta tablicy działa. Przy `memory_limit` 128 MB dotyczy to zdjęć powyżej ok. 18 megapikseli.
+- Miniatury są tylko dla plików, które Produkcja zachowuje (ustawienie „Zachowuj przy zleceniu pliki dołączone do zamówienia” w Ustawieniach).
+- Baza: przy pierwszym wejściu po aktualizacji do tabeli zleceń dopisuje się kolumna `cover` (wersja bazy 1.2); istniejące zlecenia dostają miniaturę automatyczną.
+
 ## Alarmy czasowe
 
 Kolory przed godziną odbioru (żółty, pomarańczowy, czerwony), „czas odbioru” i „po terminie”. Progi zależą od nakładu
@@ -137,4 +149,5 @@ z Wizualek). Pliki zlecenia można w Wizualkach wstawiać do wizualizacji; szcze
 ## Czego nie sprawdzono
 
 Aplikacja była testowana na atrapie WordPressa z bazą SQLite, nie na prawdziwym WordPressie i MySQL.
+Dopisanie kolumny `cover` sprawdzono na SQLite, nie na prawdziwym dbDelta w MySQL.
 Czytanie zdjęć sprawdzono z atrapą usługi, nie z prawdziwym API ani na prawdziwym odczycie pisma.

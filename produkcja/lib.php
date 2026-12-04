@@ -15,8 +15,9 @@ if (!defined('ABSPATH')) {
 
 require_once dirname(__DIR__) . '/order-status-lib.php';
 require_once dirname(__DIR__) . '/production-lib.php';
+require_once __DIR__ . '/thumb-lib.php';
 
-const D24_JOBS_DB_VERSION = '1.1';
+const D24_JOBS_DB_VERSION = '1.2';
 const D24_JOBS_DEFAULT_TIME = '17:00:00';          // termin z panelu bez godziny
 const D24_JOBS_FILE_KEEP_DAYS = 30;                // po wydaniu / anulowaniu
 const D24_JOBS_MAX_FILE_BYTES = 524288000;         // 500 MB na plik dodawany przez zespół
@@ -70,6 +71,7 @@ function d24_jobs_install(): bool
         hold varchar(60) NOT NULL DEFAULT '',
         source varchar(40) NOT NULL DEFAULT 'Drukulator',
         file_path varchar(500) NOT NULL DEFAULT '',
+        cover varchar(16) NOT NULL DEFAULT '',
         released_at datetime NULL DEFAULT NULL,
         updated_at datetime NOT NULL,
         PRIMARY KEY  (id),
@@ -517,6 +519,7 @@ function d24_jobs_values(array $order, ?array $job, ?string $number = null): arr
         'total' => (float) ($order['total'] ?? 0),
         'internal_note' => (string) ($order['internal_note'] ?? ''),
         'file_path' => $job ? (string) $job['file_path'] : '',
+        'cover' => $job ? d24_jobs_cover_mode((string) ($job['cover'] ?? '')) : '',
     );
 }
 
@@ -552,6 +555,31 @@ function d24_jobs_public(array $order, ?array $job, array $user, int $file_count
     ));
 }
 
+/** Ustawienie miniatury zlecenia: '' = pierwszy obraz z plików (domyślnie), 'none' = bez miniatury, liczba = wybrany plik. */
+function d24_jobs_cover_mode(string $stored): string
+{
+    if ($stored === 'none') {
+        return 'none';
+    }
+    return ctype_digit($stored) && (int) $stored > 0 ? (string) (int) $stored : '';
+}
+
+/** Który plik pokazać jako miniaturę, gdy $files to nieusunięte pliki zlecenia od najstarszego. Wybrany plik, którego już nie ma, ustępuje automatowi. */
+function d24_jobs_cover_id(array $files, string $mode): ?int
+{
+    $mode = d24_jobs_cover_mode($mode);
+    if ($mode === 'none') {
+        return null;
+    }
+    $images = array_values(array_filter($files, static fn(array $f): bool => d24_jobs_image_name((string) $f['original_name'])));
+    foreach ($images as $file) {
+        if ($mode !== '' && (int) $file['id'] === (int) $mode) {
+            return (int) $file['id'];
+        }
+    }
+    return $images ? (int) $images[0]['id'] : null;
+}
+
 function d24_jobs_by_order(string $table, array $ids, string $sql_tail = ''): array
 {
     global $wpdb;
@@ -570,9 +598,11 @@ function d24_jobs_collect(array $orders, array $user): array
         $jobs[(string) $row['order_id']] = $row;
     }
     $counts = array();
-    foreach (d24_jobs_by_order(d24_jobs_table('_files'), $ids, 'AND removed_at IS NULL') as $row) {
+    $listed = array();
+    foreach (d24_jobs_by_order(d24_jobs_table('_files'), $ids, 'AND removed_at IS NULL ORDER BY id ASC') as $row) {
         $key = (string) $row['order_id'];
         $counts[$key] = ($counts[$key] ?? 0) + 1;
+        $listed[$key][] = array('id' => (int) $row['id'], 'original_name' => (string) $row['original_name']);
     }
     d24_jobs_number_all();
     $numbers = d24_jobs_numbers($ids);
@@ -586,9 +616,10 @@ function d24_jobs_collect(array $orders, array $user): array
         }
     }
     $proofs = d24_jobs_proof_marks($ids, $user);
-    return array_map(static function (array $order) use ($jobs, $counts, $numbers, $proofs, $user): array {
+    return array_map(static function (array $order) use ($jobs, $counts, $listed, $numbers, $proofs, $user): array {
         $id = (string) $order['order_id'];
         $job = d24_jobs_public($order, $jobs[$id] ?? null, $user, $counts[$id] ?? 0, $numbers[$id] ?? '');
+        $job['cover_id'] = d24_jobs_cover_id($listed[$id] ?? array(), (string) $job['cover']);   // plik z miniaturą na kafelku
         $job['proof'] = $proofs[$id] ?? null;   // wizualizacje dla klienta (aplikacja Wizualki): ['count' => n, 'status' => …]
         return $job;
     }, array_values($orders));
@@ -692,6 +723,7 @@ function d24_jobs_detail(string $order_id, array $user): ?array
         'size' => (int) $f['size'],
         'source' => (string) $f['source'],
         'added_by' => (string) $f['added_by'],
+        'image' => d24_jobs_image_name((string) $f['original_name']),
     ), d24_jobs_by_order(d24_jobs_table('_files'), array($order_id), 'AND removed_at IS NULL ORDER BY id ASC'));
     $rows = (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_jobs_table('_log') . ' WHERE order_id = %s ORDER BY id DESC LIMIT 60', $order_id), ARRAY_A);
     $undo_id = 0;
@@ -712,6 +744,7 @@ function d24_jobs_detail(string $order_id, array $user): ?array
     $job = d24_jobs_public($order, d24_jobs_row($order_id), $user, count($files));
     $job['can_add_files'] = d24_jobs_can_add_files($order, $user);
     $job['files'] = $files;
+    $job['cover_id'] = d24_jobs_cover_id(array_map(static fn(array $f): array => array('id' => $f['id'], 'original_name' => $f['name']), $files), (string) $job['cover']);
     $job['log'] = $log;
     $job['undo_id'] = $undo_id;
     $proofs = d24_jobs_proofs_for($order_id, $user);
@@ -823,7 +856,7 @@ function d24_jobs_write(string $order_id, array $values, array $actor): bool
             $job_formats[] = '%s';
         }
     }
-    foreach (array('pos' => '%f', 'hold' => '%s', 'file_path' => '%s') as $key => $format) {
+    foreach (array('pos' => '%f', 'hold' => '%s', 'file_path' => '%s', 'cover' => '%s') as $key => $format) {
         if (array_key_exists($key, $values)) {
             $job_data[$key] = $values[$key];
             $job_formats[] = $format;
@@ -1229,6 +1262,33 @@ function d24_jobs_update(array $order, string $field, $value, array $request, ar
     }
 
     $log = d24_jobs_apply($order_id, $changes, $user, $message);
+    return $log < 0 ? d24_jobs_fail('Nie udało się zapisać.', 500) : d24_jobs_ok($message, array('log_id' => $log));
+}
+
+/** Miniatura zlecenia na tablicy: 'auto' (pierwszy obraz z plików), 'none' albo id pliku-obrazu tego zlecenia. */
+function d24_jobs_set_cover(array $order, string $value, array $user): array
+{
+    if (!d24_jobs_can_add_files($order, $user)) {
+        return d24_jobs_fail('Miniaturę ustawia osoba, która robi to zlecenie.', 403);
+    }
+    $order_id = (string) $order['order_id'];
+    if ($value === 'auto' || $value === '') {
+        $mode = '';
+        $message = 'Miniatura: automatycznie (pierwszy obraz)';
+    } elseif ($value === 'none') {
+        $mode = 'none';
+        $message = 'Miniatura: wyłączona';
+    } elseif (ctype_digit($value) && (int) $value > 0) {
+        $file = d24_jobs_file((int) $value);
+        if (!$file || (string) $file['order_id'] !== $order_id || !d24_jobs_image_name((string) $file['original_name'])) {
+            return d24_jobs_fail('Ten plik nie jest obrazem z tego zlecenia (obsługujemy JPG, PNG, WebP, GIF i SVG).', 409);
+        }
+        $mode = (string) (int) $value;
+        $message = 'Miniatura: ' . $file['original_name'];
+    } else {
+        return d24_jobs_fail('Nieprawidłowy wybór miniatury.');
+    }
+    $log = d24_jobs_apply($order_id, array('cover' => $mode), $user, $message);
     return $log < 0 ? d24_jobs_fail('Nie udało się zapisać.', 500) : d24_jobs_ok($message, array('log_id' => $log));
 }
 
@@ -1777,6 +1837,7 @@ function d24_jobs_drop_file(array $file): void
     } catch (RuntimeException $ignored) {
         return;
     }
+    d24_jobs_thumb_drop((int) $file['id']);
     $wpdb->update(d24_jobs_table('_files'), array('removed_at' => d24_jobs_now()), array('id' => (int) $file['id']), array('%s'), array('%d'));
 }
 
