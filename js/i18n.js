@@ -981,6 +981,15 @@
 
   const phrases = [
     ["Ten kod obowiązuje przy wartości produktów od", "This code applies to a product value from"],
+    ["Ten kod obowiązuje przy wartości produktów objętych kodem od", "This code applies when the value of the products it covers is from"],
+    ["Ten kod obowiązuje tylko na:", "This code applies only to:"],
+    ["Dodaj taki produkt, a zniżka naliczy się automatycznie.", "Add such a product and the discount will be applied automatically."],
+    ["W koszyku nie ma takich produktów.", "There are no such products in the cart."],
+    ["Kod dotyczy:", "The code applies to:"],
+    ["Dotyczy:", "Applies to:"],
+    ["Zniżka liczy się od", "The discount is based on"],
+    ["(koszyk:", "(cart:"],
+    ["na wybrane produkty", "on selected products"],
     ["Dodaj produkty, a zniżka naliczy się automatycznie.", "Add products and the discount will be applied automatically."],
     ["Darmowa dostawa obowiązuje od 300 zł wartości produktów po zniżce.", "Free delivery applies from PLN 300 of products after the discount."],
     ["Usunęliśmy kod z zamówienia — sprawdź nową kwotę i wyślij zamówienie ponownie.", "We removed the code from the order — check the new amount and send the order again."],

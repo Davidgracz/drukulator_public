@@ -3374,7 +3374,8 @@
       const { files, ...cartQuote } = quote;
       // 0.25.3: każda pozycja dodana w tej wersji ma typ produktu — serwer nie bierze jej za pozycję „ze starszej wersji kalkulatora”.
       const quoteMeta = cartQuote.meta && typeof cartQuote.meta === "object" ? cartQuote.meta : {};
-      state.cart.push({ ...cartQuote, meta: { ...quoteMeta, productType: quoteMeta.productType || "other" }, id: Date.now() + Math.random() });
+      // 0.26.35v: meta.page = kategoria z menu (np. „Ulotki 24h”) — po niej kody rabatowe „na wybrane produkty” wybierają pozycje.
+      state.cart.push({ ...cartQuote, meta: { ...quoteMeta, productType: quoteMeta.productType || "other", page: state.page }, id: Date.now() + Math.random() });
       saveState();
       renderCart();
       analyticsTrack("add_to_cart", { product: quote.title, page: state.page, value: Number(quote.price) });
@@ -7335,11 +7336,23 @@
     const type = raw.type === "amount" ? "amount" : raw.type === "percent" ? "percent" : "";
     const value = Number(raw.value);
     if (!/^[A-Z0-9_-]{3,32}$/.test(code) || !type || !Number.isFinite(value) || value <= 0) return null;
-    return { code, label: String(raw.label || ""), type, value, minTotal: Math.max(0, Number(raw.minTotal) || 0), validTo: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.validTo || "")) ? String(raw.validTo) : "" };
+    return { code, label: String(raw.label || ""), type, value, minTotal: Math.max(0, Number(raw.minTotal) || 0), validTo: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.validTo || "")) ? String(raw.validTo) : "", products: Array.isArray(raw.products) ? raw.products.filter(name => typeof name === "string" && name).slice(0, 30) : [] };
   }
-  function promoDiscountFor(productsTotal, promo = state.promo) {
+  // 0.26.35v: kod na wybrane kategorie liczy zniżkę i minimum tylko od pozycji koszyka z tych kategorii (puste products = wszystkie produkty).
+  function promoEligibleTotal(productsTotal, promo = state.promo, items = state.cart) {
+    if (!promo || !promo.products?.length) return round2(productsTotal);
+    return round2(items.reduce((sum, item) => promo.products.includes(String(item?.meta?.page || "")) ? sum + Number(item.price) : sum, 0));
+  }
+  function promoItemsPayload(items = state.cart) {
+    return items.map(item => ({ page: String(item?.meta?.page || ""), price: Number(item?.price) || 0 }));
+  }
+  function promoProductsText(promo) {
+    const names = promo.products || [];
+    return names.length > 4 ? `${names.slice(0, 4).join(", ")} i ${names.length - 4} ${names.length - 4 === 1 ? "inna" : "innych"}` : names.join(", ");
+  }
+  function promoDiscountFor(productsTotal, promo = state.promo, items = state.cart) {
     if (!promo || !promo.code) return 0;
-    const totalCents = Math.round(Number(productsTotal) * 100);
+    const totalCents = Math.round(promoEligibleTotal(productsTotal, promo, items) * 100);
     if (!(totalCents > 0)) return 0;
     if (promo.minTotal > 0 && totalCents < Math.round(promo.minTotal * 100)) return 0;
     const cents = promo.type === "percent" ? Math.round(totalCents * promo.value / 100) : Math.round(promo.value * 100);
@@ -7348,9 +7361,10 @@
   function cartTotals(pickup = state.order.pickup) {
     const products = round2(state.cart.reduce((sum, item) => sum + Number(item.price), 0));
     const discount = promoDiscountFor(products);
+    const eligible = promoEligibleTotal(products);
     const afterDiscount = round2(products - discount);
     const fee = orderDeliveryFee(afterDiscount, pickup);
-    return { products, discount, afterDiscount, fee, total: round2(afterDiscount + fee), limitTotal: round2(products + fee) };
+    return { products, eligible, discount, afterDiscount, fee, total: round2(afterDiscount + fee), limitTotal: round2(products + fee) };
   }
   function promoDiscountText(promo) {
     return promo.type === "percent"
@@ -7380,11 +7394,18 @@
       if (inline) return `<div class="d24-promo__inline"><label class="d24-promo__label" for="${prefix}Input">Kod rabatowy</label>${form}</div>`;
       return `<details class="d24-promo__toggle"${promoPanelOpen ? " open" : ""}><summary>Masz kod rabatowy?</summary>${form}</details>`;
     }
-    const details = [`−${promoDiscountText(promo)} na produkty`];
+    const restricted = (promo.products || []).length > 0;
+    const details = [`−${promoDiscountText(promo)} ${restricted ? "na wybrane produkty" : "na produkty"}`];
     if (promo.minTotal > 0) details.push(`od ${money(promo.minTotal)} zł`);
     if (promo.validTo) details.push(`ważny do ${promoDateText(promo.validTo)}`);
-    const belowMin = promo.minTotal > 0 && totals.products < promo.minTotal;
-    const note = !belowMin ? "" : `<div class="d24-promo__msg is-warning">Ten kod obowiązuje przy wartości produktów od ${money(promo.minTotal)} zł. Dodaj produkty, a zniżka naliczy się automatycznie.</div>`;
+    const noMatch = restricted && !(totals.eligible > 0);
+    const belowMin = promo.minTotal > 0 && !noMatch && totals.eligible < promo.minTotal;
+    let note = "";
+    if (noMatch) note = `<div class="d24-promo__msg is-warning">Ten kod obowiązuje tylko na: ${esc(promoProductsText(promo))}. Dodaj taki produkt, a zniżka naliczy się automatycznie.</div>`;
+    else if (belowMin) note = restricted
+      ? `<div class="d24-promo__msg is-warning">Ten kod obowiązuje przy wartości produktów objętych kodem od ${money(promo.minTotal)} zł. Dotyczy: ${esc(promoProductsText(promo))}. Dodaj produkty, a zniżka naliczy się automatycznie.</div>`
+      : `<div class="d24-promo__msg is-warning">Ten kod obowiązuje przy wartości produktów od ${money(promo.minTotal)} zł. Dodaj produkty, a zniżka naliczy się automatycznie.</div>`;
+    else if (restricted) note = `<div class="d24-promo__msg">Kod dotyczy: ${esc(promoProductsText(promo))}. Zniżka liczy się od ${money(totals.eligible)} zł (koszyk: ${money(totals.products)} zł).</div>`;
     const lines = totals.discount > 0
       ? `<div class="d24-promo__lines"><div><span>Produkty brutto</span><b>${money(totals.products)} zł</b></div><div class="is-discount"><span>Kod rabatowy ${esc(promo.code)}</span><b>−${money(totals.discount)} zł</b></div><div><span>Produkty po zniżce</span><b>${money(totals.afterDiscount)} zł</b></div></div>`
       : "";
@@ -7417,7 +7438,7 @@
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Requested-With": "Drukulator" },
-      body: JSON.stringify({ code, productsTotal })
+      body: JSON.stringify({ code, productsTotal, items: promoItemsPayload() })
     });
     return orderFetchJson(response, "Sprawdzanie kodu");
   }
@@ -7432,10 +7453,10 @@
     try {
       const result = await promoRequest(code, cartTotals().products);
       if (!result.valid) {
-        setPromoStatus(result.message || "Kod rabatowy jest nieprawidłowy lub nieaktualny.", result.reason === "min_total" ? "warning" : "error", prefix);
+        setPromoStatus(result.message || "Kod rabatowy jest nieprawidłowy lub nieaktualny.", result.reason === "min_total" || result.reason === "products" ? "warning" : "error", prefix);
         return;
       }
-      const promo = normalizePromo({ code: result.code, label: result.label, type: result.type, value: result.value, minTotal: result.minTotal, validTo: result.validTo });
+      const promo = normalizePromo({ code: result.code, label: result.label, type: result.type, value: result.value, minTotal: result.minTotal, validTo: result.validTo, products: result.products });
       if (!promo) { setPromoStatus("Nie udało się zastosować kodu. Spróbuj ponownie.", "error", prefix); return; }
       state.promo = promo;
       promoPanelOpen = false;
@@ -7457,9 +7478,9 @@
       const result = await promoRequest(promo.code, cartTotals().products);
       if (state.promo !== promo) return;
       if (result.valid) {
-        const fresh = normalizePromo({ code: result.code, label: result.label, type: result.type, value: result.value, minTotal: result.minTotal, validTo: result.validTo });
+        const fresh = normalizePromo({ code: result.code, label: result.label, type: result.type, value: result.value, minTotal: result.minTotal, validTo: result.validTo, products: result.products });
         if (fresh) { state.promo = fresh; promoChanged(); }
-      } else if (result.reason !== "min_total") {
+      } else if (result.reason !== "min_total" && result.reason !== "products") {
         state.promo = null;
         promoChanged();
         showToast("Kod rabatowy nie jest już ważny — usunięto go z zamówienia");

@@ -52,7 +52,7 @@ def boot(browser,width,cart,promo=None,db=None,lang=None):
       return {ok:true,status:200,json:async()=>u.includes("prices.json")?pr:u.includes("search-terms.json")?tr:u.includes("case-items.json")?ci:{success:true}};}}''',[prices,terms,cases,GENERIC])
     for style in styles: page.evaluate('css=>{const node=document.createElement("style");node.textContent=css;document.head.append(node);}',(root/style).read_text())
     for script in scripts: page.add_script_tag(content=(root/script).read_text())
-    page.wait_for_selector('#homeProductSearch',timeout=15000)
+    page.wait_for_selector('#homeProductSearch',state='attached',timeout=15000)
     page.wait_for_selector('#cartFinalTotal',timeout=8000)
     page.wait_for_timeout(250)
     if lang: page.evaluate('l=>window.DrukulatorI18n.setLanguage(l)',lang); page.wait_for_timeout(400)
@@ -80,7 +80,7 @@ with sync_playwright() as p:
         # błędny kod: ogólny komunikat, nic nie zmienia
         apply(page,'zly kod'); assert GENERIC in t(page,'#promoStatus'),t(page,'#promoStatus')
         assert stored(page,'drukulator_promo') is None and t(page,'#cartFinalTotal')=='200,00 zł'
-        assert page.evaluate('window.__promoCalls.at(-1)')=={'code':'zly kod','productsTotal':200},page.evaluate('window.__promoCalls')
+        assert page.evaluate('window.__promoCalls.at(-1)')=={'code':'zly kod','productsTotal':200,'items':[{'page':'','price':200}]},page.evaluate('window.__promoCalls')   # od 0.26.35v serwer dostaje też kategorię i cenę pozycji
         # limit prób z serwera (HTTP 429) — komunikat serwera, bez wyjątku
         apply(page,'RATE'); assert 'Zbyt wiele prób' in t(page,'#promoStatus'),t(page,'#promoStatus')
         # dobry kod (małe litery, spacje)

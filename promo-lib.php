@@ -9,9 +9,13 @@ declare(strict_types=1);
  * opcjonalnie minimalna wartość produktów i limit użyć. Klient wpisuje kod w koszyku; serwer sprawdza go
  * ponownie przy wysyłce zamówienia (send-order.php), więc zniżki nie da się wymusić w przeglądarce.
  * Zniżka dotyczy wartości produktów (nie dostawy). Daty są w czasie strony (strefa WordPressa).
+ *
+ * 0.26.35v: kod może obejmować wszystkie produkty (kolumna `products` pusta) albo tylko wybrane kategorie z menu
+ * kalkulatora (lista nazw stron w JSON-ie). Zniżka i minimum liczą się wtedy wyłącznie od pozycji koszyka z tych
+ * kategorii; kategorię pozycji niesie `meta.page` (dopisywane przy dodawaniu do koszyka).
  */
 
-const D24_PROMO_DB_VERSION = '1.0';
+const D24_PROMO_DB_VERSION = '1.1';
 const D24_PROMO_MAX_AMOUNT = 5000.0;
 const D24_PROMO_CODE_MIN = 3;
 const D24_PROMO_CODE_MAX = 32;
@@ -21,6 +25,87 @@ function d24_promo_table(): string
 {
     global $wpdb;
     return $wpdb->prefix . 'drukulator_promo_codes';
+}
+
+/**
+ * Kategorie produktów, które można wskazać w kodzie: nazwy stron z menu kalkulatora (js/app.js → pages, bez „Start”
+ * i stron administracyjnych), pogrupowane jak w menu. Test promo_0260.py pilnuje, żeby lista zgadzała się z js/app.js.
+ */
+function d24_promo_product_groups(): array
+{
+    return array(
+        array('label' => 'Szybki dostęp', 'pages' => array('Wizytówki 24h', 'Ulotki 24h', 'Plakaty 24h', 'Druk cyfrowy i ksero 24h')),
+        array('label' => 'Reklama i wielki format', 'pages' => array('Folie i banery 24h', 'Naklejki, etykiety i magnesy', 'Roll-upy i X-banery', 'PCV i pianki', 'Obrazy na płótnie')),
+        array('label' => 'Dla firm', 'pages' => array('Notesy i bloczki', 'Koperty, teczki i papier firmowy', 'Kalendarze', 'Oprawa prac', 'Laminowanie')),
+        array('label' => 'Branżowe i wydarzenia', 'pages' => array('Restauracje, hotele', 'Śluby, wesela i imprezy', 'Nieruchomości')),
+        array('label' => 'Odzież', 'pages' => array('Koszulki i odzież')),
+    );
+}
+
+function d24_promo_product_pages(): array
+{
+    $pages = array();
+    foreach (d24_promo_product_groups() as $group) {
+        foreach ($group['pages'] as $page) {
+            $pages[] = $page;
+        }
+    }
+    return $pages;
+}
+
+/**
+ * Kolumna `products` (JSON) → lista nazw kategorii. Pusta kolumna = kod na wszystkie produkty. Gdy kolumna nie jest
+ * pusta, kod jest ograniczony nawet wtedy, gdy żadna zapisana nazwa nie pasuje już do listy kategorii (np. po zmianie
+ * nazwy strony) albo JSON jest uszkodzony: wtedy nie obejmuje niczego, zamiast po cichu zacząć działać na wszystko.
+ */
+function d24_promo_decode_products($raw): array
+{
+    $text = is_string($raw) ? trim($raw) : '';
+    if ($text === '') {
+        return array('restricted' => false, 'products' => array());
+    }
+    $list = json_decode($text, true);
+    $allowed = d24_promo_product_pages();
+    $out = array();
+    foreach (is_array($list) ? $list : array() as $page) {
+        if (is_string($page) && in_array($page, $allowed, true) && !in_array($page, $out, true)) {
+            $out[] = $page;
+        }
+    }
+    return array('restricted' => true, 'products' => $out);
+}
+
+/**
+ * Wartość pozycji koszyka objętych kodem. $items: lista tablic [page => nazwa kategorii, price => cena].
+ * Kod bez ograniczenia obejmuje całą wartość produktów ($products_total); kod na wybrane kategorie liczy tylko pozycje
+ * z tych kategorii (bez listy pozycji = 0, więc taki kod nie zadziała).
+ */
+function d24_promo_eligible_total(array $promo, float $products_total, ?array $items): float
+{
+    if (empty($promo['restricted'])) {
+        return round($products_total, 2);
+    }
+    $products = isset($promo['products']) && is_array($promo['products']) ? $promo['products'] : array();
+    $cents = 0;
+    foreach ((array) $items as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $page = (string) ($item['page'] ?? '');
+        $price = isset($item['price']) && is_numeric($item['price']) ? (float) $item['price'] : 0.0;
+        if ($price > 0 && in_array($page, $products, true)) {
+            $cents += (int) round($price * 100);
+        }
+    }
+    return $cents / 100;
+}
+
+/** „Ulotki 24h, Wizytówki 24h i 2 inne” — do komunikatów (maks. 4 nazwy). */
+function d24_promo_products_text(array $products): string
+{
+    $shown = array_slice($products, 0, 4);
+    $rest = count($products) - count($shown);
+    return implode(', ', $shown) . ($rest > 0 ? ' i ' . $rest . ' ' . ($rest === 1 ? 'inna' : 'innych') : '');
 }
 
 function d24_promo_install(): bool
@@ -44,6 +129,7 @@ function d24_promo_install(): bool
         valid_from datetime NULL DEFAULT NULL,
         valid_to datetime NULL DEFAULT NULL,
         max_uses int(10) unsigned NULL DEFAULT NULL,
+        products text NULL,
         used_count int(10) unsigned NOT NULL DEFAULT 0,
         discount_sum decimal(12,2) NOT NULL DEFAULT 0,
         active tinyint(1) NOT NULL DEFAULT 1,
@@ -93,6 +179,7 @@ function d24_promo_row(array $row, ?string $now = null): array
     $to = (string) ($row['valid_to'] ?? '');
     $max_uses = $row['max_uses'] === null || $row['max_uses'] === '' ? null : (int) $row['max_uses'];
     $used = (int) ($row['used_count'] ?? 0);
+    $scope = d24_promo_decode_products($row['products'] ?? null);
     $status = 'active';
     if (empty($row['active'])) {
         $status = 'disabled';
@@ -113,6 +200,8 @@ function d24_promo_row(array $row, ?string $now = null): array
         'valid_from' => $from !== '' ? substr($from, 0, 10) : '',
         'valid_to' => $to !== '' ? substr($to, 0, 10) : '',
         'max_uses' => $max_uses,
+        'restricted' => $scope['restricted'],
+        'products' => $scope['products'],
         'used_count' => $used,
         'discount_sum' => (float) ($row['discount_sum'] ?? 0),
         'active' => !empty($row['active']),
@@ -149,15 +238,17 @@ function d24_promo_find_by_code(string $code): ?array
 }
 
 /**
- * Sprawdza kod dla danej wartości produktów.
- * Zwraca: ok, message, reason ('' | invalid | min_total), promo (wiersz w postaci d24_promo_row), discount.
+ * Sprawdza kod dla danej wartości produktów. $items (lista [page, price]) jest potrzebna tylko kodom na wybrane
+ * kategorie: zniżka i minimum liczą się od pozycji z tych kategorii.
+ * Zwraca: ok, message, reason ('' | invalid | min_total | products), promo (wiersz w postaci d24_promo_row),
+ * discount i base (wartość produktów objętych kodem).
  * Dla nieznanego, wyłączonego, nieaktywnego jeszcze, wygasłego i wyczerpanego kodu komunikat jest taki sam
  * (nie zdradzamy, które kody istnieją).
  */
-function d24_promo_evaluate(string $input_code, float $products_total): array
+function d24_promo_evaluate(string $input_code, float $products_total, ?array $items = null): array
 {
     $fail = static function (string $reason, string $message): array {
-        return array('ok' => false, 'reason' => $reason, 'message' => $message, 'promo' => null, 'discount' => 0.0);
+        return array('ok' => false, 'reason' => $reason, 'message' => $message, 'promo' => null, 'discount' => 0.0, 'base' => 0.0);
     };
     $code = d24_promo_normalize_code($input_code);
     if ($code === '') {
@@ -171,11 +262,22 @@ function d24_promo_evaluate(string $input_code, float $products_total): array
     if ($promo['status'] !== 'active') {
         return $fail('invalid', D24_PROMO_GENERIC_ERROR);
     }
-    if ($promo['min_total'] > 0 && round($products_total, 2) < $promo['min_total']) {
-        return $fail('min_total', 'Ten kod obowiązuje przy wartości produktów od ' . number_format($promo['min_total'], 2, ',', ' ') . ' zł.');
+    $base = d24_promo_eligible_total($promo, $products_total, $items);
+    if ($promo['restricted']) {
+        if (!$promo['products']) {
+            return $fail('invalid', D24_PROMO_GENERIC_ERROR);
+        }
+        if ($base <= 0) {
+            return $fail('products', 'Ten kod obowiązuje tylko na: ' . d24_promo_products_text($promo['products']) . '. W koszyku nie ma takich produktów.');
+        }
     }
-    $discount = d24_promo_discount($promo['discount_type'], $promo['discount_value'], $products_total);
-    return array('ok' => true, 'reason' => '', 'message' => 'Kod rabatowy został zastosowany.', 'promo' => $promo, 'discount' => $discount);
+    if ($promo['min_total'] > 0 && round($base, 2) < $promo['min_total']) {
+        $what = $promo['restricted'] ? 'wartości produktów objętych kodem' : 'wartości produktów';
+        $scope = $promo['restricted'] ? ' Dotyczy: ' . d24_promo_products_text($promo['products']) . '.' : '';
+        return $fail('min_total', 'Ten kod obowiązuje przy ' . $what . ' od ' . number_format($promo['min_total'], 2, ',', ' ') . ' zł.' . $scope);
+    }
+    $discount = d24_promo_discount($promo['discount_type'], $promo['discount_value'], $base);
+    return array('ok' => true, 'reason' => '', 'message' => 'Kod rabatowy został zastosowany.', 'promo' => $promo, 'discount' => $discount, 'base' => $base);
 }
 
 /** Rezerwuje jedno użycie (atomowo, z kontrolą limitu). */
@@ -217,8 +319,9 @@ function d24_promo_valid_date(string $date): bool
 
 /**
  * Tworzy albo aktualizuje kod. $input: id (puste = nowy), code (tylko przy tworzeniu), label, discount_type,
- * discount_value, min_total, valid_from, valid_to (RRRR-MM-DD albo puste), max_uses (puste = bez limitu), active.
- * Zwraca [ok, message, id].
+ * discount_value, min_total, valid_from, valid_to (RRRR-MM-DD albo puste), max_uses (puste = bez limitu), active,
+ * products_mode ('all' = wszystkie produkty | 'selected' = tylko kategorie z `products`, tablicy nazw stron z menu).
+ * Bez `products_mode` zakres produktów zostaje bez zmian (nowy kod = wszystkie produkty). Zwraca [ok, message, id].
  */
 function d24_promo_save(array $input, string $actor): array
 {
@@ -271,6 +374,33 @@ function d24_promo_save(array $input, string $actor): array
         $max_uses = (int) $max_raw;
     }
 
+    // Zakres produktów: wszystkie (NULL) albo wybrane kategorie (JSON). Zaznaczenie wszystkich kategorii = „wszystkie”,
+    // dzięki temu nowa kategoria w menu też jest objęta takim kodem.
+    $scope_given = array_key_exists('products_mode', $input);
+    $products_json = null;
+    if ($scope_given) {
+        $mode = (string) $input['products_mode'];
+        if (!in_array($mode, array('all', 'selected'), true)) {
+            return array(false, 'Wybierz, czy kod obowiązuje na wszystkie produkty, czy na wybrane.', 0);
+        }
+        if ($mode === 'selected') {
+            $raw_products = $input['products'] ?? array();
+            $chosen = array();
+            foreach (is_array($raw_products) ? $raw_products : array() as $page) {
+                if (is_string($page) && in_array($page, d24_promo_product_pages(), true) && !in_array($page, $chosen, true)) {
+                    $chosen[] = $page;
+                }
+            }
+            if (!$chosen) {
+                return array(false, 'Zaznacz co najmniej jedną kategorię produktów albo wybierz „Wszystkie produkty”.', 0);
+            }
+            if (count($chosen) < count(d24_promo_product_pages())) {
+                $ordered = array_values(array_intersect(d24_promo_product_pages(), $chosen));
+                $products_json = json_encode($ordered, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            }
+        }
+    }
+
     $label = function_exists('sanitize_text_field') ? sanitize_text_field((string) ($input['label'] ?? '')) : trim((string) ($input['label'] ?? ''));
     $label = function_exists('mb_substr') ? mb_substr($label, 0, 190, 'UTF-8') : substr($label, 0, 190);
     $active = !empty($input['active']) ? 1 : 0;
@@ -287,6 +417,9 @@ function d24_promo_save(array $input, string $actor): array
         'active' => $active,
         'updated_at' => $now,
     );
+    if ($scope_given || $id <= 0) {
+        $data['products'] = $products_json;
+    }
 
     if ($id > 0) {
         $exists = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$table} WHERE id = %d", $id));

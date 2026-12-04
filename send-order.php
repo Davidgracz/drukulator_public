@@ -474,6 +474,7 @@ $total = 0.0;
 $order_lines = array();
 $customer_order_html = array();
 $stored_items = array();
+$promo_items = array();   // kategoria i cena każdej pozycji — kody na wybrane produkty liczą zniżkę tylko od pasujących
 
 foreach ($cart as $index => $item) {
     if (!is_array($item)) {
@@ -491,6 +492,8 @@ foreach ($cart as $index => $item) {
     }
 
     $total += $price;
+    $item_meta = isset($item['meta']) && is_array($item['meta']) ? $item['meta'] : array();
+    $promo_items[] = array('page' => sanitize_text_field(is_string($item_meta['page'] ?? null) ? (string) $item_meta['page'] : ''), 'price' => $price);
     $order_lines[] = sprintf('%d. %s', $index + 1, $title !== '' ? $title : 'Produkt');
     if ($description !== '') {
         $order_lines[] = '   ' . str_replace("\n", "\n   ", $description);
@@ -570,9 +573,10 @@ $promo_code = '';
 $promo_id = 0;
 $promo_discount = 0.0;
 $promo_label = '';
+$promo_scope_note = '';
 $promo_reserved = false;
 if (isset($data['promoCode']) && is_string($data['promoCode']) && trim($data['promoCode']) !== '') {
-    $promo_check = d24_promo_evaluate($data['promoCode'], $products_total);
+    $promo_check = d24_promo_evaluate($data['promoCode'], $products_total, $promo_items);
     if (!$promo_check['ok']) {
         drukulator_response(false, (string) $promo_check['message'], 422, array('promoInvalid' => true));
     }
@@ -582,6 +586,11 @@ if (isset($data['promoCode']) && is_string($data['promoCode']) && trim($data['pr
     $promo_label = $promo_check['promo']['discount_type'] === 'percent'
         ? rtrim(rtrim(number_format((float) $promo_check['promo']['discount_value'], 2, ',', ''), '0'), ',') . '%'
         : number_format((float) $promo_check['promo']['discount_value'], 2, ',', ' ') . ' zł';
+    if (!empty($promo_check['promo']['restricted'])) {
+        // Kod na wybrane kategorie: w mailu dla drukarni widać, od czego policzono zniżkę.
+        $promo_scope_note = 'KOD OBOWIĄZUJE TYLKO NA: ' . implode(', ', (array) $promo_check['promo']['products'])
+            . ' (wartość objęta kodem: ' . number_format((float) $promo_check['base'], 2, ',', ' ') . ' zł)';
+    }
 }
 $products_after_discount = round($products_total - $promo_discount, 2);
 $delivery_fee = $pickup === 'Dostawa na terenie Szczecina' && $products_after_discount < 300.0 ? 20.0 : 0.0;
@@ -645,6 +654,9 @@ $message_lines = array_merge($message_lines, $order_lines);
 $message_lines[] = 'PRODUKTY BRUTTO: ' . number_format($products_total, 2, ',', ' ') . ' zł';
 if ($promo_code !== '') {
     $message_lines[] = 'KOD RABATOWY: ' . $promo_code . ' (' . $promo_label . ') — ZNIŻKA: -' . number_format($promo_discount, 2, ',', ' ') . ' zł';
+    if ($promo_scope_note !== '') {
+        $message_lines[] = $promo_scope_note;
+    }
     $message_lines[] = 'PRODUKTY PO ZNIŻCE: ' . number_format($products_after_discount, 2, ',', ' ') . ' zł';
 }
 $message_lines[] = $delivery_note;

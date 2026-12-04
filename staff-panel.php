@@ -76,7 +76,7 @@ if (!$user) {
     @media(max-width:750px){.p29-toolbar{grid-template-columns:1fr 1fr}.p29-board{grid-template-columns:1fr}.p29-metrics{grid-template-columns:1fr 1fr}}
     @media(max-width:440px){.p29-toolbar,.p29-metrics{grid-template-columns:1fr}}
     /* Kody rabatowe — 0.26.0v */
-    .pr-grid{display:grid;grid-template-columns:390px 1fr;gap:16px;align-items:start}.pr-grid h2{margin:0 0 6px;font-size:20px}.pr-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pr-code-row{display:flex;gap:8px}.pr-code-row input{flex:1;min-width:0;text-transform:uppercase;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em}.pr-code-row button{white-space:nowrap}.pr-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pr-presets button{border:1px solid #315052;background:#102123;color:#d7e9ea;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;font-weight:750;cursor:pointer}.pr-presets button:hover{border-color:var(--turq)}.pr-hint{color:var(--muted);font-size:12px;margin:5px 0 0;line-height:1.45}.pr-preview{margin:12px 0;padding:11px 12px;border:1px dashed #315052;border-radius:11px;background:#091314;font-size:13px;line-height:1.5}.pr-msg{margin:10px 0 0;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;background:#3a1717;color:#fecaca;border:1px solid #6b2a2a}.pr-msg[hidden]{display:none}.pr-check{display:flex;align-items:center;gap:9px;margin:12px 0;font-weight:750}.pr-check input{width:18px;height:18px;accent-color:var(--turq)}
+    .pr-grid{display:grid;grid-template-columns:390px 1fr;gap:16px;align-items:start}.pr-grid h2{margin:0 0 6px;font-size:20px}.pr-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pr-code-row{display:flex;gap:8px}.pr-code-row input{flex:1;min-width:0;text-transform:uppercase;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em}.pr-code-row button{white-space:nowrap}.pr-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pr-presets button{border:1px solid #315052;background:#102123;color:#d7e9ea;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;font-weight:750;cursor:pointer}.pr-presets button:hover{border-color:var(--turq)}.pr-hint{color:var(--muted);font-size:12px;margin:5px 0 0;line-height:1.45}.pr-preview{margin:12px 0;padding:11px 12px;border:1px dashed #315052;border-radius:11px;background:#091314;font-size:13px;line-height:1.5}.pr-msg{margin:10px 0 0;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;background:#3a1717;color:#fecaca;border:1px solid #6b2a2a}.pr-msg[hidden]{display:none}.pr-check{display:flex;align-items:center;gap:9px;margin:12px 0;font-weight:750}.pr-check input{width:18px;height:18px;accent-color:var(--turq)}.pr-radio{margin:6px 0}.pr-products{margin:8px 0 0;padding:10px 12px;border:1px solid #315052;border-radius:11px;background:#091314}.pr-products[hidden]{display:none}.pr-prodtools{margin:0 0 10px}.pr-group{margin:0 0 8px}.pr-group h4{margin:0 0 3px;font-size:12px;color:var(--muted);font-weight:800}.pr-group label{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px;font-weight:650;cursor:pointer}.pr-group input{width:16px;height:16px;accent-color:var(--turq)}
     .pr-card{border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:10px;background:#091314}.pr-card.off{opacity:.72}.pr-card header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}.pr-code{font:900 19px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em}.pr-discount{font-weight:900;font-size:18px;color:#8ff0e9}.pr-pill.good{background:#12392b;color:#6ee7b7}.pr-pill.warn{background:#3a2e0d;color:#fbbf24}.pr-pill.off{background:#2a2f31;color:#a8b3b5}.pr-meta{display:flex;flex-wrap:wrap;gap:4px 18px;margin:9px 0 0;color:var(--muted);font-size:13px}.pr-meta b{color:var(--ink)}.pr-card .actions .btn{padding:8px 11px;font-size:13px}
     @media(max-width:1000px){.pr-grid{grid-template-columns:1fr}}
     @media(max-width:520px){.pr-row2{grid-template-columns:1fr}}
@@ -183,6 +183,13 @@ if (!$user) {
           <div class="pr-row2">
             <div class="field"><label for="promoMin">Min. wartość produktów (zł)</label><input id="promoMin" inputmode="decimal" autocomplete="off" placeholder="puste = bez minimum"></div>
             <div class="field"><label for="promoMax">Limit użyć (zamówień)</label><input id="promoMax" inputmode="numeric" autocomplete="off" placeholder="puste = bez limitu"></div>
+          </div>
+          <div class="field" id="promoScopeField">
+            <label>Produkty objęte kodem</label>
+            <label class="pr-check pr-radio"><input type="radio" name="promoScope" value="all" checked> Wszystkie produkty</label>
+            <label class="pr-check pr-radio"><input type="radio" name="promoScope" value="selected"> Tylko wybrane produkty</label>
+            <div class="pr-products" id="promoProducts" hidden></div>
+            <p class="pr-hint">Przy wybranych produktach zniżka i minimum liczą się tylko od pozycji koszyka z zaznaczonych kategorii (nazwy jak w menu kalkulatora).</p>
           </div>
           <label class="pr-check"><input type="checkbox" id="promoActive" checked> Kod aktywny</label>
           <div class="pr-preview" id="promoPreview" aria-live="polite"></div>
@@ -826,6 +833,25 @@ if (!$user) {
   const isoPlusDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return isoDate(d);};
   const promoDiscountText=p=>p.discount_type==='percent'?Number(p.discount_value).toLocaleString('pl-PL',{maximumFractionDigits:2})+'%':money(p.discount_value)+' zł';
   const promoValidityText=p=>!p.valid_from&&!p.valid_to?'bez ograniczenia czasu':(p.valid_from&&p.valid_to?'od '+p.valid_from+' do '+p.valid_to:(p.valid_from?'od '+p.valid_from+' (bez końca)':'do '+p.valid_to));
+  /* Zakres produktów kodu (0.26.35v): „wszystkie” albo zaznaczone kategorie z menu kalkulatora (lista z serwera: payload.promo_groups). */
+  function promoScopeMode(){ return document.querySelector('input[name=promoScope]:checked')?.value==='selected'?'selected':'all'; }
+  function promoScopePages(){ return $$('#promoProducts input[data-promo-page]:checked').map(i=>i.dataset.promoPage); }
+  function promoScopeSet(mode,pages){
+    const r=document.querySelector('input[name=promoScope][value='+(mode==='selected'?'selected':'all')+']'); if(r)r.checked=true;
+    const want=new Set(pages||[]); $$('#promoProducts input[data-promo-page]').forEach(i=>{i.checked=want.has(i.dataset.promoPage);});
+    $('#promoProducts').hidden=mode!=='selected';
+  }
+  function promoProductsBuild(){
+    const box=$('#promoProducts'); if(!box)return; const groups=payload?.promo_groups||[];
+    const sig=JSON.stringify(groups); if(box.dataset.sig===sig)return; box.dataset.sig=sig;
+    const keep=new Set(promoScopePages());
+    box.innerHTML='<div class="pr-presets pr-prodtools"><button type="button" data-promo-prod-all>Zaznacz wszystkie</button><button type="button" data-promo-prod-none>Wyczyść</button></div>'
+      +groups.map(g=>'<div class="pr-group"><h4>'+esc(g.label)+'</h4>'+g.pages.map(n=>'<label><input type="checkbox" data-promo-page="'+esc(n)+'"'+(keep.has(n)?' checked':'')+'> '+esc(n)+'</label>').join('')+'</div>').join('');
+    box.querySelector('[data-promo-prod-all]').onclick=()=>{$$('#promoProducts input[data-promo-page]').forEach(i=>{i.checked=true;});promoPreview();};
+    box.querySelector('[data-promo-prod-none]').onclick=()=>{$$('#promoProducts input[data-promo-page]').forEach(i=>{i.checked=false;});promoPreview();};
+    box.onchange=promoPreview;
+  }
+  const promoScopeText=p=>p.restricted?(p.products.length?p.products.join(', '):'brak (kod nic nie obejmuje)'):'wszystkie produkty';
   function promoMessage(text){ const el=$('#promoMsg'); if(!el)return; el.textContent=text||''; el.hidden=!text; }
   function promoPreview(){
     const el=$('#promoPreview'); if(!el)return;
@@ -834,29 +860,32 @@ if (!$user) {
     $('#promoValueLabel').textContent=type==='percent'?'Wysokość zniżki (%)':'Wysokość zniżki (zł)';
     const what=raw!==''&&isFinite(v)&&v>0?(type==='percent'?Number(v).toLocaleString('pl-PL',{maximumFractionDigits:2})+'% zniżki':money(v)+' zł zniżki'):'zniżka — uzupełnij wysokość';
     const when=!from&&!to?'bez ograniczenia czasu':(from&&to?'od '+from+' do '+to+' włącznie':(from?'od '+from+', bez końca':'do '+to+' włącznie'));
-    el.innerHTML='<strong>'+esc(what)+'</strong> na wartość produktów · ważny '+esc(when)+(min!==''&&Number(min)>0?' · od '+esc(money(Number(min)))+' zł':'')+(max!==''?' · maks. '+esc(max)+' użyć':' · bez limitu użyć');
+    const sel=promoScopeMode()==='selected', pg=promoScopePages();
+    const scope=sel?(pg.length?'na wartość produktów z '+pg.length+' kategorii ('+esc(pg.slice(0,3).join(', ')+(pg.length>3?' i inne':''))+')':'na wybrane produkty — zaznacz kategorie'):'na wartość wszystkich produktów';
+    el.innerHTML='<strong>'+esc(what)+'</strong> '+scope+' · ważny '+esc(when)+(min!==''&&Number(min)>0?' · od '+esc(money(Number(min)))+' zł':'')+(max!==''?' · maks. '+esc(max)+' użyć':' · bez limitu użyć');
   }
   function promoReset(){
     $('#promoId').value=''; $('#promoCode').value=''; $('#promoCode').disabled=false; $('#promoLabel').value=''; $('#promoType').value='percent'; $('#promoValue').value='';
-    $('#promoFrom').value=''; $('#promoTo').value=''; $('#promoMin').value=''; $('#promoMax').value=''; $('#promoActive').checked=true;
+    $('#promoFrom').value=''; $('#promoTo').value=''; $('#promoMin').value=''; $('#promoMax').value=''; $('#promoActive').checked=true; promoScopeSet('all',[]);
     $('#promoFormTitle').textContent='Nowy kod rabatowy'; $('#promoSave').textContent='Zapisz kod'; $('#promoCancel').hidden=true; promoMessage(''); promoPreview();
   }
   function promoEdit(p){
     $('#promoId').value=String(p.id); $('#promoCode').value=p.code; $('#promoCode').disabled=true; $('#promoLabel').value=p.label||''; $('#promoType').value=p.discount_type;
     $('#promoValue').value=String(p.discount_value).replace('.',','); $('#promoFrom').value=p.valid_from||''; $('#promoTo').value=p.valid_to||'';
     $('#promoMin').value=p.min_total>0?String(p.min_total).replace('.',','):''; $('#promoMax').value=p.max_uses==null?'':String(p.max_uses); $('#promoActive').checked=!!p.active;
+    promoProductsBuild(); promoScopeSet(p.restricted?'selected':'all',p.products||[]);
     $('#promoFormTitle').textContent='Edycja kodu '+p.code; $('#promoSave').textContent='Zapisz zmiany'; $('#promoCancel').hidden=false; promoMessage(''); promoPreview();
     $('#promoFormCard').scrollIntoView({behavior:'smooth',block:'start'});
   }
   function renderPromo(){
     const list=$('#promoList'); if(!list||!can('promo_manage'))return;
-    const rows=payload?.promo_codes||[];
+    const rows=payload?.promo_codes||[]; promoProductsBuild();
     $('#promoCount').textContent=rows.length+(rows.length===1?' kod':' kodów');
     list.innerHTML=rows.length?rows.map(p=>{
       const st=promoStatus[p.status]||[p.status,'off'];
       const used=p.max_uses==null?`${p.used_count} użyć`:`${p.used_count} / ${p.max_uses} użyć`;
       return `<div class="pr-card ${p.status==='active'?'':'off'}" data-promo="${p.id}"><header><div><span class="pr-code">${esc(p.code)}</span> <span class="pill pr-pill ${st[1]}">${esc(st[0])}</span>${p.label?`<div class="sub">${esc(p.label)}</div>`:''}</div><div class="pr-discount">−${esc(promoDiscountText(p))}</div></header>
-        <div class="pr-meta"><span>Ważny: <b>${esc(promoValidityText(p))}</b></span>${p.min_total>0?`<span>Min. produkty: <b>${money(p.min_total)} zł</b></span>`:''}<span>Użyto: <b>${esc(used)}</b></span><span>Suma zniżek: <b>${money(p.discount_sum)} zł</b></span></div>
+        <div class="pr-meta"><span>Ważny: <b>${esc(promoValidityText(p))}</b></span>${p.min_total>0?`<span>Min. produkty: <b>${money(p.min_total)} zł</b></span>`:''}<span>Dotyczy: <b>${esc(promoScopeText(p))}</b></span><span>Użyto: <b>${esc(used)}</b></span><span>Suma zniżek: <b>${money(p.discount_sum)} zł</b></span></div>
         <div class="actions"><button class="btn secondary" type="button" data-promo-edit="${p.id}">Edytuj</button><button class="btn secondary" type="button" data-promo-toggle="${p.id}" data-active="${p.active?0:1}">${p.active?'Wyłącz':'Włącz'}</button><button class="btn secondary" type="button" data-promo-copy="${esc(p.code)}">Kopiuj kod</button><button class="btn danger" type="button" data-promo-delete="${p.id}">Usuń</button></div></div>`;
     }).join(''):'<div class="empty">Nie ma jeszcze żadnego kodu. Dodaj pierwszy w formularzu obok.</div>';
     const byId=id=>rows.find(r=>Number(r.id)===Number(id));
@@ -873,12 +902,13 @@ if (!$user) {
     $('#promoGenerate').addEventListener('click',()=>{ if($('#promoCode').disabled)return; $('#promoCode').value=promoGenerateCode(); promoPreview(); });
     $('#promoCode').addEventListener('input',e=>{ const pos=e.target.selectionStart; e.target.value=e.target.value.toUpperCase().replace(/\s+/g,''); try{e.target.setSelectionRange(pos,pos)}catch(_){} });
     ['promoType','promoValue','promoFrom','promoTo','promoMin','promoMax'].forEach(id=>{ $('#'+id).addEventListener('input',promoPreview); $('#'+id).addEventListener('change',promoPreview); });
+    $$('input[name=promoScope]').forEach(r=>r.addEventListener('change',()=>{ $('#promoProducts').hidden=promoScopeMode()!=='selected'; promoPreview(); }));
     $$('[data-promo-preset]').forEach(b=>b.addEventListener('click',()=>{ const k=b.dataset.promoPreset; if(k==='none'){$('#promoFrom').value='';$('#promoTo').value='';} else if(k==='today'){$('#promoFrom').value=isoPlusDays(0);} else {$('#promoFrom').value=isoPlusDays(0);$('#promoTo').value=isoPlusDays(Number(k));} promoPreview(); }));
     $('#promoCancel').addEventListener('click',promoReset);
     $('#promoSave').addEventListener('click',async()=>{
       const b=$('#promoSave'); b.disabled=true; promoMessage('');
       try{
-        const j=await api({action:'promo_save',id:Number($('#promoId').value||0),code:$('#promoCode').value,label:$('#promoLabel').value,discount_type:$('#promoType').value,discount_value:$('#promoValue').value,min_total:$('#promoMin').value,valid_from:$('#promoFrom').value,valid_to:$('#promoTo').value,max_uses:$('#promoMax').value,active:$('#promoActive').checked});
+        const j=await api({action:'promo_save',id:Number($('#promoId').value||0),code:$('#promoCode').value,label:$('#promoLabel').value,discount_type:$('#promoType').value,discount_value:$('#promoValue').value,min_total:$('#promoMin').value,valid_from:$('#promoFrom').value,valid_to:$('#promoTo').value,max_uses:$('#promoMax').value,active:$('#promoActive').checked,products_mode:promoScopeMode(),products:promoScopePages()});
         payload.promo_codes=j.promo_codes||payload.promo_codes; toast(j.message); promoReset(); renderPromo();
       }catch(e){ promoMessage(e.message); }
       finally{ b.disabled=false; }

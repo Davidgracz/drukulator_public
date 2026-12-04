@@ -17,7 +17,7 @@ html=re.sub(r"<\?php.*?\?>",_php,html,flags=re.S)
 assert '<?php' not in html,re.findall(r'<\?php.{0,80}',html)[:3]
 def promo(i,code,typ,val,status,**kw):
     d={"id":i,"code":code,"label":"","discount_type":typ,"discount_value":val,"min_total":0,"valid_from":"","valid_to":"","max_uses":None,"used_count":0,"discount_sum":0,
-       "active":status!='disabled',"status":status,"created_by":"Anna","created_at":"2026-11-01 10:00:00","updated_at":"2026-11-01 10:00:00"}
+       "active":status!='disabled',"status":status,"restricted":False,"products":[],"created_by":"Anna","created_at":"2026-11-01 10:00:00","updated_at":"2026-11-01 10:00:00"}
     d.update(kw); return d
 codes=[
   promo(5,'WIOSNA10','percent',10,'active',label='Kampania wiosenna',valid_from='2026-11-01',valid_to='2026-12-31',max_uses=10,used_count=3,discount_sum=123.4),
@@ -32,7 +32,7 @@ order={"order_id":"D24-PROMO-1","order_name":"","status":"received","total":270.
  "production_started_at":"","production_finished_at":"","work_started_at":"","work_seconds":0,"ready_notified_at":"","history":[{"status":"received","label":"Zapytanie otrzymane","at":"2026-11-12 10:00:00"}],"created_at":"2026-11-12 10:00:00","updated_at":"2026-11-12 10:00:00"}
 plain={**order,"order_id":"D24-PLAIN-1","promo_code":"","discount":0.0,"total":50.0,"updated_at":"2026-11-11 10:00:00"}
 boot={"success":True,"csrf":"tok","user":{"id":1,"is_admin":True,"permissions":[],"display_name":"Test"},"orders":[order,plain],"staff":[],"statuses":{"received":"Zapytanie otrzymane"},"production_summary":{},"production_priorities":{},
-      "permissions_catalog":{"promo_manage":"Kody rabatowe (tworzenie i edycja)"},"promo_codes":codes}
+      "permissions_catalog":{"promo_manage":"Kody rabatowe (tworzenie i edycja)"},"promo_codes":codes,"promo_groups":[{"label":"Szybki dostęp","pages":["Wizytówki 24h","Ulotki 24h"]}]}
 SERVER='''([bootPayload])=>{
   window.__calls=[]; let list=JSON.parse(JSON.stringify(bootPayload.promo_codes)); let nextId=10;
   const reply=(status,obj)=>({ok:status<400,status,json:async()=>obj});
@@ -102,7 +102,7 @@ with sync_playwright() as p:
         # --- zapis nowego kodu
         page.locator('#promoValue').fill('15'); page.locator('#promoLabel').fill('Test ulotka'); page.locator('[data-promo-preset="30"]').click(); page.locator('#promoSave').click(); page.wait_for_timeout(400)
         call=page.evaluate('window.__calls.at(-1)'); plus30=page.evaluate('''()=>{const d=new Date();d.setDate(d.getDate()+30);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}''')
-        assert call=={'action':'promo_save','id':0,'code':'LATO15','label':'Test ulotka','discount_type':'percent','discount_value':'15','min_total':'100,50','valid_from':today,'valid_to':plus30,'max_uses':'50','active':True,'csrf':'tok'},call
+        assert call=={'action':'promo_save','id':0,'code':'LATO15','label':'Test ulotka','discount_type':'percent','discount_value':'15','min_total':'100,50','valid_from':today,'valid_to':plus30,'max_uses':'50','active':True,'products_mode':'all','products':[],'csrf':'tok'},call
         assert cards(page).count()==7 and norm(card(page,'LATO15').locator('.pr-pill').inner_text())=='Aktywny'
         assert page.locator('#promoCode').input_value()=='' and page.locator('#promoFormTitle').inner_text()=='Nowy kod rabatowy' and page.locator('#promoMsg').is_hidden()
         assert cards(page).first.locator('.pr-code').inner_text()=='LATO15'          # najnowszy na górze

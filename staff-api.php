@@ -131,6 +131,7 @@ if ($method === 'GET') {
     }
     if (d24_staff_can('promo_manage')) {
         $payload['promo_codes'] = d24_promo_list();
+        $payload['promo_groups'] = d24_promo_product_groups();
     }
     if (d24_staff_can('analytics_view')) {
         $stats = get_option('drukulator_analytics_v1', array());

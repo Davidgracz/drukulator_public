@@ -234,4 +234,97 @@ $cols = array_column($wpdb->pdo->query('PRAGMA table_info(wp_drukulator_orders)'
 ok(in_array('promo_code', $cols, true) && in_array('discount', $cols, true), 'dodane kolumny kodu');
 eq(drukulator_orders_get('OLD-1')['internal_note'], '', 'stare „0” w notatce wyczyszczone'); eq(drukulator_orders_get('OLD-2')['internal_note'], 'Ważna notatka', 'prawdziwa notatka zostaje');
 eq(drukulator_orders_get('OLD-1')['promo_code'], '', 'stare zamówienie: pusty kod');
+
+// ---- 12. kody na wybrane produkty (0.26.35v) ----
+$GLOBALS['d24_opts'] = array(); $wpdb = new FakeWpdb(); now('2026-11-12 12:00:00');
+ok(d24_promo_install(), 'install (zakres produktów)');
+$pages = d24_promo_product_pages();
+eq(count($pages), 18, '18 kategorii produktów'); eq(count(array_unique($pages)), 18, 'kategorie bez duplikatów');
+ok(in_array('Ulotki 24h', $pages, true) && in_array('Koszulki i odzież', $pages, true) && !in_array('Start', $pages, true) && !in_array('Edycja cen', $pages, true), 'lista kategorii: produkty tak, strony techniczne nie');
+
+[$okS, $msgS, $idS] = d24_promo_save(array('code' => 'ulotki15', 'discount_type' => 'percent', 'discount_value' => '15', 'products_mode' => 'selected', 'active' => true, 'products' => array('Ulotki 24h', 'Wizytówki 24h', 'Ulotki 24h', 'Nieznana strona', 7)), 'Anna');
+ok($okS && $idS > 0, 'kod na wybrane produkty: ' . $msgS);
+$rS = d24_promo_row(row($idS));
+eq($rS['restricted'], true, 'kod ograniczony'); eq($rS['products'], array('Wizytówki 24h', 'Ulotki 24h'), 'kategorie w kolejności menu, bez duplikatów i nieznanych');
+$items = array(array('page' => 'Ulotki 24h', 'price' => 100.0), array('page' => 'Folie i banery 24h', 'price' => 50.0), array('page' => '', 'price' => 30.0));
+feq(d24_promo_eligible_total($rS, 180.0, $items), 100.0, 'wartość objęta kodem = tylko pasujące pozycje');
+$r = d24_promo_evaluate('ULOTKI15', 180.0, $items);
+ok($r['ok'], 'kod działa, gdy w koszyku jest pasująca pozycja'); feq($r['discount'], 15.0, '15% tylko od 100 zł (nie od 180)'); feq($r['base'], 100.0, 'podstawa zniżki');
+eq($r['promo']['products'], array('Wizytówki 24h', 'Ulotki 24h'), 'odpowiedź niesie listę kategorii');
+$r = d24_promo_evaluate('ULOTKI15', 180.0, null);
+ok(!$r['ok'] && $r['reason'] === 'products', 'bez listy pozycji kod na wybrane produkty nie działa');
+$r = d24_promo_evaluate('ULOTKI15', 80.0, array(array('page' => 'Folie i banery 24h', 'price' => 50.0), array('page' => '', 'price' => 30.0)));
+ok(!$r['ok'] && $r['reason'] === 'products' && str_contains($r['message'], 'Ten kod obowiązuje tylko na: Wizytówki 24h, Ulotki 24h') && str_contains($r['message'], 'W koszyku nie ma takich produktów.'), 'brak pasujących pozycji: ' . $r['message']);
+$r = d24_promo_evaluate('ULOTKI15', 100.0, array(array('page' => 'Ulotki 24h', 'price' => 0.0)));
+ok(!$r['ok'] && $r['reason'] === 'products', 'pozycja za 0 zł nie liczy się jako pasująca');
+$r = d24_promo_evaluate('ULOTKI15', 99.99, array(array('page' => 'Wizytówki 24h', 'price' => 33.33), array('page' => 'Wizytówki 24h', 'price' => 33.33), array('page' => 'Ulotki 24h', 'price' => 33.33)));
+ok($r['ok'], 'kilka pasujących pozycji'); feq($r['base'], 99.99, 'suma groszy bez błędu zaokrąglenia'); feq($r['discount'], 15.0, '15% z 99,99 = 15,00');
+// kod bez ograniczenia ignoruje listę pozycji (jak dotąd)
+d24_promo_save(array('code' => 'OGOLNY125', 'discount_type' => 'percent', 'discount_value' => '12,5', 'active' => true), 'Anna');
+$r = d24_promo_evaluate('OGOLNY125', 250.0, array(array('page' => 'Folie i banery 24h', 'price' => 250.0)));
+ok($r['ok'], 'kod na wszystko działa na każdej pozycji'); feq($r['discount'], 31.25, '12,5% z 250'); feq($r['base'], 250.0, 'podstawa = cały koszyk');
+$r = d24_promo_evaluate('OGOLNY125', 250.0, null); ok($r['ok'], 'kod na wszystko działa też bez listy pozycji');
+
+// minimum i kwota liczone od produktów objętych kodem
+[$okM, , $idM] = d24_promo_save(array('code' => 'BANER200', 'discount_type' => 'amount', 'discount_value' => '200', 'min_total' => '100', 'products_mode' => 'selected', 'active' => true, 'products' => array('Folie i banery 24h')), 'Anna');
+ok($okM, 'kod kwotowy z minimum na banery');
+$mix = array(array('page' => 'Folie i banery 24h', 'price' => 90.0), array('page' => 'Ulotki 24h', 'price' => 400.0));
+$r = d24_promo_evaluate('BANER200', 490.0, $mix);
+ok(!$r['ok'] && $r['reason'] === 'min_total' && str_contains($r['message'], 'objętych kodem od 100,00 zł') && str_contains($r['message'], 'Dotyczy: Folie i banery 24h.'), 'minimum liczone od banerów (90 < 100): ' . $r['message']);
+$mix[0]['price'] = 80.0; $mix[] = array('page' => 'Folie i banery 24h', 'price' => 20.0);
+$r = d24_promo_evaluate('BANER200', 500.0, $mix); ok($r['ok'], 'banery razem 100 zł = minimum'); feq($r['discount'], 100.0, 'kwota 200 zł ograniczona do wartości banerów (100 zł)');
+
+// walidacja zapisu zakresu
+$badScope = array(
+    'pusta lista' => array(array('code' => 'ZAK1', 'discount_type' => 'percent', 'discount_value' => '5', 'products_mode' => 'selected', 'products' => array()), 'co najmniej jedną'),
+    'same nieznane' => array(array('code' => 'ZAK2', 'discount_type' => 'percent', 'discount_value' => '5', 'products_mode' => 'selected', 'products' => array('Start', 'Edycja cen', 'xyz')), 'co najmniej jedną'),
+    'brak listy' => array(array('code' => 'ZAK3', 'discount_type' => 'percent', 'discount_value' => '5', 'products_mode' => 'selected'), 'co najmniej jedną'),
+    'zły tryb' => array(array('code' => 'ZAK4', 'discount_type' => 'percent', 'discount_value' => '5', 'products_mode' => 'some'), 'wszystkie produkty'),
+    'lista nie jest tablicą' => array(array('code' => 'ZAK5', 'discount_type' => 'percent', 'discount_value' => '5', 'products_mode' => 'selected', 'products' => 'Ulotki 24h'), 'co najmniej jedną'),
+);
+foreach ($badScope as $name => [$input, $needle]) { [$okB, $msgB] = d24_promo_save($input, 'Anna'); ok(!$okB && str_contains($msgB, $needle), "walidacja zakresu „{$name}”: {$msgB}"); }
+eq(count(d24_promo_list()), 3, 'błędne kody z zakresem nie trafiły do bazy');
+
+// wszystkie kategorie zaznaczone = „wszystkie produkty” (nowa kategoria w menu też będzie objęta)
+[$okAll, , $idAll] = d24_promo_save(array('code' => 'WSZYSTKO5', 'discount_type' => 'percent', 'discount_value' => '5', 'products_mode' => 'selected', 'active' => true, 'products' => $pages), 'Anna');
+ok($okAll, 'zapis ze wszystkimi kategoriami'); eq(row($idAll)['products'], null, 'wszystkie kategorie = kolumna pusta'); eq(d24_promo_row(row($idAll))['restricted'], false, 'kod nieograniczony');
+[$okAll2, , $idAll2] = d24_promo_save(array('code' => 'BEZZAKRESU', 'discount_type' => 'percent', 'discount_value' => '5', 'active' => true), 'Anna');
+ok($okAll2, 'nowy kod bez pól zakresu'); eq(row($idAll2)['products'], null, 'domyślnie wszystkie produkty');
+
+// edycja: bez products_mode zakres zostaje; „all” czyści; zmiana listy działa
+$before = row($idS)['products'];
+d24_promo_save(array('id' => $idS, 'discount_type' => 'percent', 'discount_value' => '20', 'active' => true), 'Anna');
+eq(row($idS)['products'], $before, 'edycja bez pól zakresu nie zmienia zakresu'); feq((float) row($idS)['discount_value'], 20.0, 'ale zmienia resztę');
+d24_promo_save(array('id' => $idS, 'discount_type' => 'percent', 'discount_value' => '20', 'active' => true, 'products_mode' => 'selected', 'products' => array('Plakaty 24h')), 'Anna');
+eq(d24_promo_row(row($idS))['products'], array('Plakaty 24h'), 'zmiana listy kategorii');
+d24_promo_save(array('id' => $idS, 'discount_type' => 'percent', 'discount_value' => '20', 'active' => true, 'products_mode' => 'all'), 'Anna');
+eq(row($idS)['products'], null, 'tryb „wszystkie” czyści zakres'); eq(d24_promo_row(row($idS))['restricted'], false, 'po wyczyszczeniu kod na wszystko');
+d24_promo_save(array('id' => $idS, 'discount_type' => 'percent', 'discount_value' => '15', 'active' => true, 'products_mode' => 'selected', 'products' => array('Wizytówki 24h', 'Ulotki 24h')), 'Anna');
+
+// uszkodzony albo nieaktualny zakres w bazie nie może zamienić się w „wszystkie produkty”
+$wpdb->pdo->exec("UPDATE wp_drukulator_promo_codes SET products = '[\"Dawna nazwa strony\"]' WHERE id = " . $idS);
+$rS = d24_promo_row(row($idS)); eq($rS['restricted'], true, 'same nieznane nazwy: kod nadal ograniczony'); eq($rS['products'], array(), 'nieznane nazwy odrzucone');
+$r = d24_promo_evaluate('ULOTKI15', 100.0, array(array('page' => 'Ulotki 24h', 'price' => 100.0)));
+ok(!$r['ok'] && $r['message'] === $generic, 'kod bez żadnej znanej kategorii nie działa (ogólny komunikat)');
+$wpdb->pdo->exec("UPDATE wp_drukulator_promo_codes SET products = 'zepsuty{' WHERE id = " . $idS);
+eq(d24_promo_row(row($idS))['restricted'], true, 'uszkodzony JSON: kod ograniczony'); ok(!d24_promo_evaluate('ULOTKI15', 100.0, array(array('page' => 'Ulotki 24h', 'price' => 100.0)))['ok'], 'uszkodzony JSON: kod nie działa');
+$wpdb->pdo->exec("UPDATE wp_drukulator_promo_codes SET products = '' WHERE id = " . $idS);
+eq(d24_promo_row(row($idS))['restricted'], false, 'pusty tekst = wszystkie produkty');
+
+// komunikat ogranicza listę do 4 nazw
+$many = array('Wizytówki 24h', 'Ulotki 24h', 'Plakaty 24h', 'Kalendarze', 'Laminowanie', 'Oprawa prac');
+eq(d24_promo_products_text($many), 'Wizytówki 24h, Ulotki 24h, Plakaty 24h, Kalendarze i 2 innych', 'lista w komunikacie skrócona'); eq(d24_promo_products_text(array_slice($many, 0, 5)), 'Wizytówki 24h, Ulotki 24h, Plakaty 24h, Kalendarze i 1 inna', 'jedna pozostała');
+
+// ---- 13. aktualizacja bazy kodów z 1.0 (bez kolumny products) ----
+$GLOBALS['d24_opts'] = array(); $wpdb = new FakeWpdb();
+$wpdb->pdo->exec("CREATE TABLE wp_drukulator_promo_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, code varchar(32) NOT NULL, label varchar(190) NOT NULL DEFAULT '', discount_type varchar(10) NOT NULL DEFAULT 'percent', discount_value decimal(10,2) NOT NULL DEFAULT 0, min_total decimal(12,2) NOT NULL DEFAULT 0, valid_from datetime NULL DEFAULT NULL, valid_to datetime NULL DEFAULT NULL, max_uses int(10) NULL DEFAULT NULL, used_count int(10) NOT NULL DEFAULT 0, discount_sum decimal(12,2) NOT NULL DEFAULT 0, active tinyint(1) NOT NULL DEFAULT 1, created_by varchar(160) NOT NULL DEFAULT '', created_at datetime NOT NULL, updated_at datetime NOT NULL)");
+$wpdb->pdo->exec("INSERT INTO wp_drukulator_promo_codes (code, discount_type, discount_value, created_at, updated_at) VALUES ('STARY10', 'percent', 10, '2026-01-01 10:00:00', '2026-01-01 10:00:00')");
+update_option('d24_promo_db_version', '1.0');
+ok(d24_promo_install(), 'aktualizacja bazy kodów 1.0 → 1.1');
+eq(get_option('d24_promo_db_version'), '1.1', 'wersja bazy kodów po aktualizacji');
+$colsP = array_column($wpdb->pdo->query('PRAGMA table_info(wp_drukulator_promo_codes)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+ok(in_array('products', $colsP, true), 'dodana kolumna products');
+$old = d24_promo_list(); eq($old[0]['code'], 'STARY10', 'stary kod zachowany'); eq($old[0]['restricted'], false, 'stary kod nadal na wszystkie produkty');
+ok(d24_promo_evaluate('STARY10', 100.0)['ok'], 'stary kod działa po aktualizacji');
+
 echo "OK promo\n";

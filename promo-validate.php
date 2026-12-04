@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * Sprawdzenie kodu rabatowego z koszyka (0.26.0v). Tylko podgląd zniżki — kod jest ponownie sprawdzany i „zużywany”
  * dopiero przy wysyłce zamówienia (send-order.php).
- * POST JSON: { "code": "LATO10", "productsTotal": 123.45 }
+ * POST JSON: { "code": "LATO10", "productsTotal": 123.45, "items": [ { "page": "Ulotki 24h", "price": 80.5 } ] }
+ * „items” (kategoria i cena każdej pozycji koszyka) jest potrzebne kodom na wybrane kategorie produktów.
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -49,7 +50,18 @@ if (!d24_promo_rate_check($ip_hash)) {
 }
 
 $products_total = isset($data['productsTotal']) && is_numeric($data['productsTotal']) ? max(0.0, (float) $data['productsTotal']) : 0.0;
-$result = d24_promo_evaluate($data['code'], $products_total);
+$items = array();
+if (isset($data['items']) && is_array($data['items'])) {
+    foreach (array_slice($data['items'], 0, 30) as $entry) {
+        if (!is_array($entry)) {
+            continue;
+        }
+        $page = isset($entry['page']) && is_string($entry['page']) ? mb_substr(sanitize_text_field($entry['page']), 0, 80) : '';
+        $price = isset($entry['price']) && is_numeric($entry['price']) ? max(0.0, (float) $entry['price']) : 0.0;
+        $items[] = array('page' => $page, 'price' => $price);
+    }
+}
+$result = d24_promo_evaluate($data['code'], $products_total, $items);
 if (!$result['ok']) {
     d24_promo_rate_penalty($ip_hash);
     d24_promo_validate_response(true, (string) $result['message'], 200, array('valid' => false, 'reason' => (string) $result['reason']));
@@ -63,6 +75,7 @@ d24_promo_validate_response(true, (string) $result['message'], 200, array(
     'type' => $promo['discount_type'],
     'value' => $promo['discount_value'],
     'minTotal' => $promo['min_total'],
+    'products' => $promo['products'],
     'validTo' => $promo['valid_to'],
     'discount' => $result['discount'],
 ));
