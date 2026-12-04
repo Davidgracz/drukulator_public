@@ -231,7 +231,9 @@ def run(base):
         check(mail['to'] == 'anna@example.com', 'mail do klienta na właściwy adres')
         att = mail['attachments']
         check(len(att) == 1 and att[0]['exists'] and att[0]['jpeg'] and re.match(r'druk24-koszulki-kinderland-v1\.jpg$', att[0]['name']), 'załącznik JPG o czytelnej nazwie: ' + json.dumps(att))
-        check(any(h.startswith('Bcc:') for h in mail['headers']), 'kopia dla biura (Bcc)')
+        bcc = [h for h in mail['headers'] if h.lower().startswith('bcc:')]
+        check(bcc == ['Bcc: koszulki@druk24.szczecin.pl'], 'ukryta kopia tylko na koszulki@ (nie na biuro@): ' + json.dumps(bcc))
+        check(not any(h.lower().startswith('cc:') for h in mail['headers']), 'brak widocznej kopii (Cc)')
         check('Dzień dobry' in mail['message'] and 'Pozdrawiam' in mail['message'], 'treść wiadomości w mailu')
         token = row['token']
         check(f'wizualka.php?t={token}&amp;a=ok' in mail['message'] and f'wizualka.php?t={token}&amp;a=changes' in mail['message'], 'przyciski OK i uwagi prowadzą na stronę klienta')

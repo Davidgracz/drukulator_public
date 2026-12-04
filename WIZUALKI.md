@@ -18,7 +18,9 @@ Strona klienta: `/drukulator/wizualka.php?t=<długi losowy token>`.
    „Dzień dobry, / Przesyłam wizualizację koszulek do akceptacji, proszę o potwierdzenie. / Pozdrawiam, <imię pracownika>”
    (przy kolejnej wersji: „poprawioną wizualizację”). Mail ma obraz w załączniku, podgląd w treści i dwa przyciski:
    „Wszystko OK” i „Mam uwagi”. Przyciski tylko otwierają stronę klienta; **sam odczyt maila niczego nie zatwierdza**.
-   Kopia (Bcc) trafia do skrzynki biura.
+   Ukryta kopia (Bcc, niewidoczna dla klienta) idzie na **koszulki@druk24.szczecin.pl**, nie na skrzynkę biura. Adres
+   zmienisz stałą `D24_PROOFS_COPY_EMAIL` w `wp-config.php`; pusta stała (`''`) wyłącza kopię. Ślad wysyłki (wersja, data,
+   status) zostaje też w aplikacji, a przy wizualizacji podpiętej do zlecenia w jego historii.
 4. **Klient** na stronie widzi obraz, może go powiększyć, potwierdza akceptację (z podpisem, nieobowiązkowo) albo pisze,
    co poprawić. Może zmienić odpowiedź do 10 razy na jedną wersję; biuro dostaje mail przy każdej zmianie.
 5. **Biuro**: mail „Wizualizacja zaakceptowana” albo „Uwagi do wizualizacji” (Reply-To to klient), na liście kropka przy nowej

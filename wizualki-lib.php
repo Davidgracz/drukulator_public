@@ -759,6 +759,17 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
     return d24_proofs_result(true, $stored !== '' ? 'Zapisano wersję ' . $version_no . '.' : 'Zapisano dane.', 200, array('id' => $id, 'version' => $version_no));
 }
 
+/**
+ * Adres ukrytej kopii (Bcc) każdego maila z wizualizacją wysłanego do klienta. Domyślnie osobna skrzynka koszulek,
+ * żeby ślad nie wpadał do skrzynki biura. Można go zmienić stałą D24_PROOFS_COPY_EMAIL w wp-config.php;
+ * pusta stała ('') wyłącza kopię. Niepoprawny adres jest pomijany.
+ */
+function d24_proofs_copy_email(): string
+{
+    $email = defined('D24_PROOFS_COPY_EMAIL') ? trim((string) D24_PROOFS_COPY_EMAIL) : 'koszulki@druk24.szczecin.pl';
+    return ($email !== '' && is_email($email)) ? $email : '';
+}
+
 function d24_proofs_default_subject(array $proof): string
 {
     return 'Wizualizacja do akceptacji – ' . (string) $proof['title'];
@@ -826,8 +837,11 @@ function d24_proofs_send(int $id, string $subject, string $message, array $user)
         'Content-Type: text/html; charset=UTF-8',
         'From: Druk24 <' . $contact . '>',
         'Reply-To: Druk24 <' . $contact . '>',
-        'Bcc: ' . $contact,   // kopia w skrzynce biura = ślad tego, co poszło do klienta
     );
+    $copy = d24_proofs_copy_email();
+    if ($copy !== '' && strcasecmp($copy, $email) !== 0) {
+        $headers[] = 'Bcc: ' . $copy;   // ukryta kopia na osobną skrzynkę = ślad tego, co poszło do klienta
+    }
     // Załącznik dostaje sensowną nazwę: wp_mail bierze ją z nazwy pliku, więc robimy tymczasową kopię.
     $slug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', remove_accents_safe((string) $proof['title'])) ?? '');
     $slug = trim($slug, '-') !== '' ? trim($slug, '-') : 'wizualizacja';

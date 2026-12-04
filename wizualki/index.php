@@ -95,7 +95,7 @@ $version = (string) max(filemtime(__DIR__ . '/app.js'), filemtime(__DIR__ . '/ed
     <input type="text" id="sendSubject" maxlength="190" required>
     <label for="sendMessage">Treść wiadomości</label>
     <textarea id="sendMessage" rows="8" maxlength="4000" required></textarea>
-    <p class="note">Klient dostanie maila z wizualizacją w załączniku i przyciskami „Wszystko OK” oraz „Mam uwagi”. Kopia trafia do skrzynki biura.</p>
+    <p class="note">Klient dostanie maila z wizualizacją w załączniku i przyciskami „Wszystko OK” oraz „Mam uwagi”. Ukryta kopia trafia na koszulki@druk24.szczecin.pl.</p>
     <p class="error" id="sendError" role="alert" hidden></p>
     <div class="row">
       <button type="button" id="sendCancel">Anuluj</button>
