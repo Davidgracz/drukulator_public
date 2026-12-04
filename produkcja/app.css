@@ -234,6 +234,14 @@ a.button:hover{border-color:var(--ink)}
 .alarm button{background:#fff;color:#12171c;border-color:#fff;padding:5px 10px}
 .alarm.more{background:var(--ink);color:var(--sheet)}
 .item .line{grid-template-columns:minmax(0,1fr) 92px 100px}
+.hrow{display:grid;grid-template-columns:150px 132px 12px 132px;gap:8px;align-items:center;margin:6px 0}
+.hrow input[type=time]{min-width:0;padding:8px 6px}
+.hrow.off input[type=time]{opacity:.45}
+.hrow span{text-align:center}
+@media (max-width:560px){.hrow{grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr);margin:10px 0}.hrow .check{grid-column:1/-1}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 2px 2px 10px;border:1px solid var(--rule);border-radius:14px;background:var(--lane)}
+.chip button{border-color:transparent;background:transparent;padding:2px 8px;font-size:16px;line-height:1}
 .rule{border:1px solid var(--rule);border-radius:3px;margin:0 0 8px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;min-width:0}
 .rule .wide{grid-column:1/-1}
 .rule button{justify-self:start}

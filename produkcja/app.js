@@ -203,6 +203,60 @@ const worked = j => span((j.work_seconds * 1000) + (j.work_started ? now() - j.w
 const toLocal = t => { if (!t) return ''; const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 function fromLocal(v){ const t = v ? new Date(v).getTime() : null; return t && new Date(t).getFullYear() >= 2000 ? t : null; }
 const tomorrowAt = h => { const d = new Date(now()); d.setDate(d.getDate() + 1); d.setHours(h, 0, 0, 0); return d.getTime(); };
+
+/* ---------- godziny otwarcia drukarni (Ustawienia tablicy): przyciski terminu nie wrzucają zleceń na dni wolne ani po zamknięciu ---------- */
+const DAYS_PL = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];   // jak Date.getDay()
+const DAYS_SHORT = ['Ndz', 'Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob'];
+const hoursCfg = () => (S.settings && S.settings.hours) || null;
+const dateKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+/** Godziny otwarcia w dniu podanego momentu: {start, end} w ms albo null, gdy zamknięte. Bez ustawień cały dzień jest otwarty. */
+function openWindow(t){
+  const day = new Date(t); day.setHours(0, 0, 0, 0);
+  const cfg = hoursCfg();
+  if (!cfg) return {start:day.getTime(), end:day.getTime() + 86400000};
+  const rule = cfg.week[(day.getDay() + 6) % 7];
+  if (!rule || !rule.open || cfg.closed.includes(dateKey(day))) return null;
+  const at = text => { const x = new Date(day); x.setHours(+text.slice(0, 2), +text.slice(3, 5), 0, 0); return x.getTime(); };
+  return {start:at(rule.from), end:at(rule.to)};
+}
+const inOpenHours = t => { const w = openWindow(t); return !!w && t >= w.start && t <= w.end; };
+/** Najbliższy moment w godzinach otwarcia, nie wcześniejszy niż t. */
+function nextOpen(t){
+  for (let i = 0; i < 400; i++){
+    const w = openWindow(t);
+    if (w && t < w.end) return Math.max(t, w.start);
+    const d = new Date(t); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); t = d.getTime();
+  }
+  return t;
+}
+/** Dodaje czas pracy: godziny po zamknięciu i dni wolne się nie liczą (piątek 17:30 + 1 godz. = poniedziałek 8:30). */
+function addOpenTime(t, ms){
+  let at = nextOpen(t), left = ms;
+  for (let i = 0; i < 400; i++){
+    const w = openWindow(at); if (!w) break;
+    if (left <= w.end - at) return at + left;
+    left -= w.end - at; at = nextOpen(w.end);
+  }
+  return t + ms;
+}
+/** Następny dzień otwarty po dzisiejszym o danej godzinie (w godzinach otwarcia tego dnia). */
+function nextDayAt(h){
+  for (let i = 1; i < 400; i++){
+    const d = new Date(now()); d.setDate(d.getDate() + i); d.setHours(h, 0, 0, 0);
+    const w = openWindow(d.getTime());
+    if (w) return Math.min(Math.max(d.getTime(), w.start), w.end);
+  }
+  return tomorrowAt(h);
+}
+function tomorrowLabel(){ const t = nextDayAt(10); return (dayDiff(t) === 1 ? 'Jutro' : DAYS_SHORT[new Date(t).getDay()]) + ' ' + hm(t); }
+/** Podpowiedź przy ręcznie wpisanym terminie poza godzinami otwarcia (nic nie blokuje). */
+function hoursNote(t){
+  const cfg = hoursCfg();
+  if (!t || !cfg || inOpenHours(t)) return '';
+  const w = openWindow(t), d = new Date(t);
+  if (!w) return 'Drukarnia jest wtedy zamknięta (' + (cfg.closed.includes(dateKey(d)) ? 'dzień wolny' : DAYS_PL[d.getDay()]) + ').';
+  return 'Poza godzinami otwarcia (' + hm(w.start) + '–' + hm(w.end) + ').';
+}
 const amount = v => Number(v || 0).toFixed(2).replace('.', ',');
 const money = v => Number(v || 0).toLocaleString('pl-PL', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' zł';
 const parseMoney = v => { const n = Number(String(v).replace(/\s|zł/g, '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
@@ -526,7 +580,8 @@ function jobHtml(j){
     '<label class="f">Nazwa zlecenia<input class="title-input"' + orig(j, 'title') + ' maxlength="190" value="' + esc(j.title) + '" placeholder="' + esc(j.display_title) + '"' + edit + '></label></div>' +
     '<div class="due"><div id="zClock">' + zoneClock(j) + '</div><div class="inner">' +
       '<label class="f">Termin<input type="datetime-local"' + orig(j, 'due') + ' value="' + toLocal(j.due) + '"' + edit + '></label>' +
-      '<div class="quick"><button type="button" data-plus="30" data-k="p30"' + edit + '>+30 min</button><button type="button" data-plus="60" data-k="p60"' + edit + '>+1 godz.</button><button type="button" data-plus="120" data-k="p120"' + edit + '>+2 godz.</button><button type="button" data-tomorrow data-k="tom"' + edit + '>Jutro 10:00</button></div>' +
+      '<div class="quick"><button type="button" data-plus="30" data-k="p30"' + edit + '>+30 min</button><button type="button" data-plus="60" data-k="p60"' + edit + '>+1 godz.</button><button type="button" data-plus="120" data-k="p120"' + edit + '>+2 godz.</button><button type="button" data-tomorrow data-k="tom"' + edit + '>' + tomorrowLabel() + '</button></div>' +
+      '<div class="meta" id="zHoursNote">' + esc(hoursNote(j.due)) + '</div>' +
       '<div class="meta" id="zFirstDue">' + esc(zoneFirstDue(j)) + '</div></div></div>' +
     '<div class="card"><h4>Etap' + (closed ? ': ' + STAGE_NAME[j.stage].toLowerCase() : '') + '</h4><div class="stages" id="zStages">' + zoneStages(j) + '</div></div>' +
     '<div class="card"><h4>Kto robi</h4><div class="grid2">' +
@@ -589,6 +644,7 @@ function patchDrawer(){
   });
   $('#zClock', box).innerHTML = zoneClock(j);
   $('#zFirstDue', box).textContent = zoneFirstDue(j);
+  $('#zHoursNote', box).textContent = hoursNote(j.due);
   $('#zStages', box).innerHTML = zoneStages(j);
   $('#zNotice', box).innerHTML = zoneNotice(j);
   $('#zWork', box).textContent = worked(j);
@@ -755,7 +811,8 @@ function renderNew(){
       '<label class="f wide">Uwagi klienta<textarea name="customer_notes" maxlength="3000"></textarea></label></div></div>' +
     '<div class="card"><h4>Realizacja</h4><div class="grid2">' +
       '<label class="f wide">Termin<input type="datetime-local" name="due"></label>' +
-      '<div class="quick wide"><button type="button" data-new-due="120">Za 2 godz.</button><button type="button" data-new-due="tomorrow">Jutro 10:00</button></div>' +
+      '<div class="quick wide"><button type="button" data-new-due="120">Za 2 godz.</button><button type="button" data-new-due="tomorrow">' + tomorrowLabel() + '</button></div>' +
+      '<div class="meta wide" id="newHoursNote"></div>' +
       '<label class="f">Skąd przyszło<select name="source">' + options(SOURCES.map(s => [s, s]), 'Lada') + '</select></label>' +
       '<label class="f">Kto robi<select name="assignee_id">' + options(people, '') + '</select></label>' +
       '<label class="f wide">Notatka dla zespołu<textarea name="internal_note" maxlength="4000"></textarea></label>' +
@@ -781,6 +838,8 @@ function renderNew(){
     form.elements.number.value = suggested;
   }).catch(() => {});
   form.elements.number.addEventListener('input', e => { numberTouched = true; e.target.value = e.target.value.replace(/^\s*\d{2}\s*[.,]\s*\d{1,2}\s*_\s*/, '').replace(/\D+/g, '').slice(0, 4); });   // wklejony cały numer też działa
+  const noteNewDue = () => { const el = $('#newHoursNote'); if (el) el.textContent = hoursNote(fromLocal(form.elements.due.value)); };
+  form.addEventListener('input', e => { if (e.target === form.elements.due) noteNewDue(); });
   form.addEventListener('input', e => { if (e.target !== form.elements.number) newDirty = true; if (e.target === total) totalTouched = total.value !== ''; else sum(); });
   // Wybór z cennika Drukulatora: ceny liczy ten sam kod co w Drukulatorze (picker.js), pozycja wypełnia się sama
   if (window.D24Pick){
@@ -807,8 +866,9 @@ function renderNew(){
     else if (b.hasAttribute('data-detail-add')){ $('[data-details]', b.closest('.item')).insertAdjacentHTML('beforeend', detailRow()); }
     else if (b.hasAttribute('data-detail-remove')){ b.closest('.detail-row').remove(); }
     else if (b.dataset.newDue){
-      form.elements.due.value = toLocal(b.dataset.newDue === 'tomorrow' ? tomorrowAt(10) : Math.ceil((now() + 120 * MIN) / (15 * MIN)) * 15 * MIN);
-      newDirty = true;
+      const soon = addOpenTime(now(), 120 * MIN), rounded = Math.ceil(soon / (15 * MIN)) * 15 * MIN;
+      form.elements.due.value = toLocal(b.dataset.newDue === 'tomorrow' ? nextDayAt(10) : (inOpenHours(rounded) ? rounded : soon));
+      newDirty = true; noteNewDue();
     }
   });
   form.addEventListener('submit', async e => {
@@ -888,7 +948,7 @@ function bindAlertsCard(){
 }
 function autoDueCard(){
   const a = S.settings.auto_due;
-  return '<div class="card" id="autoDueCard"><h4>Termin wykonania sam</h4><p class="meta">Zamówienie bez terminu dostaje go od daty przyjęcia: cyfra (i wszystko, co nie jest offsetem) po pierwszej liczbie dni, offset po drugiej. Termin widzi tylko zespół na tablicy: klient go nie widzi, nie ma go w e-mailach ani na stronie zamówienia. Dotyczy zamówień złożonych po włączeniu. Zmienisz go w karcie zlecenia.</p>' +
+  return '<div class="card" id="autoDueCard"><h4>Termin wykonania sam</h4><p class="meta">Zamówienie bez terminu dostaje go od daty przyjęcia: cyfra (i wszystko, co nie jest offsetem) po pierwszej liczbie dni, offset po drugiej. Dni liczymy tylko otwarte (zob. godziny otwarcia niżej): zamówienie z piątku z terminem „1 dzień” dostaje poniedziałek. Termin widzi tylko zespół na tablicy: klient go nie widzi, nie ma go w e-mailach ani na stronie zamówienia. Dotyczy zamówień złożonych po włączeniu. Zmienisz go w karcie zlecenia.</p>' +
     '<label class="check"><input type="checkbox" id="autoDueOn"' + (a.on ? ' checked' : '') + '>Ustawiaj termin automatycznie</label>' +
     '<div class="row" style="margin-top:10px"><label class="f" style="width:150px">Cyfra, dni<input id="autoDueDigital" inputmode="numeric" maxlength="2" value="' + a.digital + '"></label>' +
     '<label class="f" style="width:150px">Offset, dni<input id="autoDueOffset" inputmode="numeric" maxlength="2" value="' + a.offset + '"></label>' +
@@ -900,6 +960,49 @@ function bindAutoDueCard(){
     if (!e.target.closest('[data-auto-due-save]')) return;
     const data = await act('auto_due', {on:$('#autoDueOn', card).checked, digital:$('#autoDueDigital', card).value.trim(), offset:$('#autoDueOffset', card).value.trim()});
     if (data){ toast(data.message); refresh(); }
+  });
+}
+function hoursCard(){
+  const h = S.settings.hours, today = dateKey(new Date());
+  const rows = h.week.map((d, i) => '<div class="hrow' + (d.open ? '' : ' off') + '" data-day="' + i + '"><label class="check"><input type="checkbox" data-h="open"' + (d.open ? ' checked' : '') + '>' + DAYS_PL[(i + 1) % 7][0].toUpperCase() + DAYS_PL[(i + 1) % 7].slice(1) + '</label>' +
+    '<input type="time" data-h="from" value="' + d.from + '"' + (d.open ? '' : ' disabled') + ' aria-label="Otwarcie, ' + DAYS_PL[(i + 1) % 7] + '"><span>–</span>' +
+    '<input type="time" data-h="to" value="' + d.to + '"' + (d.open ? '' : ' disabled') + ' aria-label="Zamknięcie, ' + DAYS_PL[(i + 1) % 7] + '"></div>').join('');
+  const closed = h.closed.filter(x => x >= today);
+  return '<div class="card" id="hoursCard"><h4>Godziny otwarcia</h4><p class="meta">Termin ustawiany przez system (sam, „Za 2 godz.”, „Jutro”, „+1 godz.”) trzyma się tych dni i godzin: nic nie wpada na weekend ani po zamknięciu. Ręcznie wpisany termin zostaje taki, jaki wpiszesz, z podpowiedzią, że jest poza godzinami.</p>' +
+    rows + '<h4 style="margin-top:14px">Dni wolne</h4><p class="meta">Święta i urlopy: te daty są traktowane jak zamknięte.</p>' +
+    '<div class="row"><label class="f" style="width:180px">Data<input type="date" id="hoursClosedDate"></label><button type="button" data-hours-add>Dodaj dzień wolny</button></div>' +
+    '<div class="chips" id="hoursClosed"></div>' +
+    '<div class="row" style="margin-top:12px"><button type="button" class="primary" data-hours-save>Zapisz godziny</button></div></div>';
+}
+function bindHoursCard(){
+  const card = $('#hoursCard'); if (!card) return;
+  let closed = S.settings.hours.closed.filter(x => x >= dateKey(new Date()));
+  const paint = () => {
+    $('#hoursClosed', card).innerHTML = closed.map(x => '<span class="chip">' + x.slice(8) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4) + '<button type="button" data-hours-del="' + x + '" aria-label="Usuń dzień wolny ' + x.slice(8) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4) + '">×</button></span>').join('');
+  };
+  paint();
+  card.addEventListener('change', e => {
+    if (e.target.dataset.h !== 'open') return;
+    const row = e.target.closest('.hrow');
+    row.classList.toggle('off', !e.target.checked);
+    $$('input[type=time]', row).forEach(el => { el.disabled = !e.target.checked; });
+  });
+  card.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-hours-add')){
+      const input = $('#hoursClosedDate', card), value = input.value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return toast('Wybierz datę dnia wolnego.');
+      if (!closed.includes(value)) closed = closed.concat(value).sort();
+      input.value = '';
+      paint();
+    } else if (b.dataset.hoursDel){
+      closed = closed.filter(x => x !== b.dataset.hoursDel);
+      paint();
+    } else if (b.hasAttribute('data-hours-save')){
+      const week = $$('.hrow', card).map(row => ({open:$('[data-h="open"]', row).checked, from:$('[data-h="from"]', row).value, to:$('[data-h="to"]', row).value}));
+      const data = await act('hours', {week, closed});
+      if (data){ toast(data.message); refresh(); }
+    }
   });
 }
 function numberCard(){
@@ -916,12 +1019,13 @@ function bindNumberCard(){
   });
 }
 function renderSettings(){
-  const head = '<div class="d-top"><b>Ustawienia tablicy</b><button type="button" data-close data-k="close">Zamknij</button></div><div class="d-body">' + (S.me.can_all ? numberCard() + autoDueCard() + alertsCard() : '');
+  const head = '<div class="d-top"><b>Ustawienia tablicy</b><button type="button" data-close data-k="close">Zamknij</button></div><div class="d-body">' + (S.me.can_all ? numberCard() + autoDueCard() + hoursCard() + alertsCard() : '');
   if (!S.me.is_admin){
     box.innerHTML = head + '</div>';
     $('[data-close]', box).focus();
     bindNumberCard();
     bindAutoDueCard();
+    bindHoursCard();
     return bindAlertsCard();
   }
   box.innerHTML = head + '<div class="card"><h4>Czytanie zleceń ze zdjęcia</h4><p class="meta">' + (S.settings.ocr
@@ -935,6 +1039,7 @@ function renderSettings(){
   $('[data-close]', box).focus();
   bindNumberCard();
   bindAutoDueCard();
+  bindHoursCard();
   bindAlertsCard();
   $('#keepFiles').addEventListener('change', async e => {
     const data = await act('settings', {keep_files:e.target.checked});
@@ -957,8 +1062,8 @@ box.addEventListener('click', e => {
   if (b.dataset.open) return openDrawer(b.dataset.open);
   const j = detail; if (!j || openId !== j.id) return;
   const id = j.id;
-  if (b.dataset.plus) setDue(id, (j.due || Math.ceil(now() / (5 * MIN)) * 5 * MIN) + b.dataset.plus * MIN).then(repaintAfter);
-  else if (b.hasAttribute('data-tomorrow')) setDue(id, tomorrowAt(10)).then(repaintAfter);
+  if (b.dataset.plus) setDue(id, addOpenTime(j.due || Math.ceil(now() / (5 * MIN)) * 5 * MIN, b.dataset.plus * MIN)).then(repaintAfter);
+  else if (b.hasAttribute('data-tomorrow')) setDue(id, nextDayAt(10)).then(repaintAfter);
   else if (b.dataset.to){ if (b.dataset.to !== j.stage) move(id, b.dataset.to).then(repaintAfter); }
   else if (b.hasAttribute('data-take')) take(id).then(repaintAfter);
   else if (b.hasAttribute('data-release')) act('release', {order_id:id}).then(data => { if (data) toast(data.message, undoAction(id, data)); repaintAfter(); });

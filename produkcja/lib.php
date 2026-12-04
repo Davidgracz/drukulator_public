@@ -392,7 +392,7 @@ function d24_jobs_due(array $order, ?array $job): string
     if ($job && !empty($job['due_at']) && substr((string) $job['due_at'], 0, 10) === $date) {
         return (string) $job['due_at'];
     }
-    return $date . ' ' . D24_JOBS_DEFAULT_TIME;
+    return $date . ' ' . d24_jobs_fit_time($date, D24_JOBS_DEFAULT_TIME);
 }
 
 /* ---------- termin wykonania ustawiany automatycznie (tylko tablica produkcji; klient go nie widzi) ---------- */
@@ -426,6 +426,149 @@ function d24_jobs_save_auto_due($on, $digital, $offset): array
     return d24_jobs_ok(!empty($on) ? 'Termin ustawi się sam: cyfra ' . (int) $digital . ' dn., offset ' . (int) $offset . ' dn.' : 'Termin nie będzie ustawiany automatycznie.');
 }
 
+/* ---------- godziny otwarcia drukarni: terminy ustawiane przez system nie wypadają w dni wolne ani po zamknięciu ---------- */
+
+const D24_JOBS_WEEKDAYS = array('poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela');
+const D24_JOBS_MAX_CLOSED_DATES = 200;
+
+/** Jak na stronie druk24.szczecin.pl: poniedziałek–piątek 8:00–18:00. */
+function d24_jobs_hours_defaults(): array
+{
+    $week = array();
+    for ($day = 0; $day < 7; $day++) {
+        $week[] = array('open' => $day < 5, 'from' => '08:00', 'to' => '18:00');
+    }
+    return array('week' => $week, 'closed' => array());
+}
+
+/** Czyści godziny otwarcia (tydzień od poniedziałku + daty wolne). Zwraca tablicę albo komunikat, co jest nie tak. */
+function d24_jobs_clean_hours($week, $closed)
+{
+    if (!is_array($week) || count($week) !== 7) {
+        return 'Brakuje któregoś dnia tygodnia.';
+    }
+    $time = '/^([01]\d|2[0-3]):[0-5]\d$/';
+    $clean = array();
+    $any_open = false;
+    foreach (array_values($week) as $index => $day) {
+        $name = D24_JOBS_WEEKDAYS[$index];
+        if (!is_array($day)) {
+            return 'Nieprawidłowe dane dla dnia: ' . $name . '.';
+        }
+        $open = !empty($day['open']);
+        $from = is_string($day['from'] ?? null) ? trim($day['from']) : '';
+        $to = is_string($day['to'] ?? null) ? trim($day['to']) : '';
+        if (!preg_match($time, $from) || !preg_match($time, $to)) {
+            if ($open) {
+                return ucfirst($name) . ': wpisz godziny otwarcia i zamknięcia (np. 08:00 i 18:00).';
+            }
+            $from = '08:00';   // dzień zamknięty: godziny nie mają znaczenia, zostają domyślne
+            $to = '18:00';
+        }
+        if ($open && $from >= $to) {
+            return ucfirst($name) . ': zamknięcie musi być po otwarciu.';
+        }
+        $any_open = $any_open || $open;
+        $clean[] = array('open' => $open, 'from' => $from, 'to' => $to);
+    }
+    if (!$any_open) {
+        return 'Przynajmniej jeden dzień tygodnia musi być otwarty.';
+    }
+    if ($closed === null || $closed === '') {
+        $closed = array();
+    }
+    if (!is_array($closed) || count($closed) > D24_JOBS_MAX_CLOSED_DATES) {
+        return 'Dni wolnych może być najwyżej ' . D24_JOBS_MAX_CLOSED_DATES . '.';
+    }
+    $dates = array();
+    foreach ($closed as $date) {
+        $date = is_string($date) ? trim($date) : '';
+        $parsed = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? DateTimeImmutable::createFromFormat('!Y-m-d', $date) : false;
+        if (!$parsed || $parsed->format('Y-m-d') !== $date || (int) substr($date, 0, 4) < 2000 || (int) substr($date, 0, 4) > 2100) {
+            return 'Nieprawidłowa data dnia wolnego.';
+        }
+        $dates[$date] = true;
+    }
+    $dates = array_keys($dates);
+    sort($dates);
+    return array('week' => $clean, 'closed' => $dates);
+}
+
+function d24_jobs_hours(): array
+{
+    $saved = get_option('d24_jobs_hours', null);
+    if (is_array($saved)) {
+        $clean = d24_jobs_clean_hours($saved['week'] ?? null, $saved['closed'] ?? array());
+        if (is_array($clean)) {
+            return $clean;
+        }
+    }
+    return d24_jobs_hours_defaults();
+}
+
+function d24_jobs_save_hours($week, $closed): array
+{
+    $clean = d24_jobs_clean_hours($week, $closed);
+    if (!is_array($clean)) {
+        return d24_jobs_fail($clean);
+    }
+    update_option('d24_jobs_hours', $clean, false);
+    $open = array();
+    foreach ($clean['week'] as $index => $day) {
+        if ($day['open']) {
+            $open[] = substr(D24_JOBS_WEEKDAYS[$index], 0, 3) . '. ' . $day['from'] . '–' . $day['to'];
+        }
+    }
+    return d24_jobs_ok('Godziny otwarcia zapisane: ' . implode(', ', $open) . ($clean['closed'] ? '; dni wolne: ' . count($clean['closed']) : '') . '.');
+}
+
+/** Godziny otwarcia w dniu (Y-m-d) jako array('08:00', '18:00') albo null, gdy zamknięte. */
+function d24_jobs_open_window(string $date, ?array $hours = null): ?array
+{
+    $hours = $hours ?? d24_jobs_hours();
+    if (in_array($date, $hours['closed'], true)) {
+        return null;
+    }
+    try {
+        $number = (int) (new DateTimeImmutable($date))->format('N');   // 1 = poniedziałek … 7 = niedziela
+    } catch (Exception $error) {
+        return null;
+    }
+    $day = $hours['week'][$number - 1] ?? null;
+    return $day && $day['open'] ? array($day['from'], $day['to']) : null;
+}
+
+/** Data po N dniach otwartych od podanej (jak WORKDAY w Excelu): piątek + 1 = poniedziałek. Null, gdy nic nie jest otwarte. */
+function d24_jobs_open_days_after(string $date, int $days, ?array $hours = null): ?string
+{
+    $hours = $hours ?? d24_jobs_hours();
+    try {
+        $cursor = new DateTimeImmutable($date);
+    } catch (Exception $error) {
+        return null;
+    }
+    $left = max(0, $days);
+    for ($step = 0; $step < 900 && $left > 0; $step++) {
+        $cursor = $cursor->modify('+1 day');
+        if (d24_jobs_open_window($cursor->format('Y-m-d'), $hours)) {
+            $left--;
+        }
+    }
+    return $left === 0 ? $cursor->format('Y-m-d') : null;
+}
+
+/** Godzina (HH:MM:SS) w dniu otwartym mieści się w godzinach pracy; w dniu zamkniętym zostaje taka, jaka była. */
+function d24_jobs_fit_time(string $date, string $time, ?array $hours = null): string
+{
+    $window = d24_jobs_open_window($date, $hours);
+    if (!$window) {
+        return $time;
+    }
+    $hm = substr($time, 0, 5);
+    $fit = $hm < $window[0] ? $window[0] : ($hm > $window[1] ? $window[1] : $hm);
+    return $fit === $hm ? $time : $fit . ':00';
+}
+
 /** „offset” tylko dla druku offsetowego. „Papier offsetowy 80 g” to papier, a nie sposób druku. */
 function d24_jobs_print_kind($items): string
 {
@@ -442,7 +585,8 @@ function d24_jobs_print_kind($items): string
 }
 
 /**
- * Termin wykonania dla zamówienia bez terminu: data przyjęcia + dni (cyfra albo offset) o domyślnej godzinie.
+ * Termin wykonania dla zamówienia bez terminu: data przyjęcia + dni otwarte (cyfra albo offset) o domyślnej godzinie
+ * (17:00, a gdy drukarnia zamyka wcześniej, to o zamknięciu).
  * Tylko dla zamówień z chwili po włączeniu funkcji i tylko otwartych. Zwraca null, gdy nic nie ustawiać.
  */
 function d24_jobs_auto_due(array $order): ?array
@@ -456,12 +600,16 @@ function d24_jobs_auto_due(array $order): ?array
     }
     $kind = d24_jobs_print_kind($order['items'] ?? array());
     $days = (int) $settings[$kind];
-    try {
-        $due = (new DateTimeImmutable(substr($created, 0, 10)))->modify('+' . $days . ' days')->format('Y-m-d') . ' ' . D24_JOBS_DEFAULT_TIME;
-    } catch (Exception $error) {
-        return null;
+    $hours = d24_jobs_hours();
+    $date = d24_jobs_open_days_after(substr($created, 0, 10), $days, $hours);
+    if ($date === null) {   // nie ma żadnego dnia otwartego: wtedy zwykłe dni kalendarzowe
+        try {
+            $date = (new DateTimeImmutable(substr($created, 0, 10)))->modify('+' . $days . ' days')->format('Y-m-d');
+        } catch (Exception $error) {
+            return null;
+        }
     }
-    return array('due' => $due, 'kind' => $kind, 'days' => $days);
+    return array('due' => $date . ' ' . d24_jobs_fit_time($date, D24_JOBS_DEFAULT_TIME, $hours), 'kind' => $kind, 'days' => $days);
 }
 
 function d24_jobs_default_pos(array $order): float
@@ -789,7 +937,7 @@ function d24_jobs_ensure(array $order, bool $auto_due = true): array
 function d24_jobs_log_auto_due(string $order_id, array $auto): void
 {
     d24_jobs_log($order_id, array('id' => 0, 'username' => 'system', 'display_name' => 'System'),
-        'Termin ustawiony automatycznie: ' . ($auto['kind'] === 'offset' ? 'offset' : 'cyfra') . ', ' . $auto['days'] . ($auto['days'] === 1 ? ' dzień' : ' dni') . ' od przyjęcia.');
+        'Termin ustawiony automatycznie: ' . ($auto['kind'] === 'offset' ? 'offset' : 'cyfra') . ', ' . $auto['days'] . ($auto['days'] === 1 ? ' dzień otwarty' : ' dni otwarte') . ' od przyjęcia.');
 }
 
 /** Dla zlecenia dodanego ręcznie bez terminu; wywoływane po wpisie o autorze, bo to on wskazuje, kto dodał zlecenie. */

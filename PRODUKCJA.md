@@ -36,8 +36,9 @@ pracownik, przez `file.php`; nazwy plików na dysku są losowe.
 
 ## Termin wykonania ustawiany sam
 
-Zamówienie bez terminu dostaje go przy pierwszym pokazaniu na tablicy: **data przyjęcia + 1 dzień dla cyfry, + 7 dni dla offsetu**,
-o godzinie 17:00. Zlecenie dodane ręcznie albo z importu bez „Daty realizacji” też.
+Zamówienie bez terminu dostaje go przy pierwszym pokazaniu na tablicy: **data przyjęcia + 1 dzień otwarty dla cyfry, + 7 dni otwartych dla offsetu**
+(jak funkcja WORKDAY w Excelu: piątek + 1 = poniedziałek; zamówienie z soboty też dostaje poniedziałek), o godzinie 17:00
+albo o zamknięciu, gdy drukarnia zamyka wcześniej (zob. „Godziny otwarcia”). Zlecenie dodane ręcznie albo z importu bez „Daty realizacji” też.
 
 - **Offset** to zamówienie, w którego nazwie, opisie albo szczegółach stoi „offsetowy” jako rodzaj druku (ulotki, plakaty,
   wizytówki). „Papier offsetowy 80 g” albo „Offset 80 g” to papier i liczy się jako cyfra. Wszystko, co nie jest offsetem
@@ -47,8 +48,25 @@ o godzinie 17:00. Zlecenie dodane ręcznie albo z importu bez „Daty realizacji
   historii zamówienia ani na stronie statusu. Pierwszy ręczny zmieniony termin zostaje zapisany jako „pierwotny”,
   a wyliczony automatycznie nie.
 - Dotyczy zamówień złożonych **po** pierwszym otwarciu tablicy z tą wersją. Starsze zostają bez terminu.
-- Zamówienia gotowe i anulowane nie dostają terminu. Dni nie uwzględniają weekendów ani świąt.
+- Zamówienia gotowe i anulowane nie dostają terminu. Dni liczą się tylko otwarte: weekendy i dni wolne są pomijane.
 - Dopisek „Termin ustawiony automatycznie” jest w historii zlecenia.
+
+## Godziny otwarcia
+
+W „Ustawieniach” (karta „Godziny otwarcia”, dla osób z pełnym dostępem) ustawiasz dla każdego dnia tygodnia, czy drukarnia jest
+otwarta i od której do której, oraz **dni wolne** (święta, urlopy: lista dat). Na start jest poniedziałek–piątek 8:00–18:00,
+jak na stronie. Co z tego wynika:
+
+- Termin automatyczny liczy tylko dni otwarte i dostaje godzinę mieszczącą się w godzinach pracy tego dnia (17:00, ale nie
+  później niż zamknięcie). Termin z samą datą (np. z importu) też dostaje godzinę w godzinach pracy, o ile dzień jest otwarty.
+- Przyciski terminu liczą czas pracy, a nie zegarowy: „Za 2 godz.” w piątek o 17:30 daje poniedziałek ok. 9:30, „+1 godz.” w karcie
+  zlecenia idzie tak samo, a „Jutro 10:00” pokazuje następny dzień otwarty (np. „Pon 10:00”, a godzina 10:00 jest dopasowana do
+  godzin otwarcia tego dnia).
+- **Termin wpisany ręcznie** (pole daty, przeciągnięcie na osi, strzałki) zostaje taki, jaki podasz, bo człowiek ma ostatnie słowo.
+  Gdy wypada poza godzinami albo w dzień zamknięty, pod polem pojawia się podpowiedź („Drukarnia jest wtedy zamknięta (sobota)”).
+- Zmiana godzin nie przestawia terminów, które już są na tablicy. Dotyczy kolejnych zamówień i kliknięć.
+- Godziny widzą wszyscy z dostępem do tablicy (potrzebują ich przyciski), zmienia tylko pełny dostęp.
+- Automatycznych świąt państwowych nie ma; dni wolne wpisujesz sam (np. 24–26.12).
 
 ## Import zleceń (przycisk „Importuj”)
 
@@ -145,6 +163,13 @@ statusem i przyciski „Nowa wizualizacja koszulek” oraz „Wgraj gotowy obraz
 a w nagłówku jest link do Wizualek. Adres `produkcja/?order=<id zlecenia>` otwiera kartę zlecenia (tak wracają użytkownicy
 z Wizualek). Pliki zlecenia można w Wizualkach wstawiać do wizualizacji; szczegóły w `WIZUALKI.md`. Bez tego uprawnienia
 (albo bez plików Wizualek na serwerze) nic z tego nie jest widoczne.
+
+## Testy
+
+`python3 tests/produkcja_godziny_e2e.py` (prawdziwy PHP, atrapa WordPressa, zamrożony zegar serwera): zapis i walidację godzin,
+termin automatyczny w dniach otwartych (weekend, dni wolne, wcześniejsze zamknięcie, otwarta sobota), przyciski terminu
+w piątek wieczorem, w sobotę i w zwykły dzień, podpowiedź przy ręcznym terminie oraz kartę godzin na komputerze i telefonie.
+`python3 tests/produkcja_cover_e2e.py` sprawdza miniatury zleceń. Oba używają atrapy z `tests/wizualki_stub/`.
 
 ## Czego nie sprawdzono
 

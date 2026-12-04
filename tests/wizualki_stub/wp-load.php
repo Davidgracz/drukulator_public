@@ -20,8 +20,8 @@ function d24_stub_pdo(): PDO
     }
     return $pdo;
 }
-function get_option($k, $d = false) { $r = d24_stub_pdo()->query('SELECT v FROM opts WHERE k = ' . d24_stub_pdo()->quote('o_' . $k))->fetchColumn(); return $r === false ? $d : $r; }
-function update_option($k, $v, $autoload = null) { d24_stub_pdo()->exec('INSERT OR REPLACE INTO opts (k, v) VALUES (' . d24_stub_pdo()->quote('o_' . $k) . ', ' . d24_stub_pdo()->quote((string) $v) . ')'); return true; }
+function get_option($k, $d = false) { $r = d24_stub_pdo()->query('SELECT v FROM opts WHERE k = ' . d24_stub_pdo()->quote('o_' . $k))->fetchColumn(); if ($r === false) { return $d; } return is_string($r) && strncmp($r, 'a:', 2) === 0 ? unserialize($r) : $r; }
+function update_option($k, $v, $autoload = null) { d24_stub_pdo()->exec('INSERT OR REPLACE INTO opts (k, v) VALUES (' . d24_stub_pdo()->quote('o_' . $k) . ', ' . d24_stub_pdo()->quote(is_array($v) ? serialize($v) : (string) $v) . ')'); return true; }
 function get_transient($k) { $r = d24_stub_pdo()->query('SELECT v FROM opts WHERE k = ' . d24_stub_pdo()->quote('t_' . $k))->fetchColumn(); return $r === false ? false : $r; }
 function set_transient($k, $v, $ttl = 0) { d24_stub_pdo()->exec('INSERT OR REPLACE INTO opts (k, v) VALUES (' . d24_stub_pdo()->quote('t_' . $k) . ', ' . d24_stub_pdo()->quote((string) $v) . ')'); return true; }
 function wp_salt($s = 'auth') { return 'test-salt-' . $s; }
@@ -39,7 +39,7 @@ function wp_date($f, $ts = null) { return (new DateTimeImmutable('@' . ($ts ?? t
 function wp_json_encode($v, $flags = 0) { return json_encode($v, $flags); }
 function wp_safe_redirect($url, $status = 302) { header('Location: ' . $url, true, 303); return true; }
 function get_temp_dir() { return sys_get_temp_dir() . '/'; }
-function current_time($t, $gmt = 0) { return gmdate('Y-m-d H:i:s'); }
+function current_time($t, $gmt = 0) { $f = getenv('D24_STUB_DIR') . '/now.txt'; return is_file($f) ? trim((string) file_get_contents($f)) : gmdate('Y-m-d H:i:s'); }   // now.txt: zamrożony czas lokalny w testach
 function wp_generate_password($len = 12, $special = true, $extra = false) { $c = 'abcdefghijklmnopqrstuvwxyz0123456789'; $o = ''; for ($i = 0; $i < $len; $i++) { $o .= $c[random_int(0, strlen($c) - 1)]; } return $o; }
 function sanitize_file_name($s) { return preg_replace('/[^A-Za-z0-9._ -]/', '-', basename((string) $s)); }
 function sanitize_key($s) { return strtolower(preg_replace('/[^a-zA-Z0-9_\-]/', '', (string) $s)); }
