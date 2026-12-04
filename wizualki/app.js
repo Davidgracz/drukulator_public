@@ -9,7 +9,7 @@
   var STATUS = { draft: 'Szkic', sent: 'Czeka na klienta', approved: 'Zaakceptowana', changes: 'Poprawki' };
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
-  var state = { me: null, csrf: '', proofs: [], filter: 'all', q: '', current: null, viewVersion: 0, mode: 'empty', editor: null, editing: null, kind: 'tshirt', dirty: false, file: null, swatches: [], loaded: false, orderId: '', order: null, orderFiles: [], orderNote: '', loadingFile: 0 };
+  var state = { me: null, csrf: '', proofs: [], filter: 'all', q: '', current: null, viewVersion: 0, mode: 'empty', editor: null, editing: null, kind: 'tshirt', dirty: false, file: null, swatches: [], loaded: false, orderId: '', order: null, orderFiles: [], orderNote: '', loadingFile: 0, moreFiles: [], attachPick: {} };
   var view = $('#view'), layout = $('#layout'), plist = $('#plist');
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -179,6 +179,37 @@
     return p.versions[p.versions.length - 1];
   }
 
+  /** „2 obrazy”, „5 obrazów”. */
+  function imagesWord(n) {
+    var few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+    return n + ' ' + (n === 1 ? 'obraz' : (few ? 'obrazy' : 'obrazów'));
+  }
+
+  function imageUrl(p, version, extraId, download) {
+    return 'image.php?id=' + p.id + '&v=' + version + (extraId ? '&x=' + extraId : '') + (download ? '&dl=1' : '');
+  }
+
+  /** Zestaw obrazów wysyłki (główny + dodatkowe). Zmieniać go można do odpowiedzi klienta, tylko w najnowszej wersji. */
+  function setHtml(p, shown, last) {
+    var extras = shown.extras || [];
+    var editable = shown.version === last.version && !last.response;
+    if (!extras.length && !editable) return '';
+    var rows = '<li><img alt="" loading="lazy" src="' + imageUrl(p, shown.version) + '"><div><strong>Obraz 1</strong> <span class="muted">· główny</span></div>'
+      + '<div class="row"><a href="' + imageUrl(p, shown.version, 0, true) + '">Pobierz</a></div></li>';
+    extras.forEach(function (x, i) {
+      rows += '<li><img alt="" loading="lazy" src="' + imageUrl(p, shown.version, x.id) + '"><div><strong>Obraz ' + (i + 2) + '</strong>'
+        + (x.label ? ' <span class="muted">· ' + esc(x.label) + '</span>' : '') + (x.from_proof ? ' <span class="muted">(dołączona wizualizacja)</span>' : '') + '</div>'
+        + '<div class="row"><a href="' + imageUrl(p, shown.version, x.id, true) + '">Pobierz</a>'
+        + (editable ? '<button type="button" class="small danger" data-act="extraRemove" data-image="' + x.id + '">Usuń</button>' : '') + '</div></li>';
+    });
+    return '<section class="set" id="setBox"><h2>Obrazy w tej wysyłce (' + (extras.length + 1) + ')</h2>'
+      + '<ul class="setlist">' + rows + '</ul>'
+      + (editable ? '<p class="muted">Chcesz wysłać klientowi kilka wizualizacji naraz? Dodaj je tutaj: pójdą jednym mailem, a klient odpowie jednym „OK” albo uwagami do całości.</p>'
+        + '<div class="dactions"><button type="button" data-act="extraPick">Dodaj pliki…</button><button type="button" data-act="extraAttach">Dołącz wizualizację z edytora…</button></div>'
+        + '<input type="file" id="extraFiles" accept="image/*" multiple hidden>' : '')
+      + '</section>';
+  }
+
   function renderDetail() {
     var p = state.current;
     var last = latestVersion(p);
@@ -199,8 +230,9 @@
       var reply = v.response ? '<br><strong>' + (v.response === 'ok' ? 'Zaakceptowana' : 'Uwagi klienta') + '</strong> · ' + esc(fmt(v.responded_at))
         + (v.response_comment ? '<div class="q">' + esc(v.response_comment) + '</div>' : '') : '';
       var history = v.log && v.log.length > 1 ? '<div class="muted">Odpowiedź zmieniana ' + (v.log.length - 1) + '×</div>' : '';
+      var more = v.extras && v.extras.length ? ' · ' + imagesWord(v.extras.length + 1) : '';
       return '<li' + (v.version === shown.version ? ' aria-current="true"' : '') + '><img data-ver="' + v.version + '" alt="Wersja ' + v.version + '" loading="lazy" src="image.php?id=' + p.id + '&v=' + v.version + '">'
-        + '<div><strong>Wersja ' + v.version + '</strong> · ' + esc(v.created_by || '') + ' · ' + esc(status) + reply + history + '</div></li>';
+        + '<div><strong>Wersja ' + v.version + '</strong> · ' + esc(v.created_by || '') + ' · ' + esc(status) + more + reply + history + '</div></li>';
     }).join('');
     view.innerHTML = '<div class="panel">'
       + '<div class="dhead"><button class="back plain" data-act="back">← Lista</button><h1>' + esc(p.title) + '</h1><span class="pill st-' + esc(p.status) + '">' + esc(STATUS[p.status] || p.status) + '</span></div>'
@@ -215,6 +247,7 @@
       + (p.order_id && state.me && state.me.can_orders ? '<a class="button" style="border:1px solid var(--rule)" href="' + orderUrl(p.order_id) + '">Otwórz zlecenie w Produkcji</a>' : '')
       + '<a class="button" style="border:1px solid var(--rule)" href="image.php?id=' + p.id + '&v=' + shown.version + '&dl=1">Pobierz JPG</a>'
       + '<button class="danger" data-act="delete">Usuń</button></div>'
+      + setHtml(p, shown, last)
       + '<h2>Wersje</h2><ul class="vers">' + versions + '</ul></div>';
   }
 
@@ -225,6 +258,7 @@
       state.editor = null;
     }
     state.file = null;
+    state.moreFiles = [];
     state.dirty = false;
   }
 
@@ -256,7 +290,7 @@
       + '<section class="ofiles" id="oFiles" hidden></section>'
       + (state.kind === 'tshirt'
         ? '<div id="edHost"></div>'
-        : '<div class="drop" id="dropImg"><p>' + (proof ? 'Aktualny obraz zostanie zastąpiony nową wersją, jeśli wybierzesz plik.' : 'Wybierz gotową wizualizację (JPG, PNG lub WebP).') + '</p><img id="imgPreview" alt="" hidden><button type="button" data-act="pick">Wybierz plik</button><input type="file" id="imgFile" accept="image/*" hidden></div>')
+        : '<div class="drop" id="dropImg"><p>' + (proof ? 'Aktualny obraz zostanie zastąpiony nową wersją, jeśli wybierzesz plik.' : 'Wybierz gotową wizualizację (JPG, PNG lub WebP).') + ' Możesz zaznaczyć kilka plików naraz: pierwszy będzie obrazem głównym, reszta pójdzie w tej samej wysyłce do klienta.</p><img id="imgPreview" alt="" hidden><p class="muted" id="imgMore" hidden></p><button type="button" data-act="pick">Wybierz pliki</button><input type="file" id="imgFile" accept="image/*" multiple hidden></div>')
       + '<div class="eactions"><button class="primary" data-act="save">Zapisz</button><button data-act="saveSend">Zapisz i wyślij…</button><button class="plain" data-act="cancel">Anuluj</button><span class="status" id="eStatus"></span></div></div>';
     if (link && !proof) {
       $('#fTitle').value = link.order.title || '';
@@ -515,7 +549,13 @@
       if (!json.success) throw new Error(json.message || 'Nie udało się zapisać.');
       state.dirty = false;
       toast(json.message || 'Zapisano.');
-      return loadList(true).then(function () { return openProof(json.id); }).then(function () { if (thenSend) openSend(); });
+      var rest = state.moreFiles || [];
+      state.moreFiles = [];
+      var extras = rest.length ? addExtraFiles(json.id, rest) : Promise.resolve(null);
+      return extras.then(function (res) {
+        if (res) reportExtras(res);
+        return loadList(true);
+      }).then(function () { return openProof(json.id); }).then(function () { if (thenSend) openSend(); });
     }).catch(function (error) {
       toast(error.message || 'Nie udało się zapisać.', true);
       buttons.forEach(function (b) { b.disabled = false; });
@@ -523,13 +563,127 @@
     });
   }
 
+  // ---------- obrazy dodatkowe jednej wysyłki ----------
+  /** Wgrywa kolejne pliki jako obrazy dodatkowe (po jednym, kolejno). Zwraca { added, failed: [komunikaty] }. */
+  function addExtraFiles(proofId, files) {
+    var result = { added: 0, failed: [] };
+    var one = function (file, maxBytes, retry) {
+      return D24Editor.imageToBlob(file, maxBytes).then(function (blob) {
+        var fd = new FormData();
+        fd.append('action', 'extra_add');
+        fd.append('id', String(proofId));
+        fd.append('label', file.name.replace(/\.[^.]+$/, '').slice(0, 120));
+        fd.append('image', blob, 'wizualizacja.jpg');
+        return post(fd);
+      }).then(function (json) {
+        if (!json.success && json._status === 413 && !retry) return one(file, MAX_JPEG_RETRY, true);
+        return json;
+      });
+    };
+    return files.reduce(function (chain, file) {
+      return chain.then(function () {
+        setStatus('Dodaję „' + file.name + '”…');
+        return one(file, MAX_JPEG, false).then(function (json) {
+          if (json.success) result.added++; else result.failed.push('„' + file.name + '”: ' + (json.message || 'nie udało się dodać'));
+        }, function (error) {
+          result.failed.push('„' + file.name + '”: ' + (error.message || 'nie udało się odczytać obrazu'));
+        });
+      });
+    }, Promise.resolve()).then(function () { setStatus(''); return result; });
+  }
+
+  function reportExtras(res) {
+    if (res.added) toast('Dodano ' + imagesWord(res.added) + ' do wysyłki.');
+    res.failed.forEach(function (m) { toast(m, true); });
+  }
+
+  function refreshCurrent(id) {
+    return loadList(true).then(function () { return openProof(id); });
+  }
+
+  function addExtrasAndRefresh(id, files) {
+    toast('Dodaję ' + imagesWord(files.length) + '…');
+    return addExtraFiles(id, files).then(function (res) { reportExtras(res); return refreshCurrent(id); });
+  }
+
+  var attachDlg = $('#attachDlg');
+
+  function attachCandidates() {
+    var p = state.current;
+    var q = ($('#attachQ').value || '').trim().toLowerCase();
+    var related = function (x) { return (p.order_id && x.order_id === p.order_id) || (p.customer_email && x.customer_email && x.customer_email.toLowerCase() === p.customer_email.toLowerCase()); };
+    var list = state.proofs.filter(function (x) { return x.id !== p.id; });
+    if (q) list = list.filter(function (x) { return [x.title, x.customer_name, x.customer_email, x.order_ref].join(' ').toLowerCase().indexOf(q) !== -1; });
+    list.sort(function (a, b) { return (related(b) ? 1 : 0) - (related(a) ? 1 : 0); });
+    return { list: list.slice(0, 60), related: related };
+  }
+
+  function renderAttach() {
+    var found = attachCandidates();
+    $('#attachList').innerHTML = found.list.length ? found.list.map(function (x) {
+      return '<li><label><input type="checkbox" value="' + x.id + '"' + (state.attachPick[x.id] ? ' checked' : '') + '><img alt="" loading="lazy" src="image.php?id=' + x.id + '&v=' + x.version + '">'
+        + '<span><strong>' + esc(x.title) + '</strong><span class="muted">' + esc([x.customer_name || x.customer_email, STATUS[x.status] || x.status].filter(Boolean).join(' · ')) + (found.related(x) ? ' · ten sam klient lub zlecenie' : '') + '</span></span></label></li>';
+    }).join('') : '<li class="muted">Brak innych wizualizacji pasujących do wyszukiwania.</li>';
+    var n = Object.keys(state.attachPick).filter(function (k) { return state.attachPick[k]; }).length;
+    $('#attachGo').disabled = !n;
+    $('#attachGo').textContent = n ? 'Dołącz zaznaczone (' + n + ')' : 'Dołącz zaznaczone';
+  }
+
+  function openAttach() {
+    if (!state.current) return;
+    state.attachPick = {};
+    $('#attachQ').value = '';
+    $('#attachError').hidden = true;
+    renderAttach();
+    if (typeof attachDlg.showModal === 'function') attachDlg.showModal(); else attachDlg.setAttribute('open', '');
+    $('#attachQ').focus();
+  }
+
+  function closeAttach() {
+    if (typeof attachDlg.close === 'function') attachDlg.close(); else attachDlg.removeAttribute('open');
+  }
+
+  $('#attachQ').addEventListener('input', renderAttach);
+  $('#attachList').addEventListener('change', function (e) {
+    if (e.target.type === 'checkbox') { state.attachPick[e.target.value] = e.target.checked; renderAttach(); }
+  });
+  $('#attachCancel').addEventListener('click', closeAttach);
+  $('#attachGo').addEventListener('click', function () {
+    var p = state.current;
+    var ids = Object.keys(state.attachPick).filter(function (k) { return state.attachPick[k]; });
+    if (!p || !ids.length) return;
+    $('#attachGo').disabled = true;
+    var failed = [];
+    ids.reduce(function (chain, from) {
+      return chain.then(function () {
+        return post({ action: 'extra_attach', id: p.id, from: Number(from) }).then(function (json) { if (!json.success) failed.push(json.message || 'nie udało się dołączyć'); });
+      });
+    }, Promise.resolve()).then(function () {
+      if (failed.length === ids.length) {
+        var err = $('#attachError');
+        err.textContent = failed[0];
+        err.hidden = false;
+        $('#attachGo').disabled = false;
+        return;
+      }
+      closeAttach();
+      toast('Dołączono ' + imagesWord(ids.length - failed.length) + '.');
+      failed.forEach(function (m) { toast(m, true); });
+      return refreshCurrent(p.id);
+    });
+  });
+
   // ---------- wysyłka ----------
   var dlg = $('#sendDlg');
 
   function defaultMessage(p) {
     var last = latestVersion(p);
+    var total = 1 + (last.extras ? last.extras.length : 0);
     var noun = p.kind === 'tshirt' ? 'wizualizację koszulek' : 'wizualizację';
     var intro = last.version > 1 ? 'Przesyłam poprawioną ' + noun + ' do akceptacji, proszę o potwierdzenie.' : 'Przesyłam ' + noun + ' do akceptacji, proszę o potwierdzenie.';
+    if (total > 1) {
+      intro = (last.version > 1 ? 'Przesyłam poprawione wizualizacje (' : 'Przesyłam wizualizacje (') + imagesWord(total) + ') do akceptacji, proszę o potwierdzenie albo wskazanie wybranej.';
+    }
     return 'Dzień dobry,\n\n' + intro + '\n\nPozdrawiam,\n' + (state.me ? state.me.name : '');
   }
 
@@ -540,7 +694,16 @@
     $('#sendTo').value = p.customer_email || '';
     $('#sendSubject').value = last.subject || ('Wizualizacja do akceptacji – ' + p.title);
     $('#sendMessage').value = last.message || defaultMessage(p);
-    $('#sendThumb').src = 'image.php?id=' + p.id + '&v=' + last.version;
+    var shots = [imageUrl(p, last.version)].concat((last.extras || []).map(function (x) { return imageUrl(p, last.version, x.id); }));
+    var strip = $('#sendThumbs');
+    strip.className = 'sthumbs' + (shots.length === 1 ? ' one' : '');
+    strip.innerHTML = shots.map(function (src, i) { return '<img alt="Obraz ' + (i + 1) + '" src="' + src + '">'; }).join('');
+    $('#sendSetNote').innerHTML = shots.length > 1
+      ? '<strong>' + esc(imagesWord(shots.length)) + ' w tej wysyłce.</strong> Klient dostanie je wszystkie w jednym mailu i odpowie na całość. <button type="button" class="plain" id="sendEditSet">Zmień zestaw</button>'
+      : '';
+    $('#sendNote').textContent = shots.length > 1
+      ? 'Klient dostanie maila z wizualizacjami w załącznikach i przyciskami „Wszystko OK” oraz „Mam uwagi” (jedna odpowiedź na całość). Ukryta kopia trafia na koszulki@druk24.szczecin.pl.'
+      : 'Klient dostanie maila z wizualizacją w załączniku i przyciskami „Wszystko OK” oraz „Mam uwagi”. Ukryta kopia trafia na koszulki@druk24.szczecin.pl.';
     $('#sendError').hidden = true;
     $('#sendGo').disabled = false;
     $('#sendGo').textContent = last.sent_at ? 'Wyślij ponownie' : 'Wyślij';
@@ -560,6 +723,12 @@
   }
 
   $('#sendCancel').addEventListener('click', closeSend);
+  $('#sendSetNote').addEventListener('click', function (e) {
+    if (e.target.id !== 'sendEditSet') return;
+    closeSend();
+    var box = $('#setBox');
+    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   $('#sendForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var p = state.current;
@@ -618,6 +787,16 @@
       if (state.editing) openProof(state.editing.id); else showEmpty();
     } else if (act === 'pick') {
       $('#imgFile').click();
+    } else if (act === 'extraPick') {
+      $('#extraFiles').click();
+    } else if (act === 'extraAttach') {
+      openAttach();
+    } else if (act === 'extraRemove') {
+      if (!confirm('Usunąć ten obraz z wysyłki? Plik zostanie skasowany.')) return;
+      post({ action: 'extra_remove', id: p.id, image_id: Number(t.dataset.image) }).then(function (json) {
+        toast(json.message, !json.success);
+        return refreshCurrent(p.id);
+      });
     } else if (act === 'pickOrder') {
       openOrderPicker();
     } else if (act === 'unlink') {
@@ -628,14 +807,25 @@
   });
 
   view.addEventListener('change', function (e) {
+    if (e.target.id === 'extraFiles') {
+      var picked = Array.prototype.slice.call(e.target.files);
+      e.target.value = '';
+      if (picked.length && state.current) addExtrasAndRefresh(state.current.id, picked);
+      return;
+    }
     if (e.target.id !== 'imgFile' || !e.target.files.length) return;
-    var file = e.target.files[0];
-    if (!/^image\//.test(file.type)) { toast('To nie jest plik graficzny.', true); return; }
-    state.file = file;
+    var files = Array.prototype.slice.call(e.target.files);
+    var bad = files.filter(function (f) { return !/^image\//.test(f.type); })[0];
+    if (bad) { toast('To nie jest plik graficzny: ' + bad.name, true); return; }
+    state.file = files[0];
+    state.moreFiles = files.slice(1);
     state.dirty = true;
     var preview = $('#imgPreview');
-    preview.src = URL.createObjectURL(file);
+    preview.src = URL.createObjectURL(files[0]);
     preview.hidden = false;
+    var more = $('#imgMore');
+    more.hidden = !state.moreFiles.length;
+    more.textContent = state.moreFiles.length ? 'Obraz główny: ' + files[0].name + '. Dodatkowe w tej samej wysyłce (' + state.moreFiles.length + '): ' + state.moreFiles.map(function (f) { return f.name; }).join(', ') : '';
   });
 
   plist.addEventListener('click', function (e) {

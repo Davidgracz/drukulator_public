@@ -326,7 +326,7 @@ def run(base):
         check('order_id' not in cols, 'przygotowanie: baza w układzie z wersji 1.0')
         out = w.php_cli("var_dump(d24_proofs_install()); $l = d24_proofs_list(); echo count($l), '|', $l[0]['order_id'] === '' ? 'pusty' : 'ZLE', '|', get_option('d24_proofs_db_version');")
         cols = [r[1] for r in w.db().execute('PRAGMA table_info(wp_drukulator_proofs)')]
-        check('order_id' in cols and out.endswith('|pusty|1.1'), 'aktualizacja dopisuje kolumnę order_id, stare wizualizacje zostają: ' + out.replace('\n', ' '))
+        check('order_id' in cols and out.endswith('|pusty|1.2'), 'aktualizacja dopisuje kolumnę order_id, stare wizualizacje zostają: ' + out.replace('\n', ' '))
         check(full.request.get(api).status == 200, 'API działa po aktualizacji')
 
         browser.close()

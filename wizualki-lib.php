@@ -20,13 +20,15 @@ if (!defined('ABSPATH')) {
 require_once __DIR__ . '/mail-audit-lib.php';
 require_once __DIR__ . '/produkcja/lib.php';
 
-const D24_PROOFS_DB_VERSION = '1.1';
+const D24_PROOFS_DB_VERSION = '1.2';
 const D24_PROOFS_PERMISSION = 'proofs_manage';
 const D24_PROOFS_MAX_IMAGE_BYTES = 12582912;   // 12 MB na jeden JPG
 const D24_PROOFS_MAX_SPEC_BYTES = 3500000;     // opis edytora wraz z wgranymi grafikami (starsze serwery MySQL mają pakiet 4 MB)
 const D24_PROOFS_KEEP_SPEC_VERSIONS = 3;       // starsze wersje tracą opis edytora (zostaje sam obraz)
 const D24_PROOFS_KEEP_DAYS = 365;              // od ostatniej zmiany
 const D24_PROOFS_MAX_RESPONSES = 10;           // tyle razy klient może zmienić odpowiedź na jedną wersję
+const D24_PROOFS_MAX_EXTRAS = 7;               // obrazów dodatkowych w jednej wysyłce (razem z głównym: 8)
+const D24_PROOFS_MAX_SET_BYTES = 20971520;     // wszystkie obrazy jednej wysyłki razem (idą w załącznikach maila)
 const D24_PROOFS_ORDER_IMAGE_MAX = 41943040;   // grafiki ze zlecenia większe niż 40 MB nie trafiają do edytora
 
 function d24_proofs_table(): string
@@ -41,6 +43,12 @@ function d24_proofs_versions_table(): string
     return $wpdb->prefix . 'drukulator_proof_versions';
 }
 
+function d24_proofs_images_table(): string
+{
+    global $wpdb;
+    return $wpdb->prefix . 'drukulator_proof_images';
+}
+
 function d24_proofs_install(): bool
 {
     if ((string) get_option('d24_proofs_db_version', '') === D24_PROOFS_DB_VERSION) {
@@ -51,6 +59,7 @@ function d24_proofs_install(): bool
     $charset = $wpdb->get_charset_collate();
     $proofs = d24_proofs_table();
     $versions = d24_proofs_versions_table();
+    $images = d24_proofs_images_table();
     dbDelta("CREATE TABLE {$proofs} (
         id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
         token char(32) NOT NULL,
@@ -97,7 +106,24 @@ function d24_proofs_install(): bool
         PRIMARY KEY  (id),
         UNIQUE KEY proof_version (proof_id,version)
     ) {$charset};");
-    foreach (array($proofs, $versions) as $table) {
+    // Obrazy dodatkowe wersji (zestaw wysyłany klientowi jednym mailem); obraz główny zostaje w tabeli wersji.
+    dbDelta("CREATE TABLE {$images} (
+        id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+        proof_id bigint(20) unsigned NOT NULL,
+        version int(10) unsigned NOT NULL,
+        pos int(10) unsigned NOT NULL DEFAULT 0,
+        file varchar(64) NOT NULL DEFAULT '',
+        bytes int(10) unsigned NOT NULL DEFAULT 0,
+        width int(10) unsigned NOT NULL DEFAULT 0,
+        height int(10) unsigned NOT NULL DEFAULT 0,
+        label varchar(120) NOT NULL DEFAULT '',
+        source_proof bigint(20) unsigned NOT NULL DEFAULT 0,
+        created_by varchar(120) NOT NULL DEFAULT '',
+        created_at datetime NOT NULL,
+        PRIMARY KEY  (id),
+        KEY proof_version (proof_id,version)
+    ) {$charset};");
+    foreach (array($proofs, $versions, $images) as $table) {
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
             return false;
         }
@@ -220,6 +246,179 @@ function d24_proofs_version_row(int $proof_id, int $version): ?array
     global $wpdb;
     $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . d24_proofs_versions_table() . ' WHERE proof_id = %d AND version = %d', $proof_id, $version), ARRAY_A);
     return is_array($row) ? $row : null;
+}
+
+/* ---------- zestaw obrazów jednej wysyłki: obraz główny + obrazy dodatkowe ---------- */
+
+/** „2 obrazy”, „5 obrazów” — liczba z poprawną odmianą. */
+function d24_proofs_images_word(int $n): string
+{
+    $few = $n % 10 >= 2 && $n % 10 <= 4 && ($n % 100 < 12 || $n % 100 > 14);
+    return $n . ' ' . ($n === 1 ? 'obraz' : ($few ? 'obrazy' : 'obrazów'));
+}
+
+/** Obrazy dodatkowe wersji, w kolejności dodawania. */
+function d24_proofs_extras(int $proof_id, int $version): array
+{
+    global $wpdb;
+    return (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d AND version = %d ORDER BY pos ASC, id ASC', $proof_id, $version), ARRAY_A);
+}
+
+function d24_proofs_extra_row(int $proof_id, int $image_id): ?array
+{
+    global $wpdb;
+    $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d AND id = %d', $proof_id, $image_id), ARRAY_A);
+    return is_array($row) ? $row : null;
+}
+
+function d24_proofs_set_bytes(array $version, array $extras): int
+{
+    return (int) $version['bytes'] + array_sum(array_map(static fn(array $e): int => (int) $e['bytes'], $extras));
+}
+
+function d24_proofs_extra_insert(int $proof_id, int $version, string $stored, int $bytes, int $width, int $height, string $label, int $source, string $author): int
+{
+    global $wpdb;
+    $pos = (int) $wpdb->get_var($wpdb->prepare('SELECT COALESCE(MAX(pos), 0) + 1 FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d AND version = %d', $proof_id, $version));
+    $ok = $wpdb->insert(d24_proofs_images_table(), array(
+        'proof_id' => $proof_id, 'version' => $version, 'pos' => $pos, 'file' => $stored, 'bytes' => $bytes, 'width' => $width, 'height' => $height,
+        'label' => d24_proofs_clean_text($label, 120), 'source_proof' => $source, 'created_by' => $author, 'created_at' => d24_proofs_now(),
+    ), array('%d', '%d', '%d', '%s', '%d', '%d', '%d', '%s', '%d', '%s', '%s'));
+    return $ok ? (int) $wpdb->insert_id : 0;
+}
+
+/** Nowa wersja dziedziczy zestaw poprzedniej (pliki są kopiowane, więc każda wersja ma własne). */
+function d24_proofs_copy_extras(int $proof_id, int $from_version, int $to_version): void
+{
+    try {
+        $dir = d24_proofs_dir();
+    } catch (RuntimeException $error) {
+        return;
+    }
+    foreach (d24_proofs_extras($proof_id, $from_version) as $row) {
+        $source = d24_proofs_file_path($row);
+        if ($source === '' || !is_file($source)) {
+            continue;
+        }
+        $stored = bin2hex(random_bytes(16)) . '.jpg';
+        if (!@copy($source, $dir . DIRECTORY_SEPARATOR . $stored)) {
+            continue;
+        }
+        @chmod($dir . DIRECTORY_SEPARATOR . $stored, 0600);
+        d24_proofs_extra_insert($proof_id, $to_version, $stored, (int) $row['bytes'], (int) $row['width'], (int) $row['height'], (string) $row['label'], (int) $row['source_proof'], (string) $row['created_by']);
+    }
+}
+
+/** Zestaw można zmieniać, dopóki klient nie odpowiedział na wersję. Zwraca [wizualizacja, wersja, obrazy dodatkowe, błąd]. */
+function d24_proofs_set_context(int $id): array
+{
+    $proof = d24_proofs_get($id);
+    if (!$proof) {
+        return array(null, null, array(), d24_proofs_result(false, 'Nie znaleziono wizualizacji.', 404));
+    }
+    $version = d24_proofs_version_row($id, (int) $proof['version']);
+    if (!$version) {
+        return array($proof, null, array(), d24_proofs_result(false, 'Ta wizualizacja nie ma jeszcze żadnej wersji.', 422));
+    }
+    if ((string) $version['response'] !== '') {
+        return array($proof, $version, array(), d24_proofs_result(false, 'Klient już odpowiedział na tę wersję. Zapisz nową wersję (Popraw), żeby zmienić zestaw obrazów.', 409));
+    }
+    return array($proof, $version, d24_proofs_extras($id, (int) $version['version']), null);
+}
+
+/** Sprawdza limity zestawu przed dodaniem obrazu o danym rozmiarze; zwraca wynik z błędem albo null. */
+function d24_proofs_set_limits(array $version, array $extras, int $bytes): ?array
+{
+    if (count($extras) >= D24_PROOFS_MAX_EXTRAS) {
+        return d24_proofs_result(false, 'W jednej wysyłce może być najwyżej ' . d24_proofs_images_word(D24_PROOFS_MAX_EXTRAS + 1) . '.', 422);
+    }
+    if (d24_proofs_set_bytes($version, $extras) + $bytes > D24_PROOFS_MAX_SET_BYTES) {
+        return d24_proofs_result(false, 'Obrazy tej wysyłki ważyłyby razem za dużo (limit ' . (int) (D24_PROOFS_MAX_SET_BYTES / 1048576) . ' MB, bo idą w załącznikach maila).', 413);
+    }
+    return null;
+}
+
+/** Dodaje do wysyłki kolejny obraz (JPG przygotowany przez aplikację). */
+function d24_proofs_extra_add(int $id, string $image_path, string $label, array $user): array
+{
+    [$proof, $version, $extras, $error] = d24_proofs_set_context($id);
+    if ($error) {
+        return $error;
+    }
+    try {
+        [$width, $height] = d24_proofs_check_image($image_path);
+    } catch (InvalidArgumentException $failure) {
+        return d24_proofs_result(false, $failure->getMessage(), 422);
+    }
+    $bytes = (int) filesize($image_path);
+    if ($limit = d24_proofs_set_limits($version, $extras, $bytes)) {
+        return $limit;
+    }
+    $stored = bin2hex(random_bytes(16)) . '.jpg';
+    $target = d24_proofs_dir() . DIRECTORY_SEPARATOR . $stored;
+    $moved = is_uploaded_file($image_path) ? move_uploaded_file($image_path, $target) : copy($image_path, $target);
+    if (!$moved) {
+        throw new RuntimeException('Nie udało się zapisać obrazu na serwerze.');
+    }
+    @chmod($target, 0600);
+    $author = d24_proofs_clean_text($user['display_name'] ?? '', 120);
+    if (!d24_proofs_extra_insert($id, (int) $version['version'], $stored, $bytes, $width, $height, $label, 0, $author)) {
+        d24_proofs_drop_file(array('file' => $stored));
+        throw new RuntimeException('Nie udało się zapisać obrazu w bazie.');
+    }
+    return d24_proofs_result(true, 'Dodano obraz do wysyłki (razem: ' . d24_proofs_images_word(count($extras) + 2) . ').', 200, array('images' => count($extras) + 2));
+}
+
+/** Dołącza do wysyłki aktualny obraz innej wizualizacji (np. zrobionej w edytorze). Kopia, więc późniejsze zmiany tamtej nic tu nie zmieniają. */
+function d24_proofs_extra_attach(int $id, int $from_id, array $user): array
+{
+    [$proof, $version, $extras, $error] = d24_proofs_set_context($id);
+    if ($error) {
+        return $error;
+    }
+    if ($from_id === $id) {
+        return d24_proofs_result(false, 'Nie można dołączyć wizualizacji do samej siebie.', 422);
+    }
+    $source = d24_proofs_get($from_id);
+    $source_version = $source ? d24_proofs_version_row($from_id, (int) $source['version']) : null;
+    if (!$source || !$source_version) {
+        return d24_proofs_result(false, 'Nie znaleziono wizualizacji do dołączenia.', 404);
+    }
+    $path = d24_proofs_file_path($source_version);
+    if ($path === '' || !is_file($path)) {
+        return d24_proofs_result(false, 'Nie ma pliku tamtej wizualizacji na serwerze.', 410);
+    }
+    if ($limit = d24_proofs_set_limits($version, $extras, (int) $source_version['bytes'])) {
+        return $limit;
+    }
+    $stored = bin2hex(random_bytes(16)) . '.jpg';
+    $target = d24_proofs_dir() . DIRECTORY_SEPARATOR . $stored;
+    if (!@copy($path, $target)) {
+        throw new RuntimeException('Nie udało się zapisać obrazu na serwerze.');
+    }
+    @chmod($target, 0600);
+    $author = d24_proofs_clean_text($user['display_name'] ?? '', 120);
+    if (!d24_proofs_extra_insert($id, (int) $version['version'], $stored, (int) $source_version['bytes'], (int) $source_version['width'], (int) $source_version['height'], (string) $source['title'], $from_id, $author)) {
+        d24_proofs_drop_file(array('file' => $stored));
+        throw new RuntimeException('Nie udało się zapisać obrazu w bazie.');
+    }
+    return d24_proofs_result(true, 'Dołączono „' . (string) $source['title'] . '” (razem: ' . d24_proofs_images_word(count($extras) + 2) . ').', 200, array('images' => count($extras) + 2));
+}
+
+function d24_proofs_extra_remove(int $id, int $image_id, array $user): array
+{
+    [$proof, $version, $extras, $error] = d24_proofs_set_context($id);
+    if ($error) {
+        return $error;
+    }
+    $row = d24_proofs_extra_row($id, $image_id);
+    if (!$row || (int) $row['version'] !== (int) $version['version']) {
+        return d24_proofs_result(false, 'Nie ma takiego obrazu w tej wysyłce.', 404);
+    }
+    global $wpdb;
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . d24_proofs_images_table() . ' WHERE id = %d', $image_id));
+    d24_proofs_drop_file($row);
+    return d24_proofs_result(true, 'Usunięto obraz z wysyłki (razem: ' . d24_proofs_images_word(count($extras)) . ').', 200, array('images' => count($extras)));
 }
 
 function d24_proofs_url(array $proof, string $query = ''): string
@@ -567,9 +766,21 @@ function d24_proofs_detail(int $id): ?array
     }
     global $wpdb;
     $rows = (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_proofs_versions_table() . ' WHERE proof_id = %d ORDER BY version ASC', $id), ARRAY_A);
+    $extras = array();
+    foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d ORDER BY pos ASC, id ASC', $id), ARRAY_A) as $image) {
+        $extras[(int) $image['version']][] = array(
+            'id' => (int) $image['id'],
+            'label' => (string) $image['label'],
+            'width' => (int) $image['width'],
+            'height' => (int) $image['height'],
+            'bytes' => (int) $image['bytes'],
+            'from_proof' => (int) $image['source_proof'],
+        );
+    }
     $versions = array();
     foreach ($rows as $row) {
         $versions[] = array(
+            'extras' => $extras[(int) $row['version']] ?? array(),
             'version' => (int) $row['version'],
             'bytes' => (int) $row['bytes'],
             'width' => (int) $row['width'],
@@ -673,6 +884,7 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
     $author = d24_proofs_clean_text($user['display_name'] ?? '', 120);
     $versions = d24_proofs_versions_table();
     $replaced = null;
+    $carry_from = null;   // numer wersji, z której nowa dziedziczy obrazy dodatkowe
     $version_no = 0;
 
     try {
@@ -714,6 +926,7 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
                         throw new RuntimeException('Nie udało się zapisać wersji w bazie.');
                     }
                 } else {
+                    $carry_from = $version_no;
                     $version_no++;
                     $ok = $wpdb->insert($versions, array(
                         'proof_id' => $id, 'version' => $version_no, 'file' => $stored, 'bytes' => $bytes, 'width' => $width, 'height' => $height,
@@ -744,6 +957,9 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
             d24_proofs_drop_file(array('file' => $stored));
         }
         throw $error;
+    }
+    if ($carry_from !== null) {
+        d24_proofs_copy_extras($id, $carry_from, $version_no);
     }
     if ($replaced) {
         d24_proofs_drop_file($replaced);
@@ -782,22 +998,32 @@ function d24_proofs_button(string $href, string $label, string $bg, string $colo
         . ';color:' . $color . ';font-weight:700;font-size:16px;text-decoration:none;">' . esc_html($label) . '</a>';
 }
 
-function d24_proofs_mail_html(array $proof, int $version, string $message): string
+/** @param array $extras obrazy dodatkowe wersji (wiersze tabeli obrazów); mail pokazuje wszystkie, po kolei */
+function d24_proofs_mail_html(array $proof, int $version, string $message, array $extras = array()): string
 {
     $contact = defined('DRUKULATOR_CONTACT_EMAIL') ? (string) DRUKULATOR_CONTACT_EMAIL : 'biuro@druk24.szczecin.pl';
     $page = d24_proofs_url($proof);
     $img = d24_proofs_url($proof, '&img=' . $version);
+    $total = count($extras) + 1;
+    $urls = array($img);
+    foreach ($extras as $extra) {
+        $urls[] = d24_proofs_url($proof, '&img=' . $version . '&x=' . (int) $extra['id']);
+    }
     $html = '<!doctype html><html lang="pl"><head><meta charset="UTF-8"></head>';
     $html .= '<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#111827;">';
     $html .= '<div style="max-width:680px;margin:0 auto;padding:24px 14px;"><div style="background:#ffffff;border:1px solid #d7dee8;border-radius:14px;padding:26px;">';
     $html .= '<div style="font-size:15px;line-height:1.7;">' . nl2br(esc_html($message)) . '</div>';
-    $html .= '<div style="margin:22px 0 6px;"><a href="' . esc_url($page) . '"><img src="' . esc_url($img) . '" alt="Wizualizacja – ' . esc_attr((string) $proof['title'])
-        . '" width="620" style="display:block;width:100%;max-width:620px;height:auto;border:1px solid #d7dee8;border-radius:8px;"></a></div>';
-    $html .= '<div style="margin:0 0 18px;font-size:13px;color:#64748b;">Wizualizacja jest też w załączniku tej wiadomości.</div>';
-    $html .= '<div style="margin:22px 0 4px;font-size:15px;font-weight:700;">Czy wizualizacja jest w porządku?</div>';
+    foreach ($urls as $index => $url) {
+        $html .= '<div style="margin:' . ($index === 0 ? '22px' : '14px') . ' 0 6px;">'
+            . ($total > 1 ? '<div style="margin:0 0 6px;font-size:13px;font-weight:700;color:#475569;">Obraz ' . ($index + 1) . ' z ' . $total . '</div>' : '')
+            . '<a href="' . esc_url($page) . '"><img src="' . esc_url($url) . '" alt="Wizualizacja' . ($total > 1 ? ' ' . ($index + 1) : '') . ' – ' . esc_attr((string) $proof['title'])
+            . '" width="620" style="display:block;width:100%;max-width:620px;height:auto;border:1px solid #d7dee8;border-radius:8px;"></a></div>';
+    }
+    $html .= '<div style="margin:0 0 18px;font-size:13px;color:#64748b;">' . ($total > 1 ? 'Wszystkie obrazy (' . $total . ') są też w załącznikach tej wiadomości.' : 'Wizualizacja jest też w załączniku tej wiadomości.') . '</div>';
+    $html .= '<div style="margin:22px 0 4px;font-size:15px;font-weight:700;">' . ($total > 1 ? 'Czy wizualizacje są w porządku?' : 'Czy wizualizacja jest w porządku?') . '</div>';
     $html .= '<div style="margin:12px 0 8px;">' . d24_proofs_button($page . '&a=ok', 'Wszystko OK', '#15803d', '#ffffff')
         . d24_proofs_button($page . '&a=changes', 'Mam uwagi', '#f1f5f9', '#0f172a') . '</div>';
-    $html .= '<div style="font-size:13px;color:#64748b;line-height:1.6;">Przyciski otwierają stronę, na której potwierdzasz wybór. Możesz też po prostu odpowiedzieć na tę wiadomość.</div>';
+    $html .= '<div style="font-size:13px;color:#64748b;line-height:1.6;">Przyciski otwierają stronę, na której potwierdzasz wybór' . ($total > 1 ? ' (odpowiedź dotyczy wszystkich obrazów razem; jeśli któryś ma być inny albo wybierasz jeden z nich, napisz to w uwagach)' : '') . '. Możesz też po prostu odpowiedzieć na tę wiadomość.</div>';
     $html .= '<div style="margin-top:22px;padding-top:16px;border-top:1px solid #d7dee8;font-size:13px;color:#475569;"><strong>Druk24 Szczecin</strong> · ' . esc_html($contact) . '</div>';
     $html .= '</div></div></body></html>';
     return $html;
@@ -832,6 +1058,16 @@ function d24_proofs_send(int $id, string $subject, string $message, array $user)
     if ($path === '' || !is_file($path)) {
         return d24_proofs_result(false, 'Nie ma pliku tej wersji na serwerze. Zapisz wizualizację jeszcze raz.', 410);
     }
+    $extras = d24_proofs_extras($id, $version_no);
+    $extra_paths = array();
+    foreach ($extras as $extra) {
+        $extra_path = d24_proofs_file_path($extra);
+        if ($extra_path === '' || !is_file($extra_path)) {
+            return d24_proofs_result(false, 'Brakuje na serwerze jednego z obrazów tej wysyłki („' . (string) $extra['label'] . '”). Usuń go z wysyłki i dodaj jeszcze raz.', 410);
+        }
+        $extra_paths[] = $extra_path;
+    }
+    $total = count($extras) + 1;
     $contact = defined('DRUKULATOR_CONTACT_EMAIL') ? (string) DRUKULATOR_CONTACT_EMAIL : 'biuro@druk24.szczecin.pl';
     $headers = array(
         'Content-Type: text/html; charset=UTF-8',
@@ -846,14 +1082,26 @@ function d24_proofs_send(int $id, string $subject, string $message, array $user)
     $slug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', remove_accents_safe((string) $proof['title'])) ?? '');
     $slug = trim($slug, '-') !== '' ? trim($slug, '-') : 'wizualizacja';
     $tmp_dir = function_exists('get_temp_dir') ? rtrim((string) get_temp_dir(), '/\\') : sys_get_temp_dir();
-    $attachment = $tmp_dir . DIRECTORY_SEPARATOR . 'druk24-' . bin2hex(random_bytes(4)) . DIRECTORY_SEPARATOR . 'druk24-' . $slug . '-v' . $version_no . '.jpg';
-    $attachment_dir = dirname($attachment);
-    $copied = @mkdir($attachment_dir, 0700, true) && @copy($path, $attachment);
+    $attachment_dir = $tmp_dir . DIRECTORY_SEPARATOR . 'druk24-' . bin2hex(random_bytes(4));
+    $prepared = @mkdir($attachment_dir, 0700, true);
+    $attachments = array();
+    $made = array();
+    foreach (array_merge(array($path), $extra_paths) as $index => $source) {
+        $target = $attachment_dir . DIRECTORY_SEPARATOR . 'druk24-' . $slug . '-v' . $version_no . ($total > 1 ? '-' . ($index + 1) : '') . '.jpg';
+        if ($prepared && @copy($source, $target)) {
+            $made[] = $target;
+            $attachments[] = $target;
+        } else {
+            $attachments[] = $source;   // bez ładnej nazwy, ale obraz i tak dociera
+        }
+    }
     try {
-        $sent = d24_mail_send('customer_proof', 'W' . $id, $email, $subject, d24_proofs_mail_html($proof, $version_no, $message), $headers, array($copied ? $attachment : $path));
+        $sent = d24_mail_send('customer_proof', 'W' . $id, $email, $subject, d24_proofs_mail_html($proof, $version_no, $message, $extras), $headers, $attachments);
     } finally {
-        if ($copied) {
-            @unlink($attachment);
+        foreach ($made as $file) {
+            @unlink($file);
+        }
+        if ($prepared) {
             @rmdir($attachment_dir);
         }
     }
@@ -868,7 +1116,7 @@ function d24_proofs_send(int $id, string $subject, string $message, array $user)
     ));
     $wpdb->update(d24_proofs_table(), array('status' => 'sent', 'sent_at' => $now, 'updated_at' => $now), array('id' => $id), array('%s', '%s', '%s'), array('%d'));
     $again = !empty($version['sent_at']);
-    d24_proofs_order_log((string) ($proof['order_id'] ?? ''), $user, 'Wizualizacja „' . (string) $proof['title'] . '” (wersja ' . $version_no . ') ' . ($again ? 'wysłana ponownie' : 'wysłana') . ' do klienta.');
+    d24_proofs_order_log((string) ($proof['order_id'] ?? ''), $user, 'Wizualizacja „' . (string) $proof['title'] . '” (wersja ' . $version_no . ($total > 1 ? ', ' . d24_proofs_images_word($total) : '') . ') ' . ($again ? 'wysłana ponownie' : 'wysłana') . ' do klienta.');
     return d24_proofs_result(true, ($again ? 'Wysłano ponownie do ' : 'Wysłano do ') . $email . '.', 200, array('sent_at' => d24_proofs_iso($now)));
 }
 
@@ -899,6 +1147,10 @@ function d24_proofs_delete(int $id, ?array $actor = null): array
     foreach ($rows as $row) {
         d24_proofs_drop_file($row);
     }
+    foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT file FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d', $id), ARRAY_A) as $row) {
+        d24_proofs_drop_file($row);
+    }
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d', $id));
     $wpdb->query($wpdb->prepare('DELETE FROM ' . d24_proofs_versions_table() . ' WHERE proof_id = %d', $id));
     $wpdb->query($wpdb->prepare('DELETE FROM ' . d24_proofs_table() . ' WHERE id = %d', $id));
     if ($actor) {
@@ -927,6 +1179,16 @@ function d24_proofs_public_version(array $proof): ?array
         (int) $proof['id']
     ), ARRAY_A);
     return is_array($row) ? $row : null;
+}
+
+/** Obrazy wersji widoczne dla klienta: najpierw główny, potem dodatkowe. Każdy: ['x' => id obrazu dodatkowego albo 0]. */
+function d24_proofs_public_set(array $proof, array $version): array
+{
+    $set = array(array('x' => 0, 'label' => ''));
+    foreach (d24_proofs_extras((int) $proof['id'], (int) $version['version']) as $extra) {
+        $set[] = array('x' => (int) $extra['id'], 'label' => (string) $extra['label']);
+    }
+    return $set;
 }
 
 /** Odpowiedź klienta ze strony wizualka.php. */
@@ -987,6 +1249,10 @@ function d24_proofs_notify_office(array $proof, int $version_no, string $respons
     $html .= '<p style="margin:0 0 10px;line-height:1.6;">Klient: <strong>' . esc_html($who) . '</strong>' . ((string) $proof['customer_email'] !== '' ? ' &lt;' . esc_html((string) $proof['customer_email']) . '&gt;' : '') . '</p>';
     if ((string) $proof['order_ref'] !== '') {
         $html .= '<p style="margin:0 0 10px;">Zlecenie: <strong>' . esc_html((string) $proof['order_ref']) . '</strong></p>';
+    }
+    $set = count(d24_proofs_extras((int) $proof['id'], $version_no)) + 1;
+    if ($set > 1) {
+        $html .= '<p style="margin:0 0 10px;">Wysyłka miała <strong>' . esc_html(d24_proofs_images_word($set)) . '</strong>; odpowiedź dotyczy całego zestawu (szczegóły w uwagach klienta).</p>';
     }
     if ($previous !== '' && $previous !== $response) {
         $html .= '<p style="margin:0 0 10px;color:#92400e;">Klient zmienił odpowiedź (wcześniej: ' . ($previous === 'ok' ? 'zaakceptowana' : 'uwagi') . ').</p>';

@@ -82,6 +82,21 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px
 .vers img{width:96px;height:54px;object-fit:cover;object-position:center top;border:1px solid var(--rule);background:#fff;cursor:pointer}
 .vers .q{margin-top:4px;padding:6px 10px;border-left:3px solid var(--rule);white-space:pre-wrap}
 .muted{color:var(--muted)}
+.set{margin:14px 0 6px}
+.setlist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.setlist li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border:1px solid var(--rule);border-radius:8px}
+.setlist img{width:96px;height:54px;object-fit:cover;object-position:center top;border:1px solid var(--rule);background:#fff}
+.setlist .row{display:flex;gap:10px;align-items:center}
+@media (max-width:620px){.setlist li{grid-template-columns:72px minmax(0,1fr)}.setlist li .row{grid-column:1 / -1}}
+.sthumbs{display:flex;flex-wrap:wrap;gap:6px}
+.sthumbs img{height:64px;width:auto;border:1px solid var(--rule);background:#fff}
+.sthumbs.one img{width:100%;height:auto;max-height:150px;object-fit:contain}
+.alist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;max-height:48vh;overflow:auto}
+.alist li.muted{padding:10px}
+.alist label{display:grid;grid-template-columns:auto 78px minmax(0,1fr);gap:10px;align-items:center;margin:0;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;font-weight:400;cursor:pointer}
+.alist img{width:78px;height:44px;object-fit:cover;object-position:center top;border:1px solid var(--rule);background:#fff}
+.alist .muted{display:block;font-size:12px}
+dialog #attachQ{width:100%}
 
 .fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 14px;align-items:start}
 .fields label{display:grid;gap:4px;font-weight:600;font-size:13px}

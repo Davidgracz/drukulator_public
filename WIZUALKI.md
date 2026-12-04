@@ -27,6 +27,27 @@ Strona klienta: `/drukulator/wizualka.php?t=<długi losowy token>`.
    odpowiedzi, w panelu licznik. Po uwagach przycisk **Popraw (nowa wersja)** otwiera edytor z poprzednim nadrukiem.
    Wersja, której klient jeszcze nie dostał, jest poprawiana na miejscu; wysłana zostaje w historii.
 
+## Kilka wizualizacji w jednej wysyłce
+
+Gdy klient ma dostać np. 3 propozycje naraz, nie trzeba wysyłać 3 maili. W szczegółach wizualizacji jest sekcja **Obrazy w tej
+wysyłce**: obraz główny (ten, który widać u góry) i obrazy dodatkowe.
+
+- **Dodaj pliki…**: zaznacz kilka plików naraz (JPG, PNG, WebP); każdy jest zmniejszany tak jak obraz główny. W „Wgraj gotowy
+  obraz” też można zaznaczyć kilka plików: pierwszy jest obrazem głównym, reszta idzie w tej samej wysyłce.
+- **Dołącz wizualizację z edytora…**: lista innych wizualizacji (najpierw te z tego samego zlecenia albo klienta, jest
+  wyszukiwarka). Do wysyłki trafia **kopia** aktualnego obrazu; tamta wizualizacja zostaje osobno i niczego w niej to nie zmienia.
+- Limity: do 8 obrazów i 20 MB razem. Przy próbie przekroczenia aplikacja mówi, co usunąć.
+- Mail ma wszystkie obrazy w załącznikach (`druk24-<nazwa>-v1-1.jpg`, `-2`, …), podgląd każdego w treści z numerem „Obraz n z N”
+  i pytanie w liczbie mnogiej. Domyślna treść zmienia się na „Przesyłam wizualizacje (3 obrazy) do akceptacji, proszę o potwierdzenie
+  albo wskazanie wybranej”. W oknie wysyłki widać miniatury całego zestawu i link „Zmień zestaw”.
+- **Klient odpowiada raz, na całość**: jedno „Wszystko OK” albo jedne uwagi. Jeśli wybiera jedną z propozycji, pisze to w uwagach
+  (strona prosi o numer obrazu). Biuro dostaje zwykły mail o odpowiedzi z dopiskiem, że wysyłka miała N obrazów.
+- Zestaw można zmieniać do chwili odpowiedzi klienta (także po wysłaniu, jeśli klient jeszcze nie odpowiedział; zmiana dotyczy
+  tego, co klient zobaczy po odświeżeniu strony, ale mail już wysłany się nie zmienia, więc po zmianach wyślij ponownie). Po
+  odpowiedzi klienta zestaw jest zablokowany.
+- Nowa wersja (np. po uwagach) dziedziczy cały zestaw; pliki są kopiowane, więc poprzednia wersja zostaje taka, jak ją klient widział.
+  Usunięcie wizualizacji kasuje też wszystkie jej obrazy dodatkowe.
+
 ## Powiązanie ze zleceniami z Produkcji
 
 Wizualizację można podpiąć pod konkretne zlecenie, a aplikacje Produkcja i Wizualki przenoszą się wzajemnie do siebie.
@@ -64,8 +85,9 @@ Pracownicy). Kto ma tylko jedno z nich, używa Wizualek po staremu (z wolnym pol
    `'proofs_manage' => 'Wizualizacje dla klientów (tworzenie, wysyłka)',` (albo wgraj plik z repozytorium, jeśli na serwerze
    nie ma w nim własnych zmian). Potem w panelu, w zakładce **Pracownicy**, zaznacz je osobom, które mają robić wizualizacje.
    Administrator WordPressa ma dostęp od razu.
-4. Wejdź na `/drukulator/wizualki/` po zalogowaniu. Tabele w bazie (`drukulator_proofs`, `drukulator_proof_versions`) utworzą się same;
-   starsza instalacja sama dostaje nową kolumnę `order_id` (powiązanie ze zleceniem), istniejące wizualizacje zostają bez zmian.
+4. Wejdź na `/drukulator/wizualki/` po zalogowaniu. Tabele w bazie (`drukulator_proofs`, `drukulator_proof_versions`,
+   `drukulator_proof_images`) utworzą się same; starsza instalacja sama dostaje nową kolumnę `order_id` (powiązanie ze zleceniem)
+   i tabelę obrazów dodatkowych, istniejące wizualizacje zostają bez zmian.
 
 Pliki obrazów leżą w podfolderze `wizualki` tego samego folderu poza stroną, co pliki zleceń z Produkcji
 (zob. `PRODUKCJA.md`, „Gdzie leżą pliki zleceń”). Klient widzi obraz tylko przez swój token, pracownik przez `wizualki/image.php`.
@@ -100,3 +122,8 @@ z prawdziwą wizualką, a `D24_OUT=/katalog` zapisuje zrzuty ekranu.
 WordPress, poczta i logowanie): uprawnienia do wizualek i zleceń, wyszukiwanie zleceń, pliki zlecenia (miniatury, obrót EXIF,
 rozpoznawanie po zawartości), zapis z powiązaniem, wpisy w historii zlecenia, sekcję w karcie zlecenia, znacznik na tablicy,
 wejścia `?order=` w obu aplikacjach, wybór zlecenia w edytorze, usunięte zlecenie i aktualizację bazy z wersji 1.0.
+
+`python3 tests/wizualki_zestaw_e2e.py` sprawdza wysyłkę kilku obrazów naraz: aktualizację bazy z wersji 1.1, dodawanie plików i dołączanie
+innych wizualizacji (limity, błędy, blokada po odpowiedzi klienta), usuwanie, mail z wieloma załącznikami, stronę klienta
+(dostęp tylko do wysłanych obrazów), jedną odpowiedź na całość, dziedziczenie zestawu przez nową wersję, sprzątanie plików oraz
+obsługę w aplikacji (wiele plików naraz, okno dołączania, okno wysyłki).

@@ -4,6 +4,7 @@
  *
  *   wizualka.php?t=TOKEN            strona z wizualizacją i przyciskami odpowiedzi
  *   wizualka.php?t=TOKEN&img=N      obraz wersji N (tylko takie, które wyszły do klienta)
+ *   wizualka.php?t=TOKEN&img=N&x=ID obraz dodatkowy wersji N (wysyłka z kilkoma obrazami)
  *   wizualka.php?t=TOKEN&a=ok       to samo co strona, z otwartym potwierdzeniem akceptacji (przycisk z maila)
  *   POST                            odpowiedź klienta; sam odczyt strony niczego nie zatwierdza
  */
@@ -82,6 +83,7 @@ textarea{min-height:130px;resize:vertical}
 .banner.warn{background:var(--warn-bg);border:1px solid #efce87;color:#7c3d06}
 .banner.err{background:#fde8e8;border:1px solid #f1b0b0;color:#7f1d1d}
 .banner strong{display:block;margin-bottom:2px}
+.setno{margin:14px 0 6px;font-weight:700;font-size:14px;color:var(--muted)}
 .quote{margin:8px 0 0;padding:10px 14px;border-left:4px solid #c3cdd9;background:#fff;white-space:pre-wrap;font-size:14px}
 .foot{margin-top:22px;color:var(--muted);font-size:13px}
 .foot a{color:#075985}
@@ -90,14 +92,18 @@ textarea{min-height:130px;resize:vertical}
 CSS;
 }
 
-function d24_proofs_public_stream(array $proof, int $version_no): void
+function d24_proofs_public_stream(array $proof, int $version_no, int $extra_id = 0): void
 {
     $public = d24_proofs_public_version($proof);
     $row = $public && $version_no <= (int) $public['version'] ? d24_proofs_version_row((int) $proof['id'], $version_no) : null;
     $path = '';
     if ($row && !empty($row['sent_at'])) {
+        if ($extra_id > 0) {   // obraz dodatkowy tej samej, już wysłanej wersji
+            $extra = d24_proofs_extra_row((int) $proof['id'], $extra_id);
+            $row = $extra && (int) $extra['version'] === $version_no ? $extra : null;
+        }
         try {
-            $path = d24_proofs_file_path($row);
+            $path = $row ? d24_proofs_file_path($row) : '';
         } catch (RuntimeException $ignored) {
             $path = '';
         }
@@ -112,7 +118,7 @@ function d24_proofs_public_stream(array $proof, int $version_no): void
     header('Content-Security-Policy: sandbox');
     header('Cache-Control: private, max-age=3600');   // obraz wersji nigdy się nie zmienia
     if (!empty($_GET['dl'])) {
-        header('Content-Disposition: attachment; filename="druk24-wizualizacja-v' . $version_no . '.jpg"');
+        header('Content-Disposition: attachment; filename="druk24-wizualizacja-v' . $version_no . ($extra_id > 0 ? '-' . $extra_id : '') . '.jpg"');
     }
     while (ob_get_level() > 0) {
         ob_end_clean();
@@ -140,7 +146,7 @@ try {
     }
 
     if ($method === 'GET' && isset($_GET['img'])) {
-        d24_proofs_public_stream($proof, (int) $_GET['img']);
+        d24_proofs_public_stream($proof, (int) $_GET['img'], (int) ($_GET['x'] ?? 0));
     }
 
     $error = '';
@@ -185,7 +191,8 @@ try {
     if ($input['response'] === 'ok' || $input['response'] === 'changes') {
         $open = $input['response'];
     }
-    $img = d24_proofs_url($proof, '&img=' . $version_no);
+    $set = d24_proofs_public_set($proof, $version);
+    $many = count($set) > 1;
     $csrf = d24_proofs_public_csrf($token, $version_no);
 
     $body = '<div class="card">';
@@ -204,14 +211,23 @@ try {
         $body .= '<div class="banner warn"><strong>Poprosiłeś(-aś) o poprawki.</strong>Pracujemy nad nową wersją.'
             . ((string) $version['response_comment'] !== '' ? '<div class="quote">' . esc_html((string) $version['response_comment']) . '</div>' : '') . '</div>';
     }
-    $body .= '<a class="shot" href="' . esc_url($img) . '" target="_blank" rel="noopener"><img src="' . esc_url($img) . '" alt="Wizualizacja: ' . esc_attr($title) . '"></a>';
+    foreach ($set as $index => $image) {
+        $img = d24_proofs_url($proof, '&img=' . $version_no . ($image['x'] > 0 ? '&x=' . $image['x'] : ''));
+        if ($many) {
+            $body .= '<p class="setno">Obraz ' . ($index + 1) . ' z ' . count($set) . '</p>';
+        }
+        $body .= '<a class="shot" href="' . esc_url($img) . '" target="_blank" rel="noopener"><img src="' . esc_url($img) . '" alt="Wizualizacja' . ($many ? ' ' . ($index + 1) : '') . ': ' . esc_attr($title) . '"></a>';
+    }
     $body .= '<p class="hint">Kliknij obraz, aby powiększyć. Kolory na ekranie mogą minimalnie różnić się od gotowego nadruku.</p>';
 
     $body .= '<form method="post" action="' . esc_url(d24_proofs_url($proof)) . '" id="answer">';
     $body .= '<input type="hidden" name="t" value="' . esc_attr($token) . '"><input type="hidden" name="version" value="' . $version_no . '"><input type="hidden" name="csrf" value="' . esc_attr($csrf) . '">';
     $body .= '<div class="hp" aria-hidden="true"><label>Strona www<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>';
     if ($response === '' && $done === '') {
-        $body .= '<h2 style="margin:0 0 8px;font-size:18px">Czy wizualizacja jest w porządku?</h2>';
+        $body .= '<h2 style="margin:0 0 8px;font-size:18px">' . ($many ? 'Czy wizualizacje są w porządku?' : 'Czy wizualizacja jest w porządku?') . '</h2>';
+        if ($many) {
+            $body .= '<p class="hint">Odpowiedź dotyczy wszystkich ' . count($set) . ' obrazów razem. Jeśli wybierasz jeden z nich albo któryś trzeba zmienić, napisz to w uwagach (podaj numer obrazu).</p>';
+        }
     } elseif ($done === '') {
         $body .= '<button type="button" class="again" id="again">Chcę zmienić odpowiedź</button>';
     }
@@ -221,11 +237,11 @@ try {
         $body .= '<div class="choice"><button type="button" class="yes" data-pick="ok" aria-pressed="' . ($open === 'ok' ? 'true' : 'false') . '">Wszystko OK</button>'
             . '<button type="button" data-pick="changes" aria-pressed="' . ($open === 'changes' ? 'true' : 'false') . '">Mam uwagi</button></div>';
         $body .= '<div class="panel' . ($open === 'ok' ? ' open' : '') . '" id="panel-ok"><h2>Potwierdź akceptację</h2>'
-            . '<p>Akceptujesz wizualizację w takiej postaci, w jakiej ją widzisz. Po akceptacji zlecenie idzie do realizacji.</p>'
+            . '<p>' . ($many ? 'Akceptujesz wszystkie ' . count($set) . ' wizualizacje w takiej postaci, w jakiej je widzisz.' : 'Akceptujesz wizualizację w takiej postaci, w jakiej ją widzisz.') . ' Po akceptacji zlecenie idzie do realizacji.</p>'
             . '<label for="okName">Imię i nazwisko (nieobowiązkowo)</label><input type="text" id="okName" name="name" maxlength="80" autocomplete="name" value="' . esc_attr($open === 'ok' ? $input['name'] : '') . '">'
             . '<button type="submit" class="send green" name="response" value="ok">Potwierdzam akceptację</button></div>';
         $body .= '<div class="panel' . ($open === 'changes' ? ' open' : '') . '" id="panel-changes"><h2>Co mamy poprawić?</h2>'
-            . '<p>Opisz zmiany własnymi słowami, np. „napis na plecach większy”, „inny kolor koszulki”.</p>'
+            . '<p>Opisz zmiany własnymi słowami, np. „napis na plecach większy”, „inny kolor koszulki”.' . ($many ? ' Napisz też, którego obrazu dotyczą (np. „obraz 2”) albo który wybierasz.' : '') . '</p>'
             . '<label for="comment">Twoje uwagi</label><textarea id="comment" name="comment" maxlength="2000">' . esc_textarea($open === 'changes' ? $input['comment'] : '') . '</textarea>'
             . '<button type="submit" class="send" name="response" value="changes">Wyślij uwagi</button></div>';
     }

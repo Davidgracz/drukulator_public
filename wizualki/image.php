@@ -37,6 +37,10 @@ if (!d24_proofs_can($user) || !d24_proofs_install()) {
 $path = '';
 try {
     $version = d24_proofs_version_row((int) ($_GET['id'] ?? 0), (int) ($_GET['v'] ?? 0));
+    if ($version && !empty($_GET['x'])) {   // obraz dodatkowy tej wersji
+        $extra = d24_proofs_extra_row((int) $_GET['id'], (int) $_GET['x']);
+        $version = $extra && (int) $extra['version'] === (int) $version['version'] ? $extra : null;
+    }
     $path = $version ? d24_proofs_file_path($version) : '';
 } catch (RuntimeException $error) {
     $path = '';
@@ -50,7 +54,7 @@ header('Content-Security-Policy: sandbox');
 if (!empty($_GET['dl'])) {
     $proof = d24_proofs_get((int) $_GET['id']);
     $slug = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', remove_accents_safe((string) ($proof['title'] ?? ''))), '-'));
-    header('Content-Disposition: attachment; filename="druk24-' . ($slug !== '' ? $slug : 'wizualizacja') . '-v' . (int) $_GET['v'] . '.jpg"');
+    header('Content-Disposition: attachment; filename="druk24-' . ($slug !== '' ? $slug : 'wizualizacja') . '-v' . (int) $_GET['v'] . (!empty($_GET['x']) ? '-' . (int) $_GET['x'] : '') . '.jpg"');
 }
 while (ob_get_level() > 0) {
     ob_end_clean();
