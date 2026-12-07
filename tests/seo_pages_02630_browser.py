@@ -72,7 +72,9 @@ for name, (path, title) in routes.items():
     descriptions.append(meta(html, r'<meta name="description" content="([^"]*)"'))
     headings.append(meta(html, r'<h1 id="routeIntroTitle">(.*?)</h1>'))
     intro_html = html[html.index('<section class="route-intro"'):html.index('<footer class="druk24-site-footer">')]
-    ok(not re.search(r'\d\s*zł', intro_html), f'{path}: cena wpisana w tekst')
+    # zasady dostawy (20 zł, od 300 zł) to nie cennik: akapit data-policy jest pominięty
+    ok(not re.search(r'\d\s*zł', re.sub(r'<p data-policy=.*?</p>', '', intro_html, flags=re.S)), f'{path}: cena wpisana w tekst')
+    ok('data-policy="dostawa"' in intro_html and 'Odbiór osobisty i dowóz na terenie Szczecina' in intro_html, f'{path}: blok odbioru i dowozu')
 for values, what in ((titles, 'tytuły'), (descriptions, 'opisy'), (headings, 'nagłówki')):
     ok(len(set(values)) == len(values), f'powtórzone {what}')
 ok(all(70 <= len(d) <= 170 for d in descriptions), [len(d) for d in descriptions])

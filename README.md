@@ -22,6 +22,7 @@ i jest osadzona w WordPressie pod adresem `/drukulator/`; zamówienia, wgrywanie
 | `assets/` | Style, grafiki, instrukcje zdjęć produktów |
 | `produkcja/` | **Druk24 Produkcja** — tablica zleceń drukarni (numery, alarmy, godziny otwarcia i dni wolne w terminach, import z kartki, miniatury zleceń); opis w `PRODUKCJA.md` |
 | `wizualki/`, `wizualka.php`, `wizualki-lib.php` | **Druk24 Wizualki** — wizualizacje koszulek dla klientów z wysyłką mailem i akceptacją online, powiązane ze zleceniami z Produkcji (grafiki ze zlecenia, przejścia w obie strony), z możliwością wysłania kilku obrazów jednym mailem i jedną odpowiedzią klienta; opis w `WIZUALKI.md` |
+| `tools/build_seo_pages.py`, `tools/drukulator-pl/` | Generator podstron SEO (20 adresów, sitemap, blok „Odbiór osobisty i dowóz na terenie Szczecina”) oraz gotowe `robots.txt` i `sitemap.xml` dla przyszłej domeny drukulator.pl; plan przełączenia domeny i poprawione przekierowania w `SEO_DRUKULATOR_PL.md` |
 | `wtyczka-cennik/` | Narzędzia do cen na podstronach `/oferta/`: `tools/` — skrypty podpinające ceny pod znaczniki `data-price` (podmienia je skrypt strony z `data/prices.json`) i audyt oferty; `druk24-cennik/` — opcjonalna wtyczka WordPressa (skróty `[d24_cena]`, `[d24_cennik]`). Nie wgrywać do `/drukulator/` |
 | `*.php` | Backend (WordPress): `send-order.php`, `upload-files.php`, `save-prices.php`, panel pracowników, monitoring |
 | `tests/` | Testy (Playwright/Python i Node) |

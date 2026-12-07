@@ -55,7 +55,7 @@ for key, (name, path, title) in tools.items():
     ok(f'data-route-intro="tool:{key}"' in html and html.count('<h1 id="routeIntroTitle"') == 1, f'{path}: tekst')
     ok(f'href="/drukulator/{path}" data-route-tool="{key}"' in home_html, f'strona główna nie linkuje do {path}')
     ok(f'{SITE}{path}</loc>' in read('sitemap.xml'), f'{path}: brak w sitemap.xml')
-    ok(not re.search(r'\d\s*zł', html[html.index('<section class="route-intro"'):html.index('<footer class="druk24-site-footer">')]), f'{path}: cena w tekście')
+    ok(not re.search(r'\d\s*zł', re.sub(r'<p data-policy=.*?</p>', '', html[html.index('<section class="route-intro"'):html.index('<footer class="druk24-site-footer">')], flags=re.S)), f'{path}: cena w tekście')
 for h in every + [read(p + 'index.html') for _, p, _ in tools.values()]:
     for href, key in re.findall(r'<a href="([^"]+)" data-route-tool="([^"]+)"', h):
         ok(href == '/drukulator/' + tools[key][1], f'zły link do generatora: {href}')

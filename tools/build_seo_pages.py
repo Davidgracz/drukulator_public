@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://druk24.szczecin.pl/drukulator/"
 APP_PATH = "/drukulator/"
-LASTMOD = "2026-11-30"
+LASTMOD = "2026-12-07"
 
 ORDER_NOTE = "Dodaj produkt do koszyka i wyślij zamówienie z tej samej strony – ostateczną cenę i termin potwierdzi drukarnia."
 
@@ -32,7 +32,7 @@ PAGES = [
         "page": "Wizytówki 24h",
         "slug": "wizytowki",
         "title": "Wizytówki Szczecin – kalkulator cen i zamówienie online | Druk24",
-        "description": "Wizytówki 90×50 i 85×55 mm, druk cyfrowy lub offsetowy. Sprawdź cenę online i wyślij zamówienie do Druk24, al. Wojska Polskiego 39a w Szczecinie.",
+        "description": "Wizytówki 90×50 i 85×55 mm, druk cyfrowy lub offsetowy. Cena online. Odbiór w Szczecinie, al. Wojska Polskiego 39a, lub dowóz gratis od 300 zł.",
         "h1": "Wizytówki w Szczecinie – cena i zamówienie online",
         "lead": "Wybierz format, rodzaj druku, wykończenie i nakład – cenę brutto zobaczysz od razu. Dodaj wizytówki do koszyka i wyślij zamówienie z tej samej strony; ostateczną cenę i termin potwierdzi drukarnia.",
         "sections": [
@@ -50,7 +50,7 @@ PAGES = [
         "page": "Ulotki 24h",
         "slug": "ulotki",
         "title": "Ulotki Szczecin – cena online i zamówienie | Druk24",
-        "description": "Ulotki płaskie i składane, 130 g, dwustronnie w kolorze, od 100 sztuk. Druk cyfrowy lub offset. Sprawdź cenę online – Druk24 Szczecin.",
+        "description": "Ulotki płaskie i składane, 130 g, od 100 sztuk, druk cyfrowy lub offset. Cena online. Odbiór w centrum Szczecina lub dowóz gratis od 300 zł.",
         "h1": "Ulotki w Szczecinie – cena i zamówienie online",
         "lead": "Ulotki drukujemy dwustronnie w kolorze na papierze 130 g. Wybierz rodzaj druku, format i nakład, a kalkulator od razu pokaże cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -73,7 +73,7 @@ PAGES = [
         "page": "Plakaty 24h",
         "slug": "plakaty",
         "title": "Druk plakatów Szczecin – cena online | Druk24",
-        "description": "Plakaty od A4 do B0: cyfrowe, offsetowe i wielkoformatowe od 1 sztuki. Sprawdź cenę druku plakatów online i zamów w Druk24 w Szczecinie.",
+        "description": "Plakaty od A4 do B0: cyfrowe, offsetowe i wielkoformatowe od 1 sztuki. Cena online. Odbiór w centrum Szczecina lub dowóz gratis od 300 zł.",
         "h1": "Druk plakatów w Szczecinie – cena online",
         "lead": "Od pojedynczej sztuki w dużym formacie po nakłady offsetowe. Wybierz rodzaj druku, format i liczbę sztuk – cena brutto pojawia się od razu. " + ORDER_NOTE,
         "sections": [
@@ -97,7 +97,7 @@ PAGES = [
         "page": "Druk cyfrowy i ksero 24h",
         "slug": "druk-cyfrowy-ksero",
         "title": "Ksero i druk cyfrowy Szczecin – cena online | Druk24",
-        "description": "Druk cyfrowy i ksero A4 oraz A3, czarno-biały i kolorowy, skanowanie, arkuszowanie, oprawa. Policz cenę online – Druk24, Szczecin.",
+        "description": "Druk cyfrowy i ksero A4 oraz A3, czarno-białe i kolorowe, skanowanie, oprawa. Cena online. Odbiór w centrum Szczecina lub dowóz od 300 zł gratis.",
         "h1": "Ksero i druk cyfrowy w Szczecinie – policz cenę online",
         "lead": "Druk i kopie czarno-białe lub kolorowe w formatach A4 i A3, jedno- albo dwustronnie. Ustaw liczbę stron i kopii, a cenę brutto zobaczysz od razu. " + ORDER_NOTE,
         "sections": [
@@ -120,7 +120,7 @@ PAGES = [
         "page": "Folie i banery 24h",
         "slug": "banery-i-folie",
         "title": "Banery i folie z nadrukiem Szczecin – cena online | Druk24",
-        "description": "Baner 510 g, siatka mesh, folie samoprzylepne, OWH i do podświetleń na wymiar. Wpisz rozmiar w cm i sprawdź cenę online – Druk24 Szczecin.",
+        "description": "Baner 510 g, siatka mesh, folie samoprzylepne i OWH na wymiar. Cena online. Odbiór w centrum Szczecina lub dowóz gratis od 300 zł.",
         "h1": "Banery i folie z nadrukiem w Szczecinie – cena na wymiar",
         "lead": "Wpisz szerokość i wysokość w centymetrach, wybierz materiał i liczbę sztuk – kalkulator od razu pokaże cenę brutto. Realizacja standardowa: 24h. " + ORDER_NOTE,
         "sections": [
@@ -142,7 +142,7 @@ PAGES = [
         "page": "Naklejki, etykiety i magnesy",
         "slug": "naklejki-etykiety-magnesy",
         "title": "Naklejki, etykiety i magnesy Szczecin – cena online | Druk24",
-        "description": "Naklejki i etykiety, także laminowane, magnesy reklamowe i oznakowanie taxi. Rozmiary od 20×20 do 500×500 mm. Cena online – Druk24 Szczecin.",
+        "description": "Naklejki, etykiety, magnesy reklamowe i oznakowanie taxi, od 20×20 do 500×500 mm. Cena online. Odbiór w Szczecinie lub dowóz od 300 zł gratis.",
         "h1": "Naklejki, etykiety i magnesy w Szczecinie – cena online",
         "lead": "Podaj rozmiar w milimetrach i liczbę sztuk, a kalkulator policzy cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -163,7 +163,7 @@ PAGES = [
         "page": "Roll-upy i X-banery",
         "slug": "roll-upy-x-banery",
         "title": "Roll-upy i X-banery Szczecin – cena online | Druk24",
-        "description": "Roll-up Standard i Exclusive 85–150 cm, wymiana wkładu oraz X-banery 60×160 i 80×180 cm. Sprawdź cenę online – Druk24 Szczecin.",
+        "description": "Roll-upy Standard i Exclusive 85–150 cm oraz X-banery 60×160 i 80×180 cm. Cena online. Odbiór w Szczecinie lub dowóz gratis od 300 zł.",
         "h1": "Roll-upy i X-banery w Szczecinie – cena online",
         "lead": "Wybierz model, rozmiar i liczbę sztuk, żeby od razu zobaczyć cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -181,7 +181,7 @@ PAGES = [
         "page": "PCV i pianki",
         "slug": "tablice-pcv-i-pianki",
         "title": "Tablice PCV i plansze z pianki Szczecin – cena | Druk24",
-        "description": "Tablice PCV z nadrukiem na folii i plansze z pianki 5 mm, formaty A3–B0 lub na wymiar. Sprawdź cenę online – Druk24 Szczecin.",
+        "description": "Tablice PCV z nadrukiem i plansze z pianki 5 mm, A3–B0 lub na wymiar. Cena online. Odbiór w Szczecinie lub dowóz gratis od 300 zł.",
         "h1": "Tablice PCV i plansze z pianki w Szczecinie",
         "lead": "Tablice reklamowe i informacyjne oraz lekkie plansze prezentacyjne. Wybierz materiał, wymiar i ilość – cena brutto pojawia się od razu. " + ORDER_NOTE,
         "sections": [
@@ -200,7 +200,7 @@ PAGES = [
         "page": "Koszulki i odzież",
         "slug": "koszulki-z-nadrukiem",
         "title": "Koszulki z nadrukiem Szczecin – cena online | Druk24",
-        "description": "Koszulki, polo, bluzy, kamizelki, czapki i torby z nadrukiem. Rabaty ilościowe od 6 sztuk. Policz cenę online – Druk24 Szczecin.",
+        "description": "Koszulki, polo, bluzy, czapki i torby z nadrukiem, rabaty od 6 sztuk. Cena online. Odbiór w Szczecinie lub dowóz gratis od 300 zł.",
         "h1": "Koszulki i odzież z nadrukiem w Szczecinie",
         "lead": "Wybierz produkt, nadruk i liczbę sztuk, a cenę brutto zobaczysz od razu. Rabaty ilościowe zaczynają się od 6 sztuk. " + ORDER_NOTE,
         "sections": [
@@ -221,7 +221,7 @@ PAGES = [
         "page": "Notesy i bloczki",
         "slug": "notesy-i-bloczki",
         "title": "Notesy i bloczki z nadrukiem Szczecin – cena | Druk24",
-        "description": "Notesy klejone i spiralowane A4–DL oraz bloczki samokopiujące z nadrukiem firmowym. Sprawdź cenę online – Druk24 Szczecin.",
+        "description": "Notesy klejone i spiralowane A4–DL oraz bloczki samokopiujące z nadrukiem. Cena online. Odbiór w Szczecinie lub dowóz gratis od 300 zł.",
         "h1": "Notesy i bloczki z nadrukiem w Szczecinie",
         "lead": "Notesy firmowe i bloczki samokopiujące w formatach A4, A5, A6 i DL. Wybierz rodzaj, format i nakład, żeby zobaczyć cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -241,7 +241,7 @@ PAGES = [
         "page": "Koperty, teczki i papier firmowy",
         "slug": "koperty-teczki-papier-firmowy",
         "title": "Koperty, teczki i papier firmowy Szczecin | Druk24",
-        "description": "Koperty z nadrukiem DL, C5, C6, teczki ofertowe i papier firmowy A4 oraz A5. Policz cenę online i zamów w Druk24 w Szczecinie.",
+        "description": "Koperty z nadrukiem DL, C5, C6, teczki ofertowe i papier firmowy A4 i A5. Cena online. Odbiór w Szczecinie lub dowóz gratis od 300 zł.",
         "h1": "Koperty, teczki ofertowe i papier firmowy",
         "lead": "Komplet druków firmowych z jednego kalkulatora. Wybierz produkt, format i nakład – cenę brutto zobaczysz od razu. " + ORDER_NOTE,
         "sections": [
@@ -265,7 +265,7 @@ PAGES = [
         "page": "Kalendarze",
         "slug": "kalendarze",
         "title": "Kalendarze firmowe z nadrukiem Szczecin – cena | Druk24",
-        "description": "Kalendarze trójdzielne, jednodzielne, plakatowe, biuwary i biurkowe piramidki z nadrukiem. Cena online – Druk24 Szczecin.",
+        "description": "Kalendarze trójdzielne, jednodzielne, plakatowe, biuwary i biurkowe z nadrukiem. Cena online. Odbiór w Szczecinie lub dowóz od 300 zł gratis.",
         "h1": "Kalendarze firmowe z nadrukiem w Szczecinie",
         "lead": "Wybierz rodzaj kalendarza, wariant i nakład, a kalkulator pokaże cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -282,7 +282,7 @@ PAGES = [
         "page": "Restauracje, hotele",
         "slug": "dla-restauracji-i-hoteli",
         "title": "Menu i podkładki dla restauracji i hoteli Szczecin | Druk24",
-        "description": "Menu drukowane i laminowane, podkładki na tacę, stojaki stołowe, notesy kelnerskie i bloczki. Cena online – Druk24 Szczecin.",
+        "description": "Menu drukowane i laminowane, podkładki na tacę, stojaki, notesy kelnerskie. Cena online. Odbiór w Szczecinie lub dowóz gratis od 300 zł.",
         "h1": "Druk dla restauracji i hoteli w Szczecinie",
         "lead": "Materiały na stoły i dla obsługi w jednym kalkulatorze. Wybierz produkt, format i nakład, żeby zobaczyć cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -303,7 +303,7 @@ PAGES = [
         "page": "Nieruchomości",
         "slug": "dla-nieruchomosci",
         "title": "Druk dla biur nieruchomości Szczecin | Druk24",
-        "description": "Wizytówki, tablice, banery, folia OWH, teczki, ulotki i papier firmowy dla agentów i deweloperów. Jedno zamówienie – Druk24 Szczecin.",
+        "description": "Wizytówki, tablice, banery, folia OWH, teczki i ulotki dla biur nieruchomości i deweloperów. Odbiór w Szczecinie lub dowóz gratis od 300 zł.",
         "h1": "Materiały dla biur nieruchomości i deweloperów",
         "lead": "Zebraliśmy w jednym miejscu to, co najczęściej zamawia branża nieruchomości. Każdy produkt ma cenę ze swojego kalkulatora, a wszystko możesz dodać do jednego zamówienia.",
         "sections": [
@@ -320,7 +320,7 @@ PAGES = [
         "page": "Oprawa prac",
         "slug": "oprawa-prac",
         "title": "Druk i oprawa prac Szczecin – bindowanie, cena | Druk24",
-        "description": "Druk A4 z oprawą: kanałowa twarda, miękka zaciskowa, spirala plastikowa lub metalowa. Prace dyplomowe i dokumenty – cena online, Szczecin.",
+        "description": "Druk A4 z oprawą: kanałowa, zaciskowa, spirala. Prace dyplomowe i dokumenty, cena online. Odbiór w centrum Szczecina lub dowóz od 300 zł gratis.",
         "h1": "Druk i oprawa prac w Szczecinie",
         "lead": "Prace dyplomowe, magisterskie i dokumenty: druk A4 razem z oprawą. Podaj liczbę stron i egzemplarzy, wybierz oprawę i zobacz cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -338,7 +338,7 @@ PAGES = [
         "page": "Laminowanie",
         "slug": "laminowanie",
         "title": "Laminowanie dokumentów Szczecin – cena online | Druk24",
-        "description": "Laminowanie dokumentów folią 80 mikronów: A6 i mniejsze, A5, A4, A3. Sprawdź cenę online – Druk24, al. Wojska Polskiego 39a, Szczecin.",
+        "description": "Laminowanie dokumentów folią 80 mikronów: A6, A5, A4, A3. Cena online. Odbiór w centrum Szczecina, al. Wojska Polskiego 39a, lub dowóz.",
         "h1": "Laminowanie dokumentów w Szczecinie",
         "lead": "Laminujemy folią 80 mikronów. Wybierz format i liczbę sztuk, a kalkulator pokaże cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -350,7 +350,7 @@ PAGES = [
         "page": "Obrazy na płótnie",
         "slug": "obrazy-na-plotnie",
         "title": "Obrazy na płótnie ze zdjęcia Szczecin – cena | Druk24",
-        "description": "Obraz ze zdjęcia na grubym płótnie i drewnianym blejtramie, boki od 30 do 150 cm. Sprawdź cenę online – Druk24 Szczecin.",
+        "description": "Obraz ze zdjęcia na płótnie i drewnianym blejtramie, boki 30–150 cm. Cena online. Odbiór w Szczecinie lub dowóz gratis od 300 zł.",
         "h1": "Obrazy na płótnie ze zdjęcia w Szczecinie",
         "lead": "Drukujemy na grubym płótnie poliestrowym naciągniętym na drewniany blejtram. Wybierz rozmiar i zobacz cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -367,7 +367,7 @@ PAGES = [
         "page": "Śluby, wesela i imprezy",
         "slug": "sluby-i-wesela",
         "title": "Zaproszenia ślubne i dekoracje weselne Szczecin | Druk24",
-        "description": "Zaproszenia A5 i DL od 20 sztuk, plany stołów i dekoracje sali na wesela i imprezy. Sprawdź cenę online – Druk24 Szczecin.",
+        "description": "Zaproszenia A5 i DL od 20 sztuk, plany stołów i dekoracje sali. Cena online. Odbiór w Szczecinie lub dowóz gratis od 300 zł.",
         "h1": "Zaproszenia, plany stołów i dekoracje weselne",
         "lead": "Druki i dekoracje na ślub, wesele i inne przyjęcia. Wybierz produkt, format i ilość, żeby zobaczyć cenę brutto. " + ORDER_NOTE,
         "sections": [
@@ -389,9 +389,13 @@ PAGES = [
 
 BY_PAGE = {entry["page"]: entry for entry in PAGES}
 
-CONTACT = """    <h2>Drukarnia w centrum Szczecina</h2>
-    <p>Druk24, al. Wojska Polskiego 39a, 70-473 Szczecin (wejście koło Fitness Universum), poniedziałek–piątek 8:00–18:00.<br>
-    Telefon: <a href="tel:+48918314747">+48 91 831 47 47</a>, <a href="tel:+48572379445">+48 572 379 445</a>.</p>
+# Zasady dostawy (20 zł, bezpłatnie od 300 zł) są te same co w js/app.js i send-order.php: zmieniając je tam, zmień też tutaj.
+# Akapit z kwotami ma data-policy – testy SEO pomijają go przy sprawdzaniu, że w tekstach nie ma cen z cennika.
+CONTACT = """    <h2>Odbiór osobisty i dowóz na terenie Szczecina</h2>
+    <p><strong>Odbiór osobisty w centrum Szczecina:</strong> gotowe wydruki odbierzesz bezpłatnie w siedzibie Druk24 przy al. Wojska Polskiego 39a, 70-473 Szczecin (wejście koło Fitness Universum), od poniedziałku do piątku w godz. 8:00–18:00.</p>
+    <p data-policy="dostawa"><strong>Dostawa na terenie Szczecina:</strong> 20 zł, a przy wartości produktów od 300 zł brutto bezpłatnie, pod wskazany adres w całym mieście.</p>
+    <p><strong>Weryfikacja plików:</strong> przed drukiem sprawdzamy spady, wymiary i rozdzielczość pliku, a ostateczną cenę i termin realizacji potwierdzamy po złożeniu zamówienia.</p>
+    <p><strong>Kontakt z drukarnią:</strong> pytania o projekt lub termin? Zadzwoń: <a href="tel:+48918314747">+48 91 831 47 47</a>, <a href="tel:+48572379445">+48 572 379 445</a> lub napisz na <a href="mailto:biuro@druk24.szczecin.pl">biuro@druk24.szczecin.pl</a>.</p>
 """
 
 
@@ -404,7 +408,7 @@ TOOLS = [
         "slug": "generator-banerow",
         "label": "Generator banerów",
         "title": "Generator banerów online – zaprojektuj baner | Druk24 Szczecin",
-        "description": "Zaprojektuj baner online: wymiary, kolory, nagłówek, kontakt i układ napisów. Zobacz podgląd w skali, sprawdź cenę i dołącz projekt do zamówienia w Druk24.",
+        "description": "Zaprojektuj baner online: wymiary, kolory, napisy i podgląd w skali. Dołącz projekt do zamówienia. Odbiór w Szczecinie lub dowóz od 300 zł gratis.",
         "h1": "Generator banerów online – zaprojektuj baner i zamów druk",
         "lead": "Podaj wymiary, wpisz treść i wybierz kolory, a zobaczysz podgląd banera w skali. Kalkulator pokazuje cenę brutto dla wybranego rozmiaru. " + ORDER_NOTE,
         "sections": [
@@ -428,7 +432,7 @@ TOOLS = [
         "slug": "generator-wizytowek",
         "label": "Generator wizytówek",
         "title": "Generator wizytówek online – zaprojektuj wizytówkę | Druk24",
-        "description": "Zaprojektuj wizytówkę online: wzory branżowe, własne logo, kolory i rewers z kodem QR. Zobacz podgląd, sprawdź cenę i zamów druk w Druk24 Szczecin.",
+        "description": "Zaprojektuj wizytówkę online: wzory branżowe, logo, kolory, rewers z kodem QR. Odbiór w Szczecinie lub dowóz od 300 zł gratis.",
         "h1": "Generator wizytówek online – zaprojektuj i zamów druk",
         "lead": "Wybierz gotowy wzór albo własny układ, wpisz dane i wgraj logo. Zobaczysz awers i rewers z linią cięcia, a gotowy projekt dołączysz do zamówienia. " + ORDER_NOTE,
         "sections": [
@@ -528,6 +532,51 @@ def js_string(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+DRUKULATOR_PL = "https://drukulator.pl/"
+
+# Pliki dla przyszłej domeny drukulator.pl. NIE są wgrywane razem z kalkulatorem:
+# trafią na serwer dopiero wtedy, gdy domena faktycznie wyświetla kalkulator (opis: SEO_DRUKULATOR_PL.md).
+ROBOTS_DRUKULATOR_PL = """User-agent: *
+Allow: /
+
+# Panel pracowniczy, wizualki, endpointy zamówień i narzędzia – nie są stronami dla wyszukiwarki
+Disallow: /produkcja/
+Disallow: /wizualki/
+Disallow: /wizualka.php
+Disallow: /staff-
+Disallow: /admin-auth.php
+Disallow: /analytics-
+Disallow: /send-order.php
+Disallow: /upload-files.php
+Disallow: /download-file.php
+Disallow: /status.php
+Disallow: /save-prices.php
+Disallow: /quote-share.php
+Disallow: /promo-validate.php
+Disallow: /health.php
+Disallow: /monitor-cron.php
+Disallow: /data/
+Disallow: /tests/
+Disallow: /tools/
+
+# Uwaga: nie blokujemy adresów z "?" – pliki js/css są ładowane z ?v=..., a Google musi je pobrać, żeby wyrenderować kalkulator.
+
+Sitemap: https://drukulator.pl/sitemap.xml
+"""
+
+
+def write_drukulator_pl():
+    folder = ROOT / "tools" / "drukulator-pl"
+    folder.mkdir(exist_ok=True)
+    urls = [DRUKULATOR_PL] + [f"{DRUKULATOR_PL}{e['slug']}/" for e in PAGES + TOOLS]
+    (folder / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"  <url><loc>{url}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for url in urls)
+        + "</urlset>\n",
+        encoding="utf-8", newline="\n")
+    (folder / "robots.txt").write_text(ROBOTS_DRUKULATOR_PL, encoding="utf-8", newline="\n")
+
+
 def main():
     index_path = ROOT / "index.html"
     index = index_path.read_text(encoding="utf-8")
@@ -557,7 +606,8 @@ def main():
         + "".join(f"  <url><loc>{url}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for url in urls)
         + "</urlset>\n",
         encoding="utf-8", newline="\n")
-    print(f"Gotowe. Podstrony produktów: {len(PAGES)}, generatorów: {len(TOOLS)}; js/seo-routes.js, sitemap.xml")
+    write_drukulator_pl()
+    print(f"Gotowe. Podstrony produktów: {len(PAGES)}, generatorów: {len(TOOLS)}; js/seo-routes.js, sitemap.xml, tools/drukulator-pl/")
 
 
 if __name__ == "__main__":
