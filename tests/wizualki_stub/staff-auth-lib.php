@@ -17,3 +17,9 @@ function d24_staff_list_users(): array
 {
     return array(array('id' => 7, 'display_name' => 'Dawid Gracz', 'active' => true, 'permissions' => array('proofs_manage', 'orders_view', 'orders_production')));
 }
+function d24_staff_can(string $permission): bool
+{
+    $user = d24_staff_current_user();
+    return $user && (!empty($user['is_admin']) || in_array($permission, (array) $user['permissions'], true));
+}
+function d24_staff_permissions_catalog(): array { return array('orders_view' => 'Podgląd zleceń', 'orders_production' => 'Produkcja'); }

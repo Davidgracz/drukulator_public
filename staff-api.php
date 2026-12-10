@@ -246,6 +246,39 @@ if (in_array($action, array('promo_save', 'promo_toggle', 'promo_delete'), true)
     d24_staff_api_response($ok, $ok ? 'Kod został usunięty.' : 'Nie znaleziono kodu.', $ok ? 200 : 404, array('promo_codes' => d24_promo_list()));
 }
 
+// Trwałe usuwanie zleceń (np. próbnych), pojedynczo albo wielu naraz: tylko administrator i pełny dostęp do produkcji.
+// Logika jest wspólna z aplikacją Produkcja (produkcja/lib.php): zamówienie, zlecenie, pliki, historia, kod rabatowy i odjęcie od statystyk.
+if ($action === 'order_purge' || $action === 'order_purge_many') {
+    if (!d24_staff_can('orders_production')) d24_staff_api_response(false, 'Zlecenia usuwa administrator albo osoba z pełnym dostępem do produkcji.', 403);
+    $jobsLib = __DIR__ . '/produkcja/lib.php';
+    if (!is_file($jobsLib)) d24_staff_api_response(false, 'Na serwerze brakuje plików aplikacji Produkcja.', 500);
+    try {
+        require_once $jobsLib;
+        if (!d24_jobs_install()) d24_staff_api_response(false, 'Nie udało się przygotować tabel w bazie danych.', 500);
+        if ($action === 'order_purge') {
+            $orderId = sanitize_text_field((string) ($data['order_id'] ?? ''));
+            if (strlen($orderId) > 64 || $orderId === '') d24_staff_api_response(false, 'Nieprawidłowy numer zlecenia.', 400);
+            $order = drukulator_orders_get($orderId);
+            if (!$order) d24_staff_api_response(false, 'Nie znaleziono zlecenia.', 404);
+            $result = d24_jobs_purge($order, $user);
+        } else {
+            $ids = array();
+            foreach (is_array($data['order_ids'] ?? null) ? $data['order_ids'] : array() as $id) {
+                if (is_string($id)) $ids[] = sanitize_text_field($id);
+            }
+            $result = d24_jobs_purge_many($ids, $user);
+        }
+    } catch (Throwable $error) {
+        error_log('[Drukulator panel] ' . $error->getMessage() . ' @ ' . $error->getFile() . ':' . $error->getLine());
+        d24_staff_api_response(false, 'Nie udało się usunąć zlecenia. Spróbuj ponownie.', 500);
+    }
+    [$ok, $message, $code, $extra] = $result;
+    d24_staff_api_response($ok, $message, $ok ? 200 : $code, $ok ? array_merge($extra, array(
+        'orders' => d24_staff_public_orders(drukulator_orders_list(500)),
+        'production_summary' => d24_production_summary(),
+    )) : array());
+}
+
 if ($action === 'order_status') {
     if (!d24_staff_can('orders_status')) d24_staff_api_response(false, 'Brak uprawnień do zmiany statusu.', 403);
     $orderId = sanitize_text_field((string) ($data['order_id'] ?? ''));

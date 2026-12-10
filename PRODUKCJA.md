@@ -183,12 +183,16 @@ według aktualnych danych zamówienia (przy zmienionej cenie kwota może się r�
 ma „Zaznacz widoczne”, „Odznacz”, „Usuń zaznaczone…”, „Gotowe”). W archiwum („Wydane i anulowane”) każdy wiersz ma pole wyboru.
 Usunięcie wymaga drugiego kliknięcia, naraz najwyżej 200 zleceń.
 
+**W panelu pracowniczym (`staff-panel.php`, zakładka „Zlecenia”):** to samo, dla administratora i osoby z uprawnieniem „Produkcja”.
+Karta zlecenia ma na dole sekcję „Usuń zlecenie”, a lista przycisk „Zaznacz kilka zleceń” (zaznaczanie, „Zaznacz widoczne”, „Odznacz”,
+„Usuń zaznaczone…”, „Gotowe”). Panel woła `staff-api.php` (akcje `order_purge` i `order_purge_many`), a ta korzysta z `produkcja/lib.php`.
+
 ## Testy
 
 `python3 tests/produkcja_godziny_e2e.py` (prawdziwy PHP, atrapa WordPressa, zamrożony zegar serwera): zapis i walidację godzin,
 termin automatyczny w dniach otwartych (weekend, dni wolne, wcześniejsze zamknięcie, otwarta sobota), przyciski terminu
 w piątek wieczorem, w sobotę i w zwykły dzień, podpowiedź przy ręcznym terminie oraz kartę godzin na komputerze i telefonie.
-`python3 tests/produkcja_cover_e2e.py` sprawdza miniatury zleceń. `python3 tests/produkcja_usuwanie_e2e.py` i `tests/produkcja_usuwanie_wiele_e2e.py` sprawdzają usuwanie zleceń (uprawnienia, pliki, tabele, karta i tryb zaznaczania z potwierdzeniem, archiwum, telefon). `tests/produkcja_nowe_okno_e2e.py` sprawdza okienko dodawania zlecenia (środek ekranu, telefon, wysyłanie formularza, zamykanie). Używają atrapy z `tests/wizualki_stub/`.
+`python3 tests/produkcja_cover_e2e.py` sprawdza miniatury zleceń. `python3 tests/produkcja_usuwanie_e2e.py` i `tests/produkcja_usuwanie_wiele_e2e.py` sprawdzają usuwanie zleceń (uprawnienia, pliki, tabele, karta i tryb zaznaczania z potwierdzeniem, archiwum, telefon). `tests/produkcja_nowe_okno_e2e.py` sprawdza okienko dodawania zlecenia (środek ekranu, telefon, wysyłanie formularza, zamykanie). `tests/staff_panel_usuwanie_e2e.py` sprawdza usuwanie w panelu pracowniczym (API, karta, zaznaczanie). Używają atrapy z `tests/wizualki_stub/`.
 
 ## Czego nie sprawdzono
 
