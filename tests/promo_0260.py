@@ -33,7 +33,8 @@ js=(root/'js/app.js').read_text()
 pages_block=js[js.index('const pages = ['):js.index('];',js.index('const pages = ['))]
 js_pages=re.findall(r'\[\s*"([^"]+)",\s*render\w+\s*\]',pages_block)
 admin=re.search(r'const ADMIN_PAGE_NAMES = new Set\(\[([^\]]*)\]\)',js).group(1); admin=re.findall(r'"([^"]+)"',admin)
-js_public=[n for n in js_pages if n!='Start' and n not in admin]
+info=re.findall(r'"([^"]+)"',re.search(r'const INFO_PAGE_NAMES = new Set\(\[([^\]]*)\]\)',js).group(1))  # Oferta, O nas, Kontakt to nie produkty
+js_public=[n for n in js_pages if n!='Start' and n not in admin and n not in info]
 php_pages=json.loads(subprocess.run(['php','-r','require $argv[1]; echo json_encode(d24_promo_product_pages(), JSON_UNESCAPED_UNICODE);','--',str(root/'promo-lib.php')],capture_output=True,text=True,check=True).stdout)
 assert sorted(js_public)==sorted(php_pages),('lista kategorii w promo-lib.php rozjechała się z menu w js/app.js',sorted(set(js_public)^set(php_pages)))
 # kategoria pozycji: klient dopisuje meta.page, przekazuje pozycje do promo-validate.php, serwer liczy od pozycji z koszyka

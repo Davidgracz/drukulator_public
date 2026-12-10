@@ -149,6 +149,8 @@ try {
         $result = d24_jobs_save_hours($data['week'] ?? null, $data['closed'] ?? array());
     } elseif ($action === 'alerts') {
         $result = d24_jobs_save_alerts($data['pickup_minutes'] ?? null, $data['rules'] ?? null, $user);
+    } elseif ($action === 'purge_many') {
+        $result = d24_jobs_purge_many(is_array($data['order_ids'] ?? null) ? $data['order_ids'] : array(), $user);
     } elseif ($action === 'file_remove') {
         $result = d24_jobs_remove_file((int) $text('file_id'), $user);
     } else {
@@ -183,6 +185,9 @@ try {
                 break;
             case 'undo':
                 $result = d24_jobs_undo($order, (int) $text('log_id'), $user);
+                break;
+            case 'purge':
+                $result = d24_jobs_purge($order, $user);
                 break;
             case 'upload':
                 $chunk = $_FILES['chunk'] ?? null;

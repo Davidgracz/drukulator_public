@@ -423,7 +423,7 @@ function d24_proofs_extra_remove(int $id, int $image_id, array $user): array
 
 function d24_proofs_url(array $proof, string $query = ''): string
 {
-    return home_url('/drukulator/wizualka.php?t=' . (string) $proof['token'] . $query);
+    return home_url('/' . basename(__DIR__) . '/wizualka.php?t=' . (string) $proof['token'] . $query);
 }
 
 function d24_proofs_status_label(string $status): string
@@ -1240,7 +1240,7 @@ function d24_proofs_notify_office(array $proof, int $version_no, string $respons
     $ok = $response === 'ok';
     $who = trim(((string) $proof['customer_name'] !== '' ? (string) $proof['customer_name'] : (string) $proof['customer_email']) . ($name !== '' ? ' (podpisał/a: ' . $name . ')' : ''));
     $subject = ($ok ? 'Wizualizacja zaakceptowana – ' : 'Uwagi do wizualizacji – ') . (string) $proof['title'];
-    $app = home_url('/drukulator/wizualki/?id=' . (int) $proof['id']);
+    $app = home_url('/' . basename(__DIR__) . '/wizualki/?id=' . (int) $proof['id']);
     $html = '<!doctype html><html lang="pl"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#111827;">';
     $html .= '<div style="max-width:640px;margin:0 auto;padding:24px 14px;"><div style="background:#ffffff;border:1px solid #d7dee8;border-radius:14px;padding:24px;">';
     $html .= '<div style="display:inline-block;padding:6px 11px;border-radius:999px;font-size:13px;font-weight:700;background:' . ($ok ? '#dcfce7;color:#166534' : '#fef3c7;color:#92400e') . ';">'

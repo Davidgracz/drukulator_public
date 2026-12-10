@@ -17,6 +17,7 @@ function wp_timezone() { return new DateTimeZone('Europe/Warsaw'); }
 function wp_date($format, $ts = null) { return (new DateTimeImmutable('@' . ($ts ?? time())))->setTimezone(wp_timezone())->format($format); }
 function current_time($type, $gmt = 0) { return gmdate('Y-m-d H:i:s'); }
 function sanitize_text_field($s) { return trim(strip_tags((string) $s)); }
+function wp_json_encode($v, $f = 0) { return json_encode($v, $f); }
 class FakeWpdb {
     public string $prefix = 'wp_'; public PDO $pdo;
     function __construct() { $this->pdo = new PDO('sqlite::memory:'); $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); }
@@ -88,7 +89,7 @@ if ($mode === 'upgrade') {
 }
 
 ok(d24_analytics_install(), 'install');
-eq(get_option('d24_analytics_db_version'), '2.2', 'wersja bazy 2.2 (0.26.9; kolumny price_seen z 2.1 zostają)');
+eq(get_option('d24_analytics_db_version'), '2.3', 'wersja bazy 2.3 (0.26.42; kolumny price_seen z 2.1 zostają)');
 $A = d24_h('a'); $B = d24_h('b'); $C = d24_h('c');
 // Sesja A: konfiguracja → cena → wycena → koszyk → kasa → błąd wysyłki
 d24_analytics_browser_event('page_view', array('page' => 'Plakaty 24h', 'source' => 'search'), $A);

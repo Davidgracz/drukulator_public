@@ -27,9 +27,9 @@ with sync_playwright() as p:
         page.evaluate('''([pr,tr,ci])=>{window.fetch=async u=>({ok:true,json:async()=>String(u).includes("prices.json")?pr:String(u).includes("search-terms.json")?tr:String(u).includes("case-items.json")?ci:{success:true}})}''',[prices,terms,cases])
         for style in styles: page.evaluate('css=>{const node=document.createElement("style");node.textContent=css;document.head.append(node);}',(root/style).read_text())
         for script in scripts: page.add_script_tag(content=(root/script).read_text())
-        page.wait_for_selector('#homeProductSearch',timeout=15000)
+        page.wait_for_selector('#homeProductSearch',state='attached',timeout=15000)
         def open_page(name):
-            page.locator(f'.nav-button[data-page="{name}"]').first.evaluate('(n)=>n.click()')
+            page.locator(f'.nav-button[data-page="{name}"], [data-header-page="{name}"]').first.evaluate('(n)=>n.click()')
             page.wait_for_timeout(500)
         # --- Pianki: kafelki formatów bez rozmiarów w mm, z ceną za sztukę z cennika
         open_page('PCV i pianki'); page.wait_for_selector('#pvcProduct')
@@ -62,8 +62,9 @@ with sync_playwright() as p:
         assert '45 × 60 cm' in page.locator('.d24-preview-fold').first.inner_text()
         # --- Czapka raperka = Malfini RAP 5P 301
         page.route('https://shop.malfini.com/**',lambda r: r.fulfill(status=200,content_type='image/png',body=png(4,4)))
-        open_page('Start'); page.wait_for_selector('[data-home-page="Koszulki i odzież"]')
-        page.locator('[data-home-page="Koszulki i odzież"]').first.evaluate('(n)=>n.click()'); page.wait_for_selector('#appCategory')
+        # Koszulek nie ma w lewym menu; strona z set_content nie ma adresu, więc wchodzimy przez wyszukiwarkę
+        page.locator('#productSearch').evaluate('(e)=>{e.value="koszulki";e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))}')
+        page.wait_for_selector('#appCategory',state='attached')
         page.locator('#appCategory').select_option(label='Czapki'); page.wait_for_timeout(400)
         page.locator('#appProduct').select_option(label='Czapka raperka'); page.wait_for_timeout(800)
         card=page.locator('#content')

@@ -203,6 +203,7 @@ def run(base):
         check('wybrany plik' in page.inner_text('#zFiles') and page.locator('#zFiles [data-cover="auto"]').count() == 1, 'wybór z karty zmienia kafelek, a karta oferuje powrót do automatu')
         page.click('#zFiles [data-cover="none"]')
         page.wait_for_function("() => !document.querySelector('.ticket[data-id=\"" + a + "\"] img.cover')")
+        page.wait_for_function("() => document.querySelector('#zFiles') && document.querySelector('#zFiles').innerText.includes('wyłączona')")   # karta przerysowuje się chwilę po kafelku
         check('wyłączona' in page.inner_text('#zFiles'), 'wyłączenie miniatury usuwa ją z kafelka')
         page.click('#zFiles [data-cover="auto"]')
         page.wait_for_function("(src) => document.querySelector('.ticket[data-id=\"" + a + "\"] img.cover')?.getAttribute('src') === src", arg=f"thumb.php?id={fa['logo klienta.png']}")

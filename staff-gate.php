@@ -45,4 +45,4 @@ if (!d24_staff_verify_gate_phrase($phrase)) {
 
 delete_transient($rateKey);
 d24_staff_open_gate();
-d24_gate_response(true, 'Panel pracowniczy odblokowany.', 200, array('url' => home_url('/drukulator/staff-login.php')));
+d24_gate_response(true, 'Panel pracowniczy odblokowany.', 200, array('url' => home_url('/' . basename(__DIR__) . '/staff-login.php')));

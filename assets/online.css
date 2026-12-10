@@ -1,0 +1,85 @@
+/* 0.26.37v — Druk24 online: logo, górne menu, Oferta / O nas / Kontakt. */
+/* Logo Druk24 online (SVG) w nagłówku; wysokość wynika z proporcji pliku. */
+.druk24-site-logo.druk24-online-logo img { display: block; width: 188px; max-width: 100%; height: auto; max-height: none; }
+.druk24-site-logo.druk24-online-logo.logo-missing { color: #fff; }
+@media (max-width: 760px) { .druk24-site-logo.druk24-online-logo img { width: 134px; max-width: 134px; } }
+@media (max-width: 365px) { .druk24-site-logo.druk24-online-logo img { width: 112px; max-width: 112px; } }
+
+.sidebar .product-search { margin-top: 4px; }
+
+.d24-status { position: relative; }
+.d24-status__toggle { display: inline-flex; align-items: center; gap: 6px; padding: 31px 0 28px; border: 0; background: none; color: var(--header-text); font: inherit; font-size: 15px; font-weight: 750; line-height: 1; white-space: nowrap; cursor: pointer; }
+.d24-status__toggle:hover, .d24-status__toggle[aria-expanded="true"] { color: var(--druk24-blue); }
+.d24-status__panel { position: absolute; top: calc(100% - 14px); right: 0; z-index: 90; min-width: 270px; display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--header-border); border-radius: 14px; background: var(--header-bg); box-shadow: var(--header-shadow); }
+.d24-status__panel[hidden] { display: none; }
+.d24-status__panel p { margin: 0 0 4px; color: var(--header-text); opacity: .7; font-size: 13px; }
+.druk24-site-navigation .d24-status__panel a { padding: 6px 0; }
+.druk24-site-navigation .d24-status__panel a::after { display: none; }
+
+body.is-info-page:not(.has-cart-items) .quote-dock,
+body.is-info-page:not(.has-cart-items) .mobile-cart-bar { display: none !important; }
+
+.d24-info { width: 100%; max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; color: var(--text); }
+.d24-info--text { max-width: 820px; }
+.d24-info__head { padding: 14px 2px 2px; }
+.d24-info__eyebrow { display: block; margin-bottom: 8px; color: var(--druk24-blue); font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.d24-info__head h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); letter-spacing: -.03em; line-height: 1.1; }
+.d24-info__head p { margin: 10px 0 0; color: var(--muted); max-width: 640px; }
+.d24-card { padding: 26px 28px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+.d24-info--text .d24-card p { line-height: 1.75; margin: 0 0 14px; }
+.d24-info--text .d24-card p:last-child { margin-bottom: 0; }
+
+.d24-info--text .d24-card p.d24-about__motto { margin: 22px 0 18px; padding-top: 18px; border-top: 2px solid var(--druk24-blue); font-size: 18px; font-weight: 800; line-height: 1.5; }
+.d24-about__cta { display: inline-block; text-decoration: none; }
+
+.d24-offer { columns: 3 260px; column-gap: 18px; }
+.d24-offer__group { break-inside: avoid; margin: 0 0 18px; padding: 18px 22px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+.d24-offer__group h2 { margin: 0 0 8px; padding-bottom: 8px; border-bottom: 2px solid var(--druk24-blue); color: var(--druk24-blue); font-size: 22px; }
+.d24-offer__group ul { list-style: none; margin: 0; padding: 0; }
+.d24-offer__group li { padding: 6px 0; }
+.d24-offer__group a { color: var(--text); font-weight: 650; text-decoration: none; }
+.d24-offer__group a:hover, .d24-offer__group a:focus-visible { color: var(--druk24-blue); text-decoration: underline; }
+.d24-offer__group small { display: block; color: var(--muted); font-size: 12px; }
+
+.d24-hours { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.d24-hours__card { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 28px 18px; border-radius: 18px; border: 1px solid var(--border); background: var(--panel); }
+.d24-hours__card span { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.d24-hours__card strong { font-family: "Archivo", "Montserrat", sans-serif; font-stretch: 112%; font-size: clamp(28px, 4.4vw, 46px); line-height: 1; white-space: nowrap; }
+.d24-hours__card small { color: var(--muted); font-size: 14px; }
+.d24-hours__card--accent { border-color: #3277b8; background: #3277b8; color: #fff; }
+.d24-hours__card--accent span, .d24-hours__card--accent small { color: #e5f0fa; }
+
+.d24-contact { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; align-items: stretch; }
+.d24-contact__data dl { margin: 0 0 20px; }
+.d24-contact__data dl > div { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.d24-contact__data dl > div:first-child { padding-top: 0; }
+.d24-contact__data dt { margin-bottom: 4px; color: var(--druk24-blue); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.d24-contact__data dd { margin: 0; line-height: 1.6; }
+.d24-contact__data dd a { display: block; color: var(--text); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.d24-contact__data dd a:hover { color: var(--druk24-blue); }
+.d24-contact__data dd small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.d24-contact__route { display: inline-block; text-decoration: none; }
+.d24-contact__map { padding: 0; overflow: hidden; min-height: 420px; }
+.d24-contact__map iframe { display: block; width: 100%; height: 100%; min-height: 420px; border: 0; }
+
+@media (max-width: 1020px) {
+  .d24-status__toggle { width: 100%; padding: 13px 0; }
+  .d24-status__panel { position: static; min-width: 0; margin: 0 0 8px; box-shadow: none; }
+}
+@media (max-width: 760px) {
+  /* miejsce na przycisk menu produktów (wcześniej leżał na bloku „Cennik online”) */
+  .sidebar { padding-top: 66px; }
+}
+@media (max-width: 820px) {
+  .d24-contact { grid-template-columns: 1fr; }
+  .d24-contact__map, .d24-contact__map iframe { min-height: 320px; }
+}
+@media (max-width: 680px) {
+  .d24-card { padding: 20px 18px; }
+  .d24-hours { gap: 10px; }
+  .d24-hours__card { padding: 18px 10px; }
+  .d24-hours__card span { font-size: 11px; letter-spacing: .06em; }
+}
+@media (max-width: 380px) {
+  .d24-hours { grid-template-columns: 1fr; }
+}

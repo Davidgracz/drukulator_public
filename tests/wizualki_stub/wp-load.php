@@ -85,6 +85,12 @@ class D24StubWpdb
         foreach ($where as $field => $value) { $cond[] = $field . ' = ' . $this->fmt_value($wf[$j++] ?? '%s', $value); }
         return $this->pdo->exec("UPDATE {$table} SET " . implode(', ', $set) . ' WHERE ' . implode(' AND ', $cond));
     }
+    public function delete($table, $where, $where_formats = null)
+    {
+        $wf = array_values((array) $where_formats); $cond = array(); $j = 0;
+        foreach ($where as $field => $value) { $cond[] = $field . ' = ' . $this->fmt_value($wf[$j++] ?? '%s', $value); }
+        return $this->pdo->exec("DELETE FROM {$table} WHERE " . implode(' AND ', $cond));
+    }
     public function esc_like($text) { return addcslashes((string) $text, '_%\\'); }
     public function query($sql) { return $this->pdo->exec((string) $sql); }
     public function get_var($sql)

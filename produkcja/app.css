@@ -286,3 +286,57 @@ details[open]>summary{margin-bottom:8px}
 .imp-done{border-left:5px solid var(--green)}
 .imp-foot{position:sticky;bottom:-90px;margin:0 -16px -90px;padding:10px 16px;background:var(--sheet);border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .imp-foot .meta{flex:1 1 180px;margin:0}
+
+/* zaznaczanie zleceń do usunięcia */
+.ticket.selectable{position:relative;cursor:pointer}
+.ticket.selectable .clock small{margin-right:34px}
+.ticket.selectable .foot button{pointer-events:none;opacity:.55}
+.ticket.picked{outline:3px solid var(--magenta);outline-offset:-1px}
+.pick{position:absolute;top:8px;right:8px;width:22px;height:22px;padding:0;margin:0;accent-color:var(--magenta);cursor:pointer}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 20px;background:var(--ground);border-top:2px solid var(--magenta);box-shadow:0 -8px 24px rgba(0,0,0,.18)}
+.selbar[hidden]{display:none}
+.selbar .row{display:flex;flex-wrap:wrap;gap:8px}
+body.selecting .toasts{bottom:84px}
+body.selecting .board{padding-bottom:150px}
+.arch-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.archive-row label.apick{display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer}
+.archive-row label.apick input{width:20px;height:20px;padding:0;flex:none;accent-color:var(--magenta)}
+@media (max-width:760px){.selbar{padding:10px 12px}.selbar .row{width:100%}.selbar .row button{flex:1}}
+
+/* dodawanie zlecenia: okienko na środku ekranu (na telefonie na cały ekran) */
+.drawer.modal{top:50%;left:50%;right:auto;bottom:auto;width:min(1040px,calc(100% - 32px));max-height:calc(100vh - 32px);transform:translate(-50%,-50%);border:1px solid var(--rule);border-radius:12px;box-shadow:0 24px 70px rgba(0,0,0,.35);overflow:hidden;animation:modal-pop .14s ease-out}
+.drawer.modal.narrow{width:min(720px,calc(100% - 32px))}
+@keyframes modal-pop{from{opacity:0;transform:translate(-50%,-48%) scale(.98)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.modal-form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.modal .d-top{padding:14px 20px}
+.modal .d-top b{font-size:18px;white-space:nowrap}
+.modal .d-top button{white-space:nowrap}
+.modal-body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start;padding:18px 20px}
+.modal-body .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.modal-body .more{grid-column:1/-1;border:1px solid var(--rule);border-radius:3px;background:var(--sheet);padding:10px 12px}
+.modal-body .more summary{cursor:pointer;font-weight:600}
+.modal-body .more[open] summary{margin-bottom:10px}
+.numchip{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:12px;font-size:13px;color:var(--muted)}
+.numchip .no-field{display:flex;align-items:center;gap:2px}
+.numchip .no-prefix{font-size:15px;color:var(--muted)}
+.numchip input{width:70px;padding:5px 8px;font-weight:700}
+.urgent{align-self:end;padding-bottom:8px}
+.modal-foot{display:flex;flex-wrap:wrap;align-items:end;gap:10px 16px;padding:12px 20px;background:var(--sheet);border-top:1px solid var(--rule)}
+.modal-foot .total{width:170px}
+.modal-foot .total input{font-size:18px;font-weight:750}
+.modal-foot .foot-note{margin:0 0 8px;flex:1}
+button.big{padding:10px 22px;font-size:16px}
+@media (max-width:860px){.modal-body{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+  .drawer.modal,.drawer.modal.narrow{inset:0;width:100%;max-height:none;transform:none;border:0;border-radius:0;animation:none}
+  .modal .d-top{padding:10px 12px;gap:6px}
+  .modal .d-top button{padding:7px 10px}
+  .modal-body{padding:12px}
+  .numchip{margin-right:8px}
+  .numchip .lbl{display:none}
+  .modal-foot{padding:10px 12px}
+  .modal-foot .foot-note{display:none}
+  .modal-foot .row{flex:1;justify-content:flex-end}
+  .modal-foot .row .big{flex:1}
+}
+@media (prefers-reduced-motion:reduce){.drawer.modal{animation:none}}

@@ -122,14 +122,14 @@ function d24_alert_dispatch_pending(): void {
         $id = (int) $incident['id'];
         $open_count = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE status='open'");
         $subject = '[Druk24 ALERT] ' . ($incident['severity'] === 'critical' ? 'AWARIA' : 'OSTRZEŻENIE') . ' – ' . $incident['title'];
-        $message = "Automatyczny alert Drukulatora 0.22.7v\n\n"
+        $message = "Automatyczny alert sklepu Druk24 online\n\n"
             . $incident['title'] . "\n"
             . 'Typ: ' . $incident['category'] . "\n"
             . 'Zgłoszenie: ' . ($incident['order_id'] !== '' ? $incident['order_id'] : 'nie dotyczy') . "\n"
             . 'Pierwsze wykrycie (UTC): ' . $incident['first_seen'] . "\n"
             . 'Liczba wystąpień: ' . (int) $incident['occurrences'] . "\n"
             . 'Aktywne, niepotwierdzone alerty: ' . $open_count . "\n\n"
-            . 'Panel: ' . home_url('/drukulator/staff-panel.php') . "\n\n"
+            . 'Panel: ' . home_url('/' . basename(__DIR__) . '/staff-panel.php') . "\n\n"
             . "UWAGA: potwierdzenie przez wp_mail() oznacza tylko przyjęcie do wysłania, nie doręczenie.\n"
             . 'Jeżeli sam serwer pocztowy nie działa, ten alert e-mail może nie dotrzeć.';
         $headers = array('Content-Type: text/plain; charset=UTF-8', 'From: Druk24 <' . D24_ALERT_EMAIL . '>');
@@ -247,6 +247,6 @@ function d24_alert_dashboard(): array {
         'last_email' => is_array($last) ? $last : array(),
         'last_check' => (string) get_option('d24_alert_last_check', ''),
         'email_cooldown_seconds' => D24_ALERT_COOLDOWN_SECONDS,
-        'note' => 'Alerty przy ruchu na stronie; przerwy w działaniu całego hostingu wymagają zewnętrznego monitora URL /drukulator/health.php.'
+        'note' => 'Alerty przy ruchu na stronie; przerwy w działaniu całego hostingu wymagają zewnętrznego monitora URL /' . basename(__DIR__) . '/health.php.'
     );
 }

@@ -36,10 +36,10 @@ d24_staff_install();
 $user = d24_staff_current_user();
 if (!$user) {
     if (d24_staff_gate_is_open()) {
-        wp_safe_redirect(home_url('/drukulator/staff-login.php'));
+        wp_safe_redirect(home_url('/' . basename(dirname(__DIR__)) . '/staff-login.php'));
         exit;
     }
-    d24_proofs_message_page(401, 'Najpierw się zaloguj', 'Zaloguj się tak jak do panelu pracowniczego, a potem otwórz tę stronę jeszcze raz.', '../', 'Przejdź do Drukulatora');
+    d24_proofs_message_page(401, 'Najpierw się zaloguj', 'Zaloguj się tak jak do panelu pracowniczego, a potem otwórz tę stronę jeszcze raz.', '../', 'Przejdź do sklepu');
 }
 if (!d24_proofs_can($user)) {
     d24_proofs_message_page(403, 'Brak dostępu do wizualizacji', 'Administrator może go włączyć w panelu, w zakładce Pracownicy (uprawnienie „Wizualizacje dla klientów”).', '../staff-panel.php', 'Wróć do panelu');

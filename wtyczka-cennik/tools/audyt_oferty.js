@@ -3,7 +3,7 @@
 // ile ścieżek nie istnieje w prices.json (taka cena nigdy się nie zmieni) i ile liczb zapasowych różni się od cennika.
 (async () => {
   const slugs = ['ulotki-i-plakaty','wizytowkii-papier-firmowy','notesy-biuwary-bloczki','etykiety-wlepki-i-magnesy','koszulki-i-czapki-z-nadrukiem','folie-i-banery','obrazy-na-plotnie','rollupy-i-x-banery','druk-cyfrowy-i-ksero','oprawa-prac-i-laminowanie','sluby-wesela-imprezy','inne','projektowanie-graficzne'];
-  const prices = await fetch('/drukulator/data/prices.json', {cache: 'no-store'}).then(r => r.json());
+  const prices = await fetch('/online/data/prices.json', {cache: 'no-store'}).then(r => r.json());
   const get = (o, p) => p.split('|').reduce((v, k) => v == null ? undefined : v[k], o);
   const rows = [];
   for (const slug of slugs) {

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.34v";
+  const VERSION = "0.26.44v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -98,6 +98,9 @@
 
   const pages = [
     ["Start", renderHome],
+    ["Oferta", renderOffer],
+    ["O nas", renderAbout],
+    ["Kontakt", renderContact],
     ["Wizytówki 24h", renderBusinessCards],
     ["Ulotki 24h", renderFlyers],
     ["Plakaty 24h", renderPosters],
@@ -121,6 +124,8 @@
     ["Statystyki", renderAnalyticsAdmin]
   ];
 
+  // 0.26.37v: strony informacyjne sklepu (bez listy produktów po lewej).
+  const INFO_PAGE_NAMES = new Set(["Oferta", "O nas", "Kontakt"]);
   const ADMIN_PAGE_NAMES = new Set(["Edycja cen", "Edycja wyszukiwarki", "Statystyki"]);
 
   const NAV_GROUPS = [
@@ -312,6 +317,21 @@
   ]);
 
   document.getElementById("versionLabel").textContent = VERSION;
+
+  const orderStatusToggle = document.getElementById("orderStatusToggle");
+  const orderStatusPanel = document.getElementById("orderStatusPanel");
+  function setOrderStatusOpen(open) {
+    if (!orderStatusToggle || !orderStatusPanel) return;
+    orderStatusPanel.hidden = !open;
+    orderStatusToggle.setAttribute("aria-expanded", String(open));
+  }
+  orderStatusToggle?.addEventListener("click", () => setOrderStatusOpen(orderStatusPanel.hidden));
+  document.addEventListener("click", event => {
+    if (event.isTrusted && !event.target.closest?.(".d24-status__toggle, .d24-status__panel p")) setOrderStatusOpen(false);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && orderStatusPanel && !orderStatusPanel.hidden) { setOrderStatusOpen(false); orderStatusToggle.focus(); }
+  });
   document.getElementById("menuToggle").addEventListener("click", () => sidebar.classList.toggle("open"));
   function jumpToQuote() {
     if (state.cart.length) {
@@ -338,7 +358,8 @@
     });
 
     document.addEventListener("click", event => {
-      if (siteNavigation.contains(event.target) || siteMenuToggle.contains(event.target)) return;
+      // formularze same „klikają” swoje przyciski po narysowaniu – to nie zamyka menu
+      if (!event.isTrusted || siteNavigation.contains(event.target) || siteMenuToggle.contains(event.target)) return;
       siteNavigation.classList.remove("is-open");
       siteMenuToggle.classList.remove("is-open");
       siteMenuToggle.setAttribute("aria-expanded", "false");
@@ -2920,10 +2941,7 @@
     return Array.from(values).map(v => `<option value="${esc(v)}"${String(v) === String(selected) ? " selected" : ""}>${esc(v)}</option>`).join("");
   }
   function header(title, subtitle = "Uzupełnij parametry i oblicz cenę brutto") {
-    const breadcrumb = title === "Kalkulator druku – cennik druku online" || title === "Start"
-      ? ""
-      : `<nav class="breadcrumb" aria-label="Okruszki"><button type="button" data-breadcrumb-home>Start</button><span aria-hidden="true">/</span><strong>${esc(title)}</strong></nav>`;
-    return `<header class="page-header">${breadcrumb}<div class="page-header__eyebrow">Cennik online Druk24</div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></header>`;
+    return `<header class="page-header"><div class="page-header__eyebrow">Druk24 online</div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></header>`;
   }
   function alertBox(text, type = "info") { return `<div class="alert ${type}">${esc(text)}</div>`; }
   function value(id) { return document.getElementById(id).value; }
@@ -2998,7 +3016,7 @@
   let lastTrustedFormInteraction = 0;
   function analyticsPriceSeen() {
     const page = state.page;
-    if (!page || page === "Start" || ADMIN_PAGE_NAMES.has(page)) return;
+    if (!page || page === "Start" || INFO_PAGE_NAMES.has(page) || ADMIN_PAGE_NAMES.has(page)) return;
     if (!priceSeenLoaded) {
       priceSeenLoaded = true;
       try { JSON.parse(sessionStorage.getItem(PRICE_SEEN_STORAGE_KEY) || "[]").forEach(name => priceSeenPages.add(String(name))); } catch {}
@@ -3048,7 +3066,6 @@
       return `<a class="${classes.join(" ")}" href="${esc(pageHref(name))}" data-page="${esc(name)}"${current}>${format24hLabel(name)}</a>`;
     };
 
-    const startButton = `<a class="nav-button nav-button--home${state.page === "Start" ? " active" : ""}" href="${esc(pageHref("Start"))}" data-page="Start"${state.page === "Start" ? ' aria-current="page"' : ""}><span aria-hidden="true">⌂</span> Start</a>`;
     const groups = NAV_GROUPS.map((group, index) => {
       const relevantPages = group.pages.filter(name => pages.some(([pageName]) => pageName === name));
       const containsActive = relevantPages.includes(state.page);
@@ -3060,7 +3077,7 @@
       </details>`;
     }).join("");
 
-    navigation.innerHTML = startButton + groups;
+    navigation.innerHTML = groups;
     renderProductSearchResults(matches);
 
     navigation.querySelectorAll("[data-page]").forEach(link => link.addEventListener("click", event => {
@@ -3189,7 +3206,16 @@
 
   function renderCurrentPage() {
     const isHome = state.page === "Start";
-    document.body.classList.toggle("is-home-page", isHome);
+    const isInfo = INFO_PAGE_NAMES.has(state.page);
+    // strony informacyjne mają ten sam szeroki układ co start
+    document.body.classList.toggle("is-home-page", isHome || isInfo);
+    document.body.classList.toggle("is-info-page", isInfo);
+    document.querySelectorAll("[data-header-page]").forEach(link => {
+      const current = link.dataset.headerPage === state.page;
+      link.classList.toggle("is-current", current);
+      if (current) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
     const found = pages.find(([name]) => name === state.page);
     (found ? found[1] : renderHome)();
     setupQuickAddForCurrentPage();
@@ -3198,7 +3224,6 @@
       state.smartQuotePreset = null;
       applySmartQuotePreset(preset);
     }
-    content.querySelectorAll("[data-breadcrumb-home]").forEach(button => button.addEventListener("click", () => navigateToPage("Start")));
     syncAddress();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -3316,9 +3341,6 @@
     event.stopPropagation();
     navigateToPage(shortcut.dataset.shortcut);
   }, true);
-  document.getElementById("d24BrandHome")?.addEventListener("click", event => {
-    event.preventDefault(); navigateToPage("Start");
-  });
   content.addEventListener("click", event => {
     const button = event.target.closest("#calculate, #calculateCanvas");
     if (!button || !event.isTrusted || !content.contains(button)) return;
@@ -3899,6 +3921,105 @@
   }
 
 
+  // 0.26.37v: Oferta, O nas i Kontakt wewnątrz sklepu.
+  // Drugi element: strona kalkulatora, "tool:<generator>" albo "Kontakt" (wycena indywidualna).
+  const OFFER_ITEMS = [
+    ["Arkuszowanie", "Druk cyfrowy i ksero 24h"], ["Banery powlekane i siatka mesh", "Folie i banery 24h"],
+    ["Bindowanie", "Oprawa prac"], ["Biuwary", "Kalendarze"], ["Bloczki samokopiujące", "Notesy i bloczki"],
+    ["Bluzy z nadrukiem", "Koszulki i odzież"], ["Broszury, katalogi i foldery", "Kontakt"], ["Czapki z nadrukiem", "Koszulki i odzież"],
+    ["Dekoracje sali weselnej", "Śluby, wesela i imprezy"], ["Druk CAD", "Kontakt"], ["Druk cyfrowy", "Druk cyfrowy i ksero 24h"], ["Druk foto", "Kontakt"],
+    ["Etykiety", "Naklejki, etykiety i magnesy"], ["Folie z nadrukiem", "Folie i banery 24h"],
+    ["Generator banerów", "tool:baner"], ["Generator wizytówek", "tool:wizytowka"],
+    ["Kalendarze firmowe", "Kalendarze"], ["Kamizelki odblaskowe", "Koszulki i odzież"],
+    ["Koperty z nadrukiem", "Koperty, teczki i papier firmowy"], ["Koszulki polo", "Koszulki i odzież"],
+    ["Koszulki z nadrukiem", "Koszulki i odzież"], ["Ksero", "Druk cyfrowy i ksero 24h"],
+    ["Ksero książek", "Druk cyfrowy i ksero 24h"], ["Laminowanie", "Laminowanie"],
+    ["Magnesy reklamowe", "Naklejki, etykiety i magnesy"], ["Materiały dla nieruchomości", "Nieruchomości"],
+    ["Menu dla restauracji i hoteli", "Restauracje, hotele"], ["Naklejki", "Naklejki, etykiety i magnesy"],
+    ["Naklejki i magnesy taxi", "Naklejki, etykiety i magnesy"], ["Notesy", "Notesy i bloczki"],
+    ["Obrazy na płótnie", "Obrazy na płótnie"], ["Oprawa prac", "Oprawa prac"],
+    ["Papier firmowy", "Koperty, teczki i papier firmowy"], ["Plakaty", "Plakaty 24h"],
+    ["Plan stołów", "Śluby, wesela i imprezy"], ["Plansze z pianki", "PCV i pianki"],
+    ["Podkładki na tackę", "Restauracje, hotele"], ["Prezentery trójkątne na stół", "Restauracje, hotele"],
+    ["Projektowanie graficzne", "Kontakt"], ["Roll-upy", "Roll-upy i X-banery"],
+    ["Skanowanie", "Druk cyfrowy i ksero 24h"], ["Tablice PCV", "PCV i pianki"],
+    ["Teczki ofertowe", "Koperty, teczki i papier firmowy"], ["Torby i worki bawełniane", "Koszulki i odzież"],
+    ["Ulotki", "Ulotki 24h"], ["Wizytówki", "Wizytówki 24h"], ["X-banery", "Roll-upy i X-banery"],
+    ["Zaproszenia ślubne", "Śluby, wesela i imprezy"]
+  ];
+
+  function infoHead(title, lead, eyebrow = "Druk24 online") {
+    return `<header class="d24-info__head"><span class="d24-info__eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}</header>`;
+  }
+
+  function renderOffer() {
+    const i18n = window.DrukulatorI18n;
+    const locale = i18n?.getLocale?.() || "pl-PL";
+    const shown = name => i18n?.translate?.(name) || name; // alfabet według wyświetlanego języka
+    const sorted = [...OFFER_ITEMS].sort((a, b) => shown(a[0]).localeCompare(shown(b[0]), locale));
+    const groups = new Map();
+    sorted.forEach(item => {
+      const letter = shown(item[0]).charAt(0).toLocaleUpperCase(locale);
+      if (!groups.has(letter)) groups.set(letter, []);
+      groups.get(letter).push(item);
+    });
+    const link = ([name, target]) => {
+      if (target.startsWith("tool:")) {
+        const tool = target.slice(5);
+        const route = TOOL_ROUTES[tool];
+        return `<a href="${esc(route ? APP_DIR + route.path : "./")}" data-route-tool="${esc(tool)}">${esc(name)}</a>`;
+      }
+      const quote = target === "Kontakt" ? " <small>zapytaj o cenę</small>" : "";
+      return `<a href="${esc(pageHref(target))}" data-route-link="${esc(target)}">${esc(name)}</a>${quote}`;
+    };
+    content.innerHTML = `<div class="d24-info">${infoHead("Oferta", "Wszystko, co u nas zamówisz, od A do Z.")}
+      <div class="d24-offer">${[...groups].map(([letter, items]) => `
+        <section class="d24-offer__group"><h2 data-no-translate>${esc(letter)}</h2><ul>${items.map(item => `<li>${link(item)}</li>`).join("")}</ul></section>`).join("")}
+      </div></div>`;
+  }
+
+  // 0.26.38v: tekst od właściciela drukarni.
+  function renderAbout() {
+    content.innerHTML = `<div class="d24-info d24-info--text">${infoHead("Poznaj nas – 30 lat doświadczenia w świecie druku!", "", "O nas")}
+      <div class="d24-card">
+        <p>Druk to nasza pasja i specjalność od ponad 30 lat. Przez ten czas zdobyliśmy doświadczenie, które dziś przekładamy na jakość, profesjonalną obsługę i szeroką ofertę usług poligraficznych. Wiemy, jak ważny jest dobry projekt, staranne wykonanie i terminowa realizacja każdego zamówienia.</p>
+        <p>Idąc z duchem czasu, w sierpniu uruchomiliśmy nasz nowoczesny serwis internetowy Druk24 online, dzięki któremu zamawianie druku jest jeszcze prostsze, szybsze i wygodniejsze. Bez wychodzenia z domu lub biura możesz wybrać interesujący Cię produkt, przygotować zamówienie i zlecić jego realizację online.</p>
+        <p>Co więcej, udostępniamy bezpłatne narzędzia do samodzielnego projektowania prostych wizytówek i banerów. Nie musisz być grafikiem, aby przygotować własny projekt – wystarczy kilka kliknięć!</p>
+        <p>Stawiamy na szybkość i wygodę. Większość naszych zamówień realizujemy już w ciągu 24 godzin. Na terenie Szczecina gotowe zlecenia dostarczamy własnym transportem, dbając o to, aby zamówiony druk dotarł do Ciebie sprawnie i bezproblemowo.</p>
+        <p>Łączymy 30 lat poligraficznego doświadczenia z nowoczesnymi możliwościami zamawiania online. Niezależnie od tego, czy potrzebujesz wizytówek, ulotek, plakatów, banerów czy innych materiałów reklamowych – jesteśmy po to, aby Twój pomysł nabrał drukowanej formy.</p>
+        <p class="d24-about__motto">Drukujemy z doświadczeniem. Zamawiasz wygodnie. Otrzymujesz na czas.</p>
+        <a class="button d24-about__cta" href="${esc(pageHref("Start"))}" data-route-link="Start">Zapraszamy na Druk24 online</a>
+      </div></div>`;
+  }
+
+  function renderContact() {
+    const map = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d17949.24401951534!2d14.538219968503347!3d53.43145012927832!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x47aa093df8143df1%3A0x2ca187fcdc08517!2sDrukarnia%2C%20Ksero%2C%20Poligrafia%20-%20Druk24%20Szczecin!5e0!3m2!1spl!2spl!4v1668412823232!5m2!1spl!2spl";
+    const route = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent("Druk24, al. Wojska Polskiego 39a, 70-473 Szczecin");
+    content.innerHTML = `<div class="d24-info">${infoHead("Kontakt", "Masz pytanie o projekt, cenę albo termin? Zadzwoń, napisz lub przyjdź do nas.")}
+      <div class="d24-hours">
+        <section class="d24-hours__card"><span>Pracujemy dla Ciebie</span><strong>08:00–18:00</strong><small>poniedziałek–piątek</small></section>
+        <section class="d24-hours__card d24-hours__card--accent"><span>Przyjmujemy zlecenia</span><strong>24 h</strong><small>na dobę</small></section>
+      </div>
+      <div class="d24-contact">
+        <div class="d24-card d24-contact__data">
+          <dl>
+            <div><dt>Adres</dt><dd><span data-no-translate>al. Wojska Polskiego 39a<br>70-473 Szczecin</span><small>wejście koło Fitness Universum</small></dd></div>
+            <div><dt>Telefon</dt><dd data-no-translate><a href="tel:+48918314747">+48 91 831 47 47</a><a href="tel:+48572379445">+48 572 379 445</a></dd></div>
+            <div><dt>E-mail</dt><dd><a href="mailto:${CONTACT_EMAIL}" data-no-translate>${CONTACT_EMAIL}</a><small>wyceny, terminy i pliki do druku</small><a href="mailto:druk24szczecin@gmail.com" data-no-translate>druk24szczecin@gmail.com</a><small>adres zapasowy</small></dd></div>
+            <div><dt>Dane firmy</dt><dd data-no-translate>NIP 852 26 09 187<br>KRS 0000521253</dd></div>
+          </dl>
+          <a class="button d24-contact__route" href="${esc(route)}" target="_blank" rel="noopener">Wyznacz trasę</a>
+        </div>
+        <div class="d24-card d24-contact__map">
+          <iframe src="${esc(map)}" title="Mapa dojazdu do Druk24" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+        </div>
+      </div></div>`;
+  }
+
+  document.addEventListener("drukulator:languagechange", () => {
+    if (state.page === "Oferta") renderOffer();
+  });
+
   function renderHome() {
     const iconSvg = body => `<svg viewBox="0 0 24 24" class="home-product-tile__icon-svg" aria-hidden="true" focusable="false">${body}</svg>`;
     const tileIcons = {
@@ -4139,9 +4260,9 @@
   }
 
   async function renderAnalyticsAdmin() {
-    content.innerHTML = `${header("Statystyki", "Anonimowe statystyki korzystania z Drukulatora")}
+    content.innerHTML = `${header("Statystyki", "Anonimowe statystyki korzystania ze sklepu online")}
       <div class="card analytics-toolbar">
-        ${alertBox("Statystyki nie zapisują adresów IP, e-maili ani danych klientów. Liczone są tylko anonimowe zdarzenia w Drukulatorze.", "info")}
+        ${alertBox("Statystyki nie zapisują adresów IP, e-maili ani danych klientów. Liczone są tylko anonimowe zdarzenia w sklepie online.", "info")}
         <div class="actions">
           <button class="button" id="refreshAnalytics" type="button">Odśwież statystyki</button>
           <button class="button secondary" id="downloadAnalytics" type="button">Pobierz JSON</button>
@@ -4183,7 +4304,7 @@
 
       dashboard.innerHTML = `
         <section class="analytics-metrics">
-          <div class="card analytics-metric"><span>Sesje</span><strong>${sessions}</strong><small>otwarcia Drukulatora</small></div>
+          <div class="card analytics-metric"><span>Sesje</span><strong>${sessions}</strong><small>otwarcia sklepu online</small></div>
           <div class="card analytics-metric"><span>Wyświetlenia działów</span><strong>${number(totals.page_views)}</strong><small>przejścia między kalkulatorami</small></div>
           <div class="card analytics-metric"><span>Dodania do zamówienia</span><strong>${number(totals.cart_adds)}</strong><small>wszystkie produkty</small></div>
           <div class="card analytics-metric"><span>Wysłane zapytania</span><strong>${orders}</strong><small>konwersja ${percent(conversion)}</small></div>
@@ -4238,7 +4359,7 @@
     });
     document.getElementById("resetAnalytics").addEventListener("click", async () => {
       if (!analyticsNonce) return showToast("Najpierw odśwież statystyki");
-      if (!window.confirm("Na pewno wyzerować wszystkie statystyki Drukulatora? Tej operacji nie można cofnąć.")) return;
+      if (!window.confirm("Na pewno wyzerować wszystkie statystyki sklepu online? Tej operacji nie można cofnąć.")) return;
       try {
         const response = await fetch("analytics-admin.php", {
           method: "POST",
@@ -5704,7 +5825,7 @@
       <section class="industry-hub-hero">
         <span class="home-section-kicker">BRANŻOWE · NIERUCHOMOŚCI</span>
         <h2>Wszystko, czego potrzebujesz do prezentacji i oznakowania ofert</h2>
-        <p>Ta kategoria zbiera w jednym miejscu najczęściej zamawiane materiały dla branży nieruchomości. Ceny są pobierane z tych samych kalkulatorów co w pozostałych częściach Drukulatora.</p>
+        <p>Ta kategoria zbiera w jednym miejscu najczęściej zamawiane materiały dla branży nieruchomości. Ceny są pobierane z tych samych kalkulatorów co w pozostałych częściach sklepu online.</p>
         <div class="industry-hub-pills"><span>✓ Jedno wspólne zamówienie</span><span>✓ Aktualne ceny brutto</span><span>✓ Możesz łączyć kilka produktów</span></div>
       </section>
       <section class="industry-service-grid">

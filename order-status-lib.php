@@ -367,6 +367,6 @@ function drukulator_orders_status_url(string $order_id, string $access_token): s
             'order' => $order_id,
             'key' => $access_token,
         ),
-        home_url('/drukulator/status.php')
+        home_url('/' . basename(__DIR__) . '/status.php')
     );
 }

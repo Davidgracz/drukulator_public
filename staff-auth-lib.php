@@ -127,7 +127,7 @@ function d24_staff_cookie_options(int $expires, bool $http_only = true): array
 {
     return array(
         'expires' => $expires,
-        'path' => '/drukulator/',
+        'path' => '/' . basename(__DIR__) . '/',
         'domain' => '',
         'secure' => is_ssl(),
         'httponly' => $http_only,

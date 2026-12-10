@@ -120,7 +120,7 @@ function d24_mail_audit_dashboard(): array {
         }
         return array('available' => true, 'rows' => $rows,
             'accepted_24h' => $c['accepted'], 'failed_24h' => $c['failed'],
-            'note' => 'Historia obejmuje wyłącznie wysyłki wykonywane przez Drukulator od wersji 0.22.7v. „Przyjęto przez WordPress” NIE potwierdza dostarczenia przez SMTP; bez integracji z dostawcą nie znamy statusu doręczenia. Dane techniczne 60 dni.');
+            'note' => 'Historia obejmuje wyłącznie wysyłki wykonywane przez sklep online od wersji 0.22.7v. „Przyjęto przez WordPress” NIE potwierdza dostarczenia przez SMTP; bez integracji z dostawcą nie znamy statusu doręczenia. Dane techniczne 60 dni.');
     } catch (Throwable $ignored) {
         return array('available' => false, 'rows' => array(), 'accepted_24h' => 0, 'failed_24h' => 0, 'note' => 'Błąd odczytu audytu poczty.');
     }

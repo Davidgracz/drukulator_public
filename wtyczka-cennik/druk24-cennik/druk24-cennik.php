@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: Druk24 Cennik z Drukulatora
- * Description: Wstawia ceny z Drukulatora (plik data/prices.json) na strony oferty. Pojedyncza cena w tekście: [d24_cena k="ulotki|Cyfrowy|Standard|A6|100"]; gotowe tabele: [d24_cennik strona="ulotki-i-plakaty"].
- * Version: 1.1.0
+ * Plugin Name: Druk24 Cennik online
+ * Description: Wstawia ceny ze sklepu online (plik data/prices.json) na strony oferty. Pojedyncza cena w tekście: [d24_cena k="ulotki|Cyfrowy|Standard|A6|100"]; gotowe tabele: [d24_cennik strona="ulotki-i-plakaty"].
+ * Version: 1.2.0
  * Author: Druk24
  * License: GPLv2 or later
  */
@@ -31,9 +31,9 @@ final class D24_Cennik
     /** Ścieżki, w których szukamy prices.json (filtr d24_cennik_json_path pozwala je zmienić). */
     public static function paths()
     {
-        $paths = array(ABSPATH . 'drukulator/data/prices.json');
+        $paths = array(ABSPATH . 'online/data/prices.json', ABSPATH . 'drukulator/data/prices.json');
         if (!empty($_SERVER['DOCUMENT_ROOT'])) {
-            $paths[] = rtrim((string) $_SERVER['DOCUMENT_ROOT'], '/') . '/drukulator/data/prices.json';
+            $paths[] = rtrim((string) $_SERVER['DOCUMENT_ROOT'], '/') . '/online/data/prices.json';
         }
         $filtered = apply_filters('d24_cennik_json_path', $paths);
         return is_array($filtered) ? $filtered : (array) $filtered;
@@ -65,7 +65,7 @@ final class D24_Cennik
             if (is_string($cached) && $cached !== '') {
                 $json = $cached;
             } else {
-                $response = wp_remote_get(home_url('/drukulator/data/prices.json'), array('timeout' => 6));
+                $response = wp_remote_get(home_url('/online/data/prices.json'), array('timeout' => 6));
                 if (!is_wp_error($response) && (int) wp_remote_retrieve_response_code($response) === 200) {
                     $json = (string) wp_remote_retrieve_body($response);
                     if ($json !== '' && function_exists('set_transient')) {
@@ -1086,7 +1086,7 @@ final class D24_Cennik
             }
         }
         if ($ids && $html === '') {
-            $problems[] = 'W cenniku Drukulatora nie ma danych dla tej tabeli.';
+            $problems[] = 'W cenniku sklepu nie ma danych dla tej tabeli.';
         }
         if ($html !== '' && self::truthy($a['brutto'])) {
             $meta = self::d('meta');
@@ -1109,7 +1109,7 @@ final class D24_Cennik
             }
         }
         if ($html === '' && $note !== '' && !self::data()) {
-            $note .= '<p>Aktualny cennik znajdziesz w <a href="' . esc_url(home_url('/drukulator/')) . '">Drukulatorze</a>.</p>';
+            $note .= '<p>Aktualny cennik znajdziesz w <a href="' . esc_url(home_url('/online/')) . '">sklepie online</a>.</p>';
         }
         return $prefix . $html . $note;
     }
@@ -1254,9 +1254,9 @@ final class D24_Cennik
         if ($path !== '') {
             echo '<p>Ceny są czytane z pliku <code>' . self::e($path) . '</code> (ostatnia zmiana: ' . self::e(wp_date('d.m.Y H:i', (int) @filemtime($path))) . ').</p>';
         } elseif (self::data()) {
-            echo '<p>PHP nie widzi pliku z cennikiem, więc ceny są pobierane przez HTTP z <code>/drukulator/data/prices.json</code>.</p>';
+            echo '<p>PHP nie widzi pliku z cennikiem, więc ceny są pobierane przez HTTP z <code>/online/data/prices.json</code>.</p>';
         } else {
-            echo '<div class="notice notice-error"><p>Nie znaleziono cennika. Sprawdź, czy istnieje <code>/drukulator/data/prices.json</code>.</p></div>';
+            echo '<div class="notice notice-error"><p>Nie znaleziono cennika. Sprawdź, czy istnieje <code>/online/data/prices.json</code>.</p></div>';
         }
         echo '<p>Na stronie oferty zamień starą tabelę z cenami na jeden z poniższych skrótów (blok „Skrót” albo „Shortcode” w edytorze). Pojedynczą tabelę wstawisz przez <code>[d24_cennik tabela="nazwa"]</code>.</p>';
         echo '<table class="widefat striped" style="max-width:980px"><thead><tr><th>Strona oferty</th><th>Skrót do wklejenia</th></tr></thead><tbody>';

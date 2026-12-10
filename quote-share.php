@@ -330,7 +330,7 @@ if (random_int(1, 20) === 1) {
     d24_quote_cleanup();
 }
 
-$url = add_query_arg('q', rawurlencode($token), home_url('/drukulator/'));
+$url = add_query_arg('q', rawurlencode($token), home_url('/' . basename(__DIR__) . '/'));
 d24_quote_response(true, array(
     'token' => $token,
     'url' => $url,

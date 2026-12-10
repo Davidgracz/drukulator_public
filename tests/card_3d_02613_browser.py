@@ -33,7 +33,7 @@ base = f'http://127.0.0.1:{server.server_address[1]}/index.html'
 IGNORE = re.compile(r'googletagmanager|fonts.googleapis|favicon|logo|404|501|ERR_FAILED|ERR_ABORTED')
 
 def goto_page(page, name):
-    page.evaluate("name => document.querySelector(`[data-page=\"${name}\"]`).click()", name)
+    page.evaluate("name => document.querySelector(`[data-page=\"${name}\"], [data-header-page=\"${name}\"]`).click()", name)
     page.wait_for_timeout(500)
 
 def notes(page): return page.locator('.d24c3-notes').inner_text()

@@ -37,10 +37,10 @@ $user = d24_staff_current_user();
 if (!$user) {
     // Ukrytej bramki panelu nie obchodzimy: formularz logowania pojawia się dopiero po jej otwarciu.
     if (d24_staff_gate_is_open()) {
-        wp_safe_redirect(home_url('/drukulator/staff-login.php'));
+        wp_safe_redirect(home_url('/' . basename(dirname(__DIR__)) . '/staff-login.php'));
         exit;
     }
-    d24_jobs_message_page(401, 'Najpierw się zaloguj', 'Zaloguj się tak jak do panelu pracowniczego, a potem otwórz tę stronę jeszcze raz.', '../', 'Przejdź do Drukulatora');
+    d24_jobs_message_page(401, 'Najpierw się zaloguj', 'Zaloguj się tak jak do panelu pracowniczego, a potem otwórz tę stronę jeszcze raz.', '../', 'Przejdź do sklepu');
 }
 if (!d24_jobs_perms($user)['view']) {
     d24_jobs_message_page(403, 'Brak dostępu do zleceń', 'Administrator może go włączyć w panelu, w zakładce Pracownicy (podgląd zleceń).', '../staff-panel.php', 'Wróć do panelu');
@@ -100,6 +100,16 @@ $calculators_version = is_file($calculators) ? (string) filemtime($calculators) 
 <main class="board" id="board"><p class="empty">Wczytuję zlecenia…</p></main>
 <div class="under">
   <button class="plain" id="archiveBtn">Wydane i anulowane</button>
+  <button class="plain" id="selectBtn" hidden>Zaznacz i usuń zlecenia</button>
+</div>
+<div class="selbar" id="selbar" role="region" aria-label="Usuwanie zaznaczonych zleceń" hidden>
+  <span id="selCount" aria-live="polite"></span>
+  <span class="row">
+    <button type="button" id="selAll">Zaznacz widoczne</button>
+    <button type="button" id="selNone">Odznacz</button>
+    <button type="button" class="danger" id="selDelete" disabled>Usuń zaznaczone…</button>
+    <button type="button" class="primary" id="selDone">Gotowe</button>
+  </span>
 </div>
 
 <div class="shade" id="shade" hidden></div>
@@ -108,7 +118,7 @@ $calculators_version = is_file($calculators) ? (string) filemtime($calculators) 
 <input type="file" id="filePicker" multiple hidden>
 <div class="session" id="session" hidden>
   <div><h2>Sesja wygasła</h2><p>Zaloguj się ponownie tak jak do panelu pracowniczego, potem odśwież tę stronę.</p>
-  <p><a class="button primary" href="../" target="_blank" rel="noopener">Otwórz Drukulator</a> <button id="reloadBtn">Odśwież</button></p></div>
+  <p><a class="button primary" href="../" target="_blank" rel="noopener">Otwórz sklep online</a> <button id="reloadBtn">Odśwież</button></p></div>
 </div>
 <script src="../js/calculators.js?v=<?php echo esc_attr($calculators_version); ?>"></script>
 <script src="picker.js?v=<?php echo esc_attr($version); ?>"></script>

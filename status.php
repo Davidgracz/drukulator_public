@@ -40,7 +40,7 @@ header('Referrer-Policy: no-referrer');
       <p>Informacje dotyczące zapytań, ich potwierdzenia i terminów przekazujemy bezpośrednio przez e-mail lub telefon. W wiadomości podaj numer swojego zgłoszenia.</p>
       <p>Kontakt: <a href="mailto:biuro@druk24.szczecin.pl">biuro@druk24.szczecin.pl</a></p>
       <div class="actions">
-        <a class="button" href="/drukulator/">Wróć do wyceny online</a>
+        <a class="button" href="./">Wróć do wyceny online</a>
         <a class="button secondary" href="/dojazd-i-kontakt/">Dojazd i kontakt</a>
       </div>
     </section>

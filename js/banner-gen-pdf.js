@@ -33,7 +33,7 @@
     begin(5);
     push(`<< /Type /XObject /Subtype /Image /Width ${wPx} /Height ${hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
     push(jpeg); push('\nendstream\n'); end();
-    begin(6); push(`<< /Title (${asciiTitle(title)}) /Creator (Drukulator - generator banerow Druk24) /Producer (Druk24) >>\n`); end();
+    begin(6); push(`<< /Title (${asciiTitle(title)}) /Creator (Druk24 online - generator banerow) /Producer (Druk24) >>\n`); end();
     const xrefAt = offset;
     push('xref\n0 7\n0000000000 65535 f \n');
     for (let i = 1; i <= 6; i++) push(`${String(xref[i]).padStart(10, '0')} 00000 n \n`);
@@ -71,7 +71,7 @@
       push(`<< /Type /XObject /Subtype /Image /Width ${pg.wPx} /Height ${pg.hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpeg.length} >>\nstream\n`);
       push(pg.jpeg); push('\nendstream\n'); end();
     });
-    begin(infoObj); push(`<< /Title (${asciiTitle(title)}) /Creator (${asciiTitle(creator || 'Drukulator - generator wizytowek Druk24')}) /Producer (Druk24) >>\n`); end();
+    begin(infoObj); push(`<< /Title (${asciiTitle(title)}) /Creator (${asciiTitle(creator || 'Druk24 online - generator wizytowek')}) /Producer (Druk24) >>\n`); end();
     if (hasProject) { begin(projObj); push(`<< /Type /D24Project /Length ${project.length} >>\nstream\n`); push(project); push('\nendstream\n'); end(); }
     const xrefAt = offset, total = infoObj + 1 + (hasProject ? 1 : 0);
     push(`xref\n0 ${total}\n0000000000 65535 f \n`);

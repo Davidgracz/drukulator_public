@@ -164,12 +164,31 @@ a w nagłówku jest link do Wizualek. Adres `produkcja/?order=<id zlecenia>` otw
 z Wizualek). Pliki zlecenia można w Wizualkach wstawiać do wizualizacji; szczegóły w `WIZUALKI.md`. Bez tego uprawnienia
 (albo bez plików Wizualek na serwerze) nic z tego nie jest widoczne.
 
+## Nowe zlecenie (okienko)
+
+„Nowe zlecenie” i „Importuj” otwierają okienko na środku ekranu (na telefonie na cały ekran). Lewa kolumna: klient oraz termin i
+odbiór. Prawa: co robimy (cennik, koszyk, pozycje) oraz pliki i notatka. Na dole zawsze widać kwotę razem i „Dodaj zlecenie”.
+Numer (nadaje się sam) jest w nagłówku, a nazwa zlecenia, źródło i „Kto robi” w zwijanym „Więcej opcji”. Karta zlecenia, archiwum i
+ustawienia zostają panelem z boku.
+
+## Usuwanie zlecenia (np. próbnego)
+
+Na dole karty zlecenia jest przycisk **„Usuń zlecenie…”** (tylko administrator i pełny dostęp; drugie kliknięcie potwierdza).
+Usuwa zamówienie, zlecenie, numer, historię, wpisy produkcji i pliki z dysku, zwraca kod rabatowy do puli i **odejmuje zamówienie
+od statystyk sklepu** (zamówienia, wartość, produkty, „doszło do zamówienia”). Odwiedziny, godziny i źródła ruchu zostają.
+Zlecenia dodane ręcznie nie były w statystykach, więc nic się nie odejmuje. Zamówienia z wersji starszych niż 0.26.42 odejmuje się
+według aktualnych danych zamówienia (przy zmienionej cenie kwota może się różnić). Nie da się cofnąć.
+
+**Kilka naraz:** przycisk „Zaznacz i usuń zlecenia” pod tablicą włącza tryb zaznaczania (karta zaznacza się kliknięciem, pasek na dole
+ma „Zaznacz widoczne”, „Odznacz”, „Usuń zaznaczone…”, „Gotowe”). W archiwum („Wydane i anulowane”) każdy wiersz ma pole wyboru.
+Usunięcie wymaga drugiego kliknięcia, naraz najwyżej 200 zleceń.
+
 ## Testy
 
 `python3 tests/produkcja_godziny_e2e.py` (prawdziwy PHP, atrapa WordPressa, zamrożony zegar serwera): zapis i walidację godzin,
 termin automatyczny w dniach otwartych (weekend, dni wolne, wcześniejsze zamknięcie, otwarta sobota), przyciski terminu
 w piątek wieczorem, w sobotę i w zwykły dzień, podpowiedź przy ręcznym terminie oraz kartę godzin na komputerze i telefonie.
-`python3 tests/produkcja_cover_e2e.py` sprawdza miniatury zleceń. Oba używają atrapy z `tests/wizualki_stub/`.
+`python3 tests/produkcja_cover_e2e.py` sprawdza miniatury zleceń. `python3 tests/produkcja_usuwanie_e2e.py` i `tests/produkcja_usuwanie_wiele_e2e.py` sprawdzają usuwanie zleceń (uprawnienia, pliki, tabele, karta i tryb zaznaczania z potwierdzeniem, archiwum, telefon). `tests/produkcja_nowe_okno_e2e.py` sprawdza okienko dodawania zlecenia (środek ekranu, telefon, wysyłanie formularza, zamykanie). Używają atrapy z `tests/wizualki_stub/`.
 
 ## Czego nie sprawdzono
 

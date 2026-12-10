@@ -21,7 +21,7 @@ root = Path(__file__).resolve().parents[1]
 read = lambda name: (root / name).read_text(encoding='utf-8')
 home_html = read('index.html')
 app_js = read('js/app.js')
-SITE = 'https://druk24.szczecin.pl/drukulator/'
+SITE = 'https://druk24.szczecin.pl/online/'
 checks = 0
 
 
@@ -43,7 +43,9 @@ READY = {
     'Koperty, teczki i papier firmowy': '#companyMaterialsType', 'Kalendarze': '#calendarType',
     'Restauracje, hotele': '#hospitalityType', 'Nieruchomości': '[data-realestate-action]', 'Oprawa prac': '#bindType',
     'Laminowanie': '#lamFormat', 'Obrazy na płótnie': '#canvasMode', 'Śluby, wesela i imprezy': '#weddingProduct',
+    'Oferta': '.d24-offer', 'O nas': '.d24-info--text', 'Kontakt': '.d24-contact',
 }
+INFO = ('Oferta', 'O nas', 'Kontakt')  # strony sklepu bez tekstu SEO pod kalkulatorem
 
 # ---- pliki ----
 block = app_js[app_js.index('const pages = ['):app_js.index('const ADMIN_PAGE_NAMES')]
@@ -66,10 +68,13 @@ for name, (path, title) in routes.items():
     ok(f'data-start-page="{name}"' in html, f'{path}: data-start-page')
     ok(f'rel="canonical" href="{SITE}{path}"' in html, f'{path}: canonical')
     ok(meta(html, r'<title>(.*?)</title>') == title, f'{path}: tytuł inny niż w seo-routes.js')
-    ok(html.count('<h1 id="routeIntroTitle"') == 1, f'{path}: nagłówek tekstu')
-    ok(f'href="/drukulator/{path}"' in home_html, f'strona główna nie linkuje do {path}')
+    ok(f'href="{path}"' in home_html, f'strona główna nie linkuje do {path}')
     titles.append(title)
     descriptions.append(meta(html, r'<meta name="description" content="([^"]*)"'))
+    if name in INFO:
+        ok('route-intro' not in html and '<body class="is-home-page is-info-page">' in html, f'{path}: układ strony informacyjnej')
+        continue
+    ok(html.count('<h1 id="routeIntroTitle"') == 1, f'{path}: nagłówek tekstu')
     headings.append(meta(html, r'<h1 id="routeIntroTitle">(.*?)</h1>'))
     intro_html = html[html.index('<section class="route-intro"'):html.index('<footer class="druk24-site-footer">')]
     # zasady dostawy (20 zł, od 300 zł) to nie cennik: akapit data-policy jest pominięty
@@ -79,7 +84,7 @@ for values, what in ((titles, 'tytuły'), (descriptions, 'opisy'), (headings, 'n
     ok(len(set(values)) == len(values), f'powtórzone {what}')
 ok(all(70 <= len(d) <= 170 for d in descriptions), [len(d) for d in descriptions])
 for href, name in re.findall(r'<a href="([^"]+)" data-route-link="([^"]+)"', ''.join(read(p + 'index.html') for p, _ in routes.values())):
-    ok(href == '/drukulator/' + routes[name][0], f'zły link: {href} -> {name}')
+    ok(href == (routes[name][0] if name != 'Start' else './'), f'zły link: {href} -> {name}')
 sitemap = re.findall(r'<loc>(.*?)</loc>', read('sitemap.xml'))
 # od 0.26.31 po produktach są jeszcze podstrony generatorów (szczegóły: seo_links_02631_browser.py)
 tools = re.findall(r'"[a-z]+": \{ page: "[^"]+", path: "([^"]+)"', read('js/seo-routes.js'))
@@ -104,11 +109,11 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 site = tempfile.mkdtemp()
-os.symlink(root, Path(site) / 'drukulator')
+os.symlink(root, Path(site) / 'online')
 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=site))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 base = f'http://127.0.0.1:{server.server_port}'
-APP = base + '/drukulator/'
+APP = base + '/online/'
 url_of = lambda name: APP + routes[name][0]
 
 with sync_playwright() as p:
@@ -134,7 +139,7 @@ with sync_playwright() as p:
 
         page.route('**/*', handle)
         # assets/malfini/*.webp to opcjonalne zapasowe zdjęcia (patrz README w tym folderze) – test blokuje te online
-        page.on('response', lambda r: bad.append(r.url) if r.status >= 400 and '/drukulator/' in r.url
+        page.on('response', lambda r: bad.append(r.url) if r.status >= 400 and '/online/' in r.url
                 and '/assets/malfini/' not in r.url else None)
         intro = page.locator('.route-intro')
         nav = lambda name: page.evaluate('n => document.querySelector(`#navigation [data-page="${n}"]`).click()', name)
@@ -147,13 +152,16 @@ with sync_playwright() as p:
             page.wait_for_timeout(250)
             ok(page.url == url_of(name), f'{path}: adres po wejściu {page.url}')
             ok(page.title() == title, f'{path}: tytuł {page.title()}')
-            ok(intro.is_visible() and h1() == headings[index], f'{path}: brak tekstu')
             ok(page.evaluate('document.documentElement.scrollWidth - innerWidth') <= 1, f'{path}: poziome przewijanie ({width})')
+            if name in INFO:
+                ok(intro.count() == 0 and page.locator('#content h1').is_visible(), f'{path}: nagłówek strony')
+                continue
+            ok(intro.is_visible() and h1() == headings[index], f'{path}: brak tekstu')
             ok(page.evaluate('getComputedStyle(document.querySelector(".route-intro")).lineHeight') != 'normal', f'{path}: brak stylów tekstu')
 
         # 2. z menu: każdy produkt dostaje swój adres; potem Wstecz i Dalej
         page.goto(APP)
-        page.wait_for_selector('#homeProductSearch')
+        page.wait_for_selector('#homeProductSearch', state='attached')
         ok(intro.count() == 0, 'tekst podstrony na stronie głównej')
         menu = page.evaluate('[...document.querySelectorAll("#navigation [data-page]")].map(e => e.dataset.page).filter(n => n !== "Start")')
         walked = [n for n in menu if n in routes]
@@ -174,7 +182,7 @@ with sync_playwright() as p:
 
         # 3. lista w stopce i „Zobacz też” przełączają produkt bez przeładowania
         page.goto(APP)
-        page.wait_for_selector('#homeProductSearch')
+        page.wait_for_selector('#homeProductSearch', state='attached')
         page.evaluate('window.__same = true')
         for name in ('Laminowanie', 'Koszulki i odzież', 'Wizytówki 24h'):
             page.locator(f'.druk24-footer-calculators a[data-route-link="{name}"]').click()
@@ -195,7 +203,7 @@ with sync_playwright() as p:
         # 4. skip link, przełącznik języka
         page.evaluate('window.__same = true; document.querySelector(".skip-link").click()')
         page.wait_for_timeout(200)
-        ok(page.evaluate('window.__same === true') and urlparse(page.url).path == '/drukulator/ulotki/', 'skip link')
+        ok(page.evaluate('window.__same === true') and urlparse(page.url).path == '/online/ulotki/', 'skip link')
         page.locator('#languageToggle').click()
         page.wait_for_timeout(200)
         ok(intro.is_hidden(), 'EN: polski tekst nadal widoczny')
@@ -204,7 +212,7 @@ with sync_playwright() as p:
         page.locator('#languageToggle').click()
         ok(intro.is_visible(), 'PL: tekst nie wrócił')
 
-        # 5. zamówienie z podstrony: send-order.php musi trafić do /drukulator/
+        # 5. zamówienie z podstrony: send-order.php musi trafić do /online/
         for name in ('Wizytówki 24h', 'Ulotki 24h', 'Laminowanie'):
             page.goto(APP)
             page.evaluate('localStorage.clear()')
@@ -220,17 +228,17 @@ with sync_playwright() as p:
             page.locator('#orderPrivacy').check()
             page.locator('#sendOrder').click()
             page.wait_for_selector('.order-success-card', timeout=15000)
-            ok('/drukulator/send-order.php' in php, f'{name}: send-order: {php}')
+            ok('/online/send-order.php' in php, f'{name}: send-order: {php}')
             ok(all(path.count('/') == 2 for path in php), f'{name}: php w złym folderze: {php}')
 
         # 6. index.html i link do zapisanego zamówienia
         page.goto(APP + 'index.html')
-        page.wait_for_selector('#homeProductSearch')
+        page.wait_for_selector('#homeProductSearch', state='attached')
         nav('Plakaty 24h')
-        nav('Start')
+        page.evaluate('document.querySelector("[data-header-page=Start]").click()')
         ok(page.url == APP + 'index.html', f'index.html: {page.url}')
         page.goto(APP + '?q=ABCDEF1234')
-        page.wait_for_selector('#homeProductSearch')
+        page.wait_for_selector('#homeProductSearch', state='attached')
         ok(page.url == APP + '?q=ABCDEF1234', f'?q= zgubione: {page.url}')
 
         ok(not errors, errors)

@@ -1,5 +1,8 @@
 # SEO lokalne i domena drukulator.pl
 
+> **Nieaktualne od 0.26.37v (8.12.2026):** sklep zostaje na `druk24.szczecin.pl/online/` pod nazwą Druk24 online.
+> Domena drukulator.pl może tam jedynie przekierowywać (patrz `WDROZENIE_ONLINE.md`). Poniżej archiwalny plan.
+
 Stan na 2026-12-07. Kalkulator nadal działa pod `https://druk24.szczecin.pl/drukulator/`.
 Ten dokument opisuje, co z planu „lokalne SEO dla drukulator.pl” już jest w kodzie,
 co zostało świadomie pominięte i co trzeba zrobić przed przełączeniem domeny.

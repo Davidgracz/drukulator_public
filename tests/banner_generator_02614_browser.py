@@ -47,7 +47,7 @@ def check(name, cond, detail=''):
     if not cond: fails.append(name)
 
 def goto_page(page, name):
-    page.evaluate("name => document.querySelector(`[data-page=\"${name}\"]`).click()", name); page.wait_for_timeout(450)
+    page.evaluate("name => document.querySelector(`[data-page=\"${name}\"], [data-header-page=\"${name}\"]`).click()", name); page.wait_for_timeout(450)
 
 def expand_full(page):
     """pełny generator jest w zwijanej sekcji (0.26.17v) — rozwiń ją przed użyciem panelu"""

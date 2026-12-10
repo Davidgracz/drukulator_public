@@ -33,6 +33,8 @@ let query = '', openId = null, detail = null, view = null, dragging = false;
 let pending = 0, version = 0, chain = Promise.resolve(), sessionOver = false;
 let uploading = 0, uploadText = {}, newDirty = false, archiveQuery = '';
 let pressing = false, paintLater = false, pressTimer = null;
+let pickMode = false, archiveRows = [];
+const picked = new Set(), archivePicked = new Set();
 const box = $('#drawer');
 
 const now = () => Date.now() + S.offset;
@@ -357,7 +359,9 @@ function ticket(j){
     ? '<span class="person"><span class="dot ' + (j.mine ? 'me' : '') + '">' + esc((j.assignee_name || '?')[0].toUpperCase()) + '</span>' + esc(j.assignee_name) + '</span>'
     : j.can_take ? '<button data-act="take">Biorę to</button>' : '<span class="meta">Nikt</span>';
   const action = !canMove(j) ? '' : next ? '<button data-act="next" aria-label="Przesuń do etapu ' + esc(STAGE_NAME[next]) + '">' + NEXT_LABEL[next] + '</button>' : '<button data-act="done">Wydane</button>';
-  return '<article class="ticket ' + u.cls + (canMove(j) ? '' : ' fixed') + '" data-id="' + esc(j.id) + '">' +
+  const chosen = pickMode && picked.has(j.id);
+  return '<article class="ticket ' + u.cls + (canMove(j) ? '' : ' fixed') + (pickMode ? ' selectable' : '') + (chosen ? ' picked' : '') + '" data-id="' + esc(j.id) + '">' +
+    (pickMode ? '<input type="checkbox" class="pick" aria-label="Zaznacz zlecenie ' + esc(j.number || j.display_title) + '"' + (chosen ? ' checked' : '') + '>' : '') +
     '<div class="clock"><b>' + esc(u.big) + '</b><small>' + esc(u.small) + '</small></div>' +
     '<div class="body"><div class="top"><div class="txt"><button class="name" data-act="open">' + (j.number ? '<span class="no">' + esc(j.number) + '</span> ' : '') + esc(j.display_title) + '</button>' +
     '<div class="meta">' + meta + '</div></div>' + thumbHtml(j.cover_id, 'cover') + '</div>' + (tags ? '<div class="flags">' + tags + '</div>' : '') +
@@ -437,6 +441,9 @@ function render(){
   $('#meName').textContent = S.me.name;
   $('#newBtn').hidden = $('#importBtn').hidden = !S.me.can_act;
   $('#settingsBtn').hidden = !(S.me.is_admin || S.me.can_all);
+  $('#selectBtn').hidden = !S.me.can_all;
+  if (pickMode && !S.me.can_all) setPickMode(false);
+  if (pickMode){ let gone = false; picked.forEach(id => { if (!byId(id)){ picked.delete(id); gone = true; } }); if (gone) pickBar(); }
   $$('#filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === ui.filter));
   if (dragging) return;
   if (pressing){ paintLater = true; return; }
@@ -558,6 +565,8 @@ function zoneEnd(j){
     if (canMove(j)) html += '<button type="button" class="primary" data-to="done" data-k="done">Wydane klientowi</button>';
     if (j.can_edit) html += '<button type="button" class="danger" data-cancel data-k="cancel">Anuluj zlecenie</button>';
   }
+  // 0.26.42: trwałe usunięcie (np. zlecenie próbne) — tylko administrator i pełny dostęp; znika też ze statystyk.
+  if (S.me.can_all) html += '<button type="button" class="danger" data-purge data-k="purge">Usuń zlecenie…</button><span class="meta">Usunięcie jest na stałe: zlecenie, pliki i historia znikają, a zamówienie jest odejmowane ze statystyk.</span>';
   return html;
 }
 function zoneNotice(j){
@@ -566,7 +575,7 @@ function zoneNotice(j){
     const who = j.assignee_id !== null ? 'To zlecenie prowadzi ' + esc(j.assignee_name) + '.' : 'To zlecenie nie ma jeszcze osoby.';
     html += '<div class="notice"><span>' + who + (j.can_take ? ' Weź je, żeby zmieniać dane.' : ' Możesz je tylko oglądać.') + '</span>' + (j.can_take ? '<button type="button" class="primary" data-take data-k="take-top">' + (j.assignee_id === null ? 'Biorę to' : 'Przejmuję') + '</button>' : '') + '</div>';
   }
-  if (j.status === 'received' && (j.can_edit || j.can_take)) html += '<div class="notice"><span>Zamówienie z Drukulatora czeka na potwierdzenie z klientem.</span><button type="button" data-confirm data-k="confirm">Potwierdzone</button></div>';
+  if (j.status === 'received' && (j.can_edit || j.can_take)) html += '<div class="notice"><span>Zamówienie ze sklepu online czeka na potwierdzenie z klientem.</span><button type="button" data-confirm data-k="confirm">Potwierdzone</button></div>';
   return html;
 }
 function jobHtml(j){
@@ -607,7 +616,7 @@ function jobHtml(j){
     '<div class="card"><h4>Notatka dla zespołu</h4><textarea' + orig(j, 'internal_note') + ' maxlength="4000" aria-label="Notatka dla zespołu"' + edit + '>' + esc(j.internal_note) + '</textarea></div>' +
     '<div class="card" id="zHist">' + zoneHistory(j) + '</div>' +
     '<div class="row" id="zEnd">' + zoneEnd(j) + '</div>' +
-    '<p class="meta">Identyfikator zamówienia w Drukulatorze (ten widzi klient): ' + esc(j.id) + '</p>' +
+    '<p class="meta">Identyfikator zamówienia w sklepie online (ten widzi klient): ' + esc(j.id) + '</p>' +
   '</div>';
 }
 const isTyping = () => {
@@ -691,6 +700,8 @@ function commitItems(){
 
 function openDrawer(id){
   openId = id; detail = null; newDirty = false; box.dataset.job = '';
+  box.classList.toggle('modal', id === 'new' || id === 'import');   // dodawanie zleceń otwiera okienko na środku, reszta szufladę z boku
+  box.classList.toggle('narrow', id === 'import');
   box.hidden = $('#shade').hidden = false;
   document.body.style.overflow = 'hidden';
   if (id === 'new') return renderNew();
@@ -713,6 +724,7 @@ function closeDrawer(force = false){
   const was = openId;
   openId = null; detail = null; newDirty = false; box.dataset.job = '';
   box.hidden = $('#shade').hidden = true;
+  box.classList.remove('modal', 'narrow');
   box.innerHTML = '';
   document.body.style.overflow = '';
   const back = was && $('.ticket[data-id="' + was + '"] .name');
@@ -795,30 +807,40 @@ const monthPrefix = () => { const d = toLocal(now()); return d.slice(2, 4) + '.'
 function renderNew(){
   const cart = cartItems().length;
   const people = [['', 'Nikt jeszcze'], ...S.staff.filter(s => S.me.can_assign || (s.id === S.me.id && s.name === S.me.name)).map(s => [s.id, s.name])];
-  box.innerHTML = '<div class="d-top"><b>Nowe zlecenie</b><button type="button" data-close data-k="close">Zamknij</button></div>' +
-  '<form class="d-body" id="newForm" novalidate>' +
-    '<div class="headline"><label class="f">Numer<span class="no-field"><b class="no no-prefix" id="numPrefix">' + monthPrefix() + '</b><input class="title-input no" name="number" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="sam"></span></label>' +
-    '<label class="f">Nazwa zlecenia (opcjonalnie)<input class="title-input" name="title" maxlength="190" placeholder="np. Ulotki dla Bistro Zielone"></label></div>' +
-    '<p class="meta" style="margin:-4px 0 12px">Numer nadaje się sam: następny po ostatnim w tym miesiącu. Zmień go tylko, gdy przepisujesz kartkę.</p>' +
-    '<div class="card"><h4>Co robimy</h4>' +
-      '<div class="row" style="margin-bottom:10px"><button type="button" data-cart>Wczytaj z koszyka Drukulatora' + (cart ? ' (' + cart + ')' : '') + '</button><a href="../" target="_blank" rel="noopener">Wyceń w Drukulatorze</a></div>' +
-      '<div id="newItems">' + itemHtml(emptyItem(), '', true) + '</div>' +
-      '<button type="button" class="small" data-item-add>+ Dodaj pozycję</button>' +
-      '<div class="sum"><label class="f">Razem do zapłaty, zł<input name="total" inputmode="decimal" placeholder="0,00"></label></div></div>' +
-    '<div class="card"><h4>Klient</h4><div class="grid2">' +
-      '<label class="f">Imię i nazwisko lub firma<input name="customer_name" maxlength="190" required></label><label class="f">Telefon<input name="customer_phone" inputmode="tel"></label>' +
-      '<label class="f">E-mail<input name="customer_email" type="email"></label><label class="f">Odbiór<select name="pickup">' + options(PICKUPS.map(p => [p, p]), PICKUPS[0]) + '</select></label>' +
-      '<label class="f wide">Uwagi klienta<textarea name="customer_notes" maxlength="3000"></textarea></label></div></div>' +
-    '<div class="card"><h4>Realizacja</h4><div class="grid2">' +
-      '<label class="f wide">Termin<input type="datetime-local" name="due"></label>' +
-      '<div class="quick wide"><button type="button" data-new-due="120">Za 2 godz.</button><button type="button" data-new-due="tomorrow">' + tomorrowLabel() + '</button></div>' +
-      '<div class="meta wide" id="newHoursNote"></div>' +
-      '<label class="f">Skąd przyszło<select name="source">' + options(SOURCES.map(s => [s, s]), 'Lada') + '</select></label>' +
-      '<label class="f">Kto robi<select name="assignee_id">' + options(people, '') + '</select></label>' +
-      '<label class="f wide">Notatka dla zespołu<textarea name="internal_note" maxlength="4000"></textarea></label>' +
-      '<label class="f wide">Pliki<input type="file" name="files" multiple></label></div>' +
-      '<label class="check" style="margin-top:10px"><input type="checkbox" name="urgent">Pilne</label></div>' +
-    '<div class="row"><button class="primary" type="submit">Dodaj zlecenie</button></div>' +
+  box.innerHTML = '<form class="modal-form" id="newForm" novalidate>' +
+    '<div class="d-top"><b>Nowe zlecenie</b>' +
+      '<label class="numchip" title="Numer nadaje się sam: następny po ostatnim w tym miesiącu. Zmień go tylko, gdy przepisujesz kartkę."><span class="lbl">Numer</span><span class="no-field"><b class="no no-prefix" id="numPrefix">' + monthPrefix() + '</b><input class="no" name="number" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="sam" aria-label="Numer zlecenia (nadaje się sam)"></span></label>' +
+      '<button type="button" data-close data-k="close">Zamknij ✕</button></div>' +
+    '<div class="d-body modal-body">' +
+      '<div class="col">' +
+        '<div class="card"><h4>Klient</h4><div class="grid2">' +
+          '<label class="f wide">Imię i nazwisko lub firma *<input name="customer_name" maxlength="190" required autocomplete="off"></label>' +
+          '<label class="f">Telefon<input name="customer_phone" inputmode="tel"></label><label class="f">E-mail<input name="customer_email" type="email"></label>' +
+          '<label class="f wide">Uwagi klienta<textarea name="customer_notes" maxlength="3000" rows="2"></textarea></label></div></div>' +
+        '<div class="card"><h4>Termin i odbiór</h4><div class="grid2">' +
+          '<label class="f wide">Termin wykonania<input type="datetime-local" name="due"></label>' +
+          '<div class="quick wide"><button type="button" data-new-due="120">Za 2 godz.</button><button type="button" data-new-due="tomorrow">' + tomorrowLabel() + '</button></div>' +
+          '<div class="meta wide" id="newHoursNote"></div>' +
+          '<label class="f">Odbiór<select name="pickup">' + options(PICKUPS.map(p => [p, p]), PICKUPS[0]) + '</select></label>' +
+          '<label class="check urgent"><input type="checkbox" name="urgent">Pilne</label></div></div>' +
+      '</div>' +
+      '<div class="col">' +
+        '<div class="card"><h4>Co robimy</h4>' +
+          '<div class="row" style="margin-bottom:10px"><button type="button" data-cart>Wczytaj z koszyka sklepu' + (cart ? ' (' + cart + ')' : '') + '</button><a href="../" target="_blank" rel="noopener">Wyceń w Drukulatorze</a></div>' +
+          '<div id="newItems">' + itemHtml(emptyItem(), '', true) + '</div>' +
+          '<button type="button" class="small" data-item-add>+ Dodaj pozycję</button></div>' +
+        '<div class="card"><h4>Pliki i notatka</h4><div class="grid2">' +
+          '<label class="f wide">Pliki do zlecenia<input type="file" name="files" multiple></label>' +
+          '<label class="f wide">Notatka dla zespołu<textarea name="internal_note" maxlength="4000" rows="2"></textarea></label></div></div>' +
+      '</div>' +
+      '<details class="more"><summary>Więcej opcji: nazwa zlecenia, skąd przyszło, kto robi</summary><div class="grid2">' +
+        '<label class="f wide">Nazwa zlecenia (opcjonalnie, inaczej bierze się z pierwszej pozycji)<input name="title" maxlength="190" placeholder="np. Ulotki dla Bistro Zielone"></label>' +
+        '<label class="f">Skąd przyszło<select name="source">' + options(SOURCES.map(s => [s, s]), 'Lada') + '</select></label>' +
+        '<label class="f">Kto robi<select name="assignee_id">' + options(people, '') + '</select></label></div></details>' +
+    '</div>' +
+    '<div class="modal-foot"><label class="f total">Razem do zapłaty, zł<input name="total" inputmode="decimal" placeholder="0,00"></label>' +
+      '<span class="meta foot-note">Liczy się z pozycji. Możesz wpisać własną kwotę.</span>' +
+      '<span class="row"><button type="button" class="plain" data-close>Anuluj</button><button class="primary big" type="submit">Dodaj zlecenie</button></span></div>' +
   '</form>';
   const form = $('#newForm');
   const items = $('#newItems');
@@ -854,12 +876,12 @@ function renderNew(){
     const b = e.target.closest('button'); if (!b || b.type === 'submit') return;
     if (b.hasAttribute('data-cart')){
       const list = cartItems();
-      if (!list.length) return toast('Koszyk w tej przeglądarce jest pusty. Dodaj produkty w Drukulatorze i spróbuj ponownie.', [], 9000);
+      if (!list.length) return toast('Koszyk w tej przeglądarce jest pusty. Dodaj produkty w sklepie online i spróbuj ponownie.', [], 9000);
       if (!collectItems(items)?.length) items.innerHTML = '';
       items.insertAdjacentHTML('beforeend', list.map(i => itemHtml(i, '', true)).join(''));
       if (window.D24Pick) D24Pick.fill(items);
       newDirty = true; totalTouched = false; sum();
-      toast('Wczytane pozycje: ' + list.length + '. Koszyk w Drukulatorze zostaje bez zmian.');
+      toast('Wczytane pozycje: ' + list.length + '. Koszyk w sklepie zostaje bez zmian.');
     }
     else if (b.hasAttribute('data-item-add')){ items.insertAdjacentHTML('beforeend', itemHtml(emptyItem(), '', true)); ($('.item:last-child [data-pk="product"]', items) || $('.item:last-child [data-it="title"]', items)).focus(); }
     else if (b.hasAttribute('data-item-remove')){ b.closest('.item').remove(); if (!$('.item', items)) items.innerHTML = itemHtml(emptyItem(), '', true); sum(); }
@@ -895,24 +917,43 @@ function renderNew(){
     toast(data.message, [['Otwórz', () => openDrawer(data.order_id)]], 12000);
     if (files.length) uploadFiles(data.order_id, files);
   });
-  $('[name="title"]', form).focus();
+  form.elements.customer_name.focus();
 }
 
 /* ---------- archiwum i ustawienia ---------- */
 let archiveTimer = null;
+function archiveRow(j){
+  const text = '<b>' + (j.number ? '<span class="no">' + esc(j.number) + '</span> ' : '') + esc(j.display_title) + '</b><div class="meta">' + esc([j.customer_name, STAGE_NAME[j.stage].toLowerCase(), j.id].filter(Boolean).join(', ')) + '</div>';
+  const left = S.me.can_all
+    ? '<label class="apick"><input type="checkbox" data-apick="' + esc(j.id) + '"' + (archivePicked.has(j.id) ? ' checked' : '') + ' aria-label="Zaznacz zlecenie ' + esc(j.number || j.display_title) + '"><div>' + text + '</div></label>'
+    : '<div>' + text + '</div>';
+  return '<div class="card archive-row">' + left + '<button type="button" data-open="' + esc(j.id) + '">Otwórz</button></div>';
+}
+function archiveBar(){
+  const count = $('#archCount'); if (!count) return;
+  count.textContent = archivePicked.size ? 'Zaznaczono: ' + archivePicked.size : 'Zaznacz zlecenia, które chcesz usunąć na stałe';
+  const del = $('[data-apick-delete]');
+  del.disabled = !archivePicked.size;
+  del.textContent = 'Usuń zaznaczone…';
+  delete del.dataset.sure;
+}
 async function loadArchive(){
   const q = archiveQuery;
   try {
     const data = await get('archive', {q});
     const list = $('#archiveList');
     if (openId !== 'archive' || !list || q !== archiveQuery) return;
-    list.innerHTML = data.jobs.map(j => '<div class="card archive-row"><div><b>' + (j.number ? '<span class="no">' + esc(j.number) + '</span> ' : '') + esc(j.display_title) + '</b><div class="meta">' + esc([j.customer_name, STAGE_NAME[j.stage].toLowerCase(), j.id].filter(Boolean).join(', ')) + '</div></div><button type="button" data-open="' + esc(j.id) + '">Otwórz</button></div>').join('') ||
+    archiveRows = data.jobs;
+    [...archivePicked].forEach(id => { if (!data.jobs.some(r => r.id === id)) archivePicked.delete(id); });
+    list.innerHTML = data.jobs.map(archiveRow).join('') ||
       '<p class="empty">' + (q ? 'Nic nie pasuje.' : 'Jeszcze nic tu nie ma. Zlecenia trafiają tu po kliknięciu „Wydane” lub „Anuluj”.') + '</p>';
+    archiveBar();
   } catch (e) { toast(e.message); }
 }
 function renderArchive(){
-  archiveQuery = '';
-  box.innerHTML = '<div class="d-top"><b>Wydane i anulowane</b><button type="button" data-close data-k="close">Zamknij</button></div><div class="d-body"><input type="search" id="archiveSearch" placeholder="Numer (np. 26.12_010), nazwa, klient lub telefon" aria-label="Szukaj w archiwum"><div id="archiveList" style="display:flex;flex-direction:column;gap:8px"><p class="meta">Wczytuję…</p></div></div>';
+  archiveQuery = ''; archivePicked.clear(); archiveRows = [];
+  const tools = S.me.can_all ? '<div class="arch-tools"><span class="meta" id="archCount"></span><span class="row"><button type="button" data-apick-all>Zaznacz wszystkie</button><button type="button" data-apick-none>Odznacz</button><button type="button" class="danger" data-apick-delete disabled>Usuń zaznaczone…</button></span></div>' : '';
+  box.innerHTML = '<div class="d-top"><b>Wydane i anulowane</b><button type="button" data-close data-k="close">Zamknij</button></div><div class="d-body"><input type="search" id="archiveSearch" placeholder="Numer (np. 26.12_010), nazwa, klient lub telefon" aria-label="Szukaj w archiwum">' + tools + '<div id="archiveList" style="display:flex;flex-direction:column;gap:8px"><p class="meta">Wczytuję…</p></div></div>';
   $('#archiveSearch').focus();
   loadArchive();
 }
@@ -1060,6 +1101,20 @@ box.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.hasAttribute('data-close')) return closeDrawer();
   if (b.dataset.open) return openDrawer(b.dataset.open);
+  if (openId === 'archive' && S.me.can_all){
+    if (b.hasAttribute('data-apick-all') || b.hasAttribute('data-apick-none')){
+      if (b.hasAttribute('data-apick-all')) archiveRows.forEach(r => archivePicked.add(r.id)); else archivePicked.clear();
+      $$('[data-apick]', box).forEach(c => { c.checked = archivePicked.has(c.dataset.apick); });
+      return archiveBar();
+    }
+    if (b.hasAttribute('data-apick-delete')){
+      if (!archivePicked.size) return;
+      if (!b.dataset.sure){ b.dataset.sure = '1'; b.textContent = 'Na pewno usunąć ' + archivePicked.size + ' na stałe? Nie da się cofnąć.'; return; }
+      b.disabled = true;
+      purgeMany([...archivePicked]).then(() => { if (openId === 'archive') loadArchive(); archiveBar(); });
+      return;
+    }
+  }
   const j = detail; if (!j || openId !== j.id) return;
   const id = j.id;
   if (b.dataset.plus) setDue(id, addOpenTime(j.due || Math.ceil(now() / (5 * MIN)) * 5 * MIN, b.dataset.plus * MIN)).then(repaintAfter);
@@ -1073,6 +1128,12 @@ box.addEventListener('click', e => {
   else if (b.hasAttribute('data-cancel')){
     if (b.dataset.sure) move(id, 'cancelled').then(repaintAfter);
     else { b.dataset.sure = '1'; b.textContent = 'Na pewno anulować?'; }
+  }
+  else if (b.hasAttribute('data-purge')){
+    if (!b.dataset.sure){ b.dataset.sure = '1'; b.textContent = 'Na pewno usunąć na stałe? Nie da się cofnąć.'; return; }
+    b.disabled = true;
+    closeDrawer(true);   // karta znika od razu, żeby odświeżanie nie szukało usuniętego zlecenia
+    act('purge', {order_id:id}).then(data => { if (data) toast(data.message, [], 10000); });
   }
   else if (b.dataset.undo) undo(id, Number(b.dataset.undo)).then(repaintAfter);
   else if (b.hasAttribute('data-file-add')){ pickTarget = id; $('#filePicker').click(); }
@@ -1098,6 +1159,10 @@ box.addEventListener('click', e => {
 });
 box.addEventListener('change', e => {
   const el = e.target;
+  if (el.dataset && el.dataset.apick !== undefined){
+    if (el.checked) archivePicked.add(el.dataset.apick); else archivePicked.delete(el.dataset.apick);
+    return archiveBar();
+  }
   if (!detail || openId !== detail.id) return;
   if (el.closest('#items')) return commitItems();
   if (!el.dataset.field) return;
@@ -1160,7 +1225,7 @@ function endDrag(commit){
 }
 board.addEventListener('pointerdown', e => {
   const el = e.target.closest('.ticket');
-  if (!el || e.button !== 0 || e.target.closest('button:not(.name)') || !canMove(byId(el.dataset.id))) return;
+  if (pickMode || !el || e.button !== 0 || e.target.closest('button:not(.name)') || !canMove(byId(el.dataset.id))) return;
   drag = {el, id:el.dataset.id, x:e.clientX, y:e.clientY, touch:e.pointerType !== 'mouse', active:false, to:null};
   if (drag.touch) drag.timer = setTimeout(() => { if (drag) startDrag(); }, 350);
 });
@@ -1184,6 +1249,7 @@ board.addEventListener('contextmenu', e => { if (drag) e.preventDefault(); });
 board.addEventListener('click', e => {
   if (suppressClick) return;
   const el = e.target.closest('.ticket'); if (!el) return;
+  if (pickMode){ if (e.target.classList.contains('pick')) togglePick(el.dataset.id, el, e.target.checked); else togglePick(el.dataset.id, el); return; }
   const id = el.dataset.id, button = e.target.closest('[data-act]');
   const action = button ? button.dataset.act : 'open';
   if (action === 'open') return openDrawer(id);
@@ -1192,6 +1258,46 @@ board.addEventListener('click', e => {
   const j = byId(id);
   const next = STAGES[STAGES.findIndex(s => s[0] === j.stage) + 1];
   if (action === 'next' && next) move(id, next[0]);
+});
+
+/* ---------- zaznaczanie i usuwanie wielu zleceń ---------- */
+function purgeMany(ids){
+  return act('purge_many', {order_ids:ids}).then(data => { if (data) toast(data.message, [], 12000); return data; });
+}
+function pickBar(){
+  $('#selbar').hidden = !pickMode;
+  document.body.classList.toggle('selecting', pickMode);
+  $('#selectBtn').setAttribute('aria-pressed', String(pickMode));
+  $('#selCount').textContent = picked.size ? 'Zaznaczono: ' + picked.size : 'Kliknij zlecenia, które chcesz usunąć';
+  const del = $('#selDelete');
+  del.disabled = !picked.size;
+  del.textContent = 'Usuń zaznaczone…';
+  delete del.dataset.sure;
+}
+function setPickMode(on){
+  pickMode = !!(on && S.me && S.me.can_all);
+  if (!pickMode) picked.clear();
+  pickBar(); renderBoard();
+}
+function togglePick(id, el, state){
+  const on = state === undefined ? !picked.has(id) : state;
+  if (on) picked.add(id); else picked.delete(id);
+  if (el){ el.classList.toggle('picked', on); const c = $('.pick', el); if (c) c.checked = on; }
+  pickBar();
+}
+$('#selectBtn').addEventListener('click', () => setPickMode(!pickMode));
+$('#selDone').addEventListener('click', () => setPickMode(false));
+$('#selNone').addEventListener('click', () => { picked.clear(); pickBar(); $$('#board .ticket.picked').forEach(t => { t.classList.remove('picked'); $('.pick', t).checked = false; }); });
+$('#selAll').addEventListener('click', () => {
+  $$('#board .ticket').filter(t => t.offsetParent).forEach(t => togglePick(t.dataset.id, t, true));   // tylko to, co widać (na telefonie: bieżący etap)
+});
+$('#selDelete').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!picked.size || b.disabled) return;
+  if (!b.dataset.sure){ b.dataset.sure = '1'; b.textContent = 'Na pewno usunąć ' + picked.size + ' na stałe? Nie da się cofnąć.'; return; }
+  b.disabled = true;
+  const ids = [...picked];
+  purgeMany(ids).then(data => { if (data){ setPickMode(false); } else { pickBar(); } });
 });
 
 /* ---------- oś dnia ---------- */

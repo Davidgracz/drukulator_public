@@ -40,7 +40,7 @@ def check(name, cond, detail=''):
 
 
 def goto_page(page, name):
-    page.evaluate("name => document.querySelector(`[data-page=\"${name}\"]`).click()", name); page.wait_for_timeout(450)
+    page.evaluate("name => document.querySelector(`[data-page=\"${name}\"], [data-header-page=\"${name}\"]`).click()", name); page.wait_for_timeout(450)
 
 
 def setdims(page, w, h):

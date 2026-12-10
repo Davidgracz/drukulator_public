@@ -16,7 +16,7 @@ d24_staff_install();
 drukulator_orders_install();
 $user = d24_staff_current_user();
 if (!$user) {
-    wp_safe_redirect(home_url('/drukulator/'));
+    wp_safe_redirect(home_url('/' . basename(__DIR__) . '/'));
     exit;
 }
 ?><!doctype html>
@@ -107,7 +107,7 @@ if (!$user) {
         echo '<a class="board-link" href="wizualki/" style="background:#1ed5cb">Wizualki ↗' . ($proofs_unseen > 0 ? ' <span style="background:#c20d62;color:#fff;border-radius:99px;padding:1px 8px;font-size:12px">' . (int) $proofs_unseen . '</span>' : '') . '</a>';
     }
     ?>
-    <div class="side-bottom"><a href="/drukulator/">← Drukulator</a><a href="staff-logout.php">Wyloguj</a></div>
+    <div class="side-bottom"><a href="./">← Sklep online</a><a href="staff-logout.php">Wyloguj</a></div>
   </aside>
   <main class="main">
     <div class="topbar"><div><h1>Panel Druk24</h1><div class="muted">Obsługa zleceń i pracy zespołu</div></div><div class="live"><span class="dot"></span><span id="liveLabel">Aktualizacja na żywo co 10 s</span></div></div>
@@ -226,7 +226,7 @@ if (!$user) {
   const can = p => payload?.user?.is_admin || (payload?.user?.permissions || []).includes(p);
   function toast(msg){ const el=$('#toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),2200); }
   async function api(data){ const r=await fetch('staff-api.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,csrf})}); const j=await r.json(); if(!r.ok||!j.success) throw new Error(j.message||'Błąd serwera'); return j; }
-  async function load(silent=false){ try{ const r=await fetch('staff-api.php?action=bootstrap',{credentials:'same-origin',cache:'no-store'}); const j=await r.json(); if(!r.ok||!j.success){ if(r.status===401) location.href='/drukulator/'; throw new Error(j.message||'Błąd'); } payload=j; csrf=j.csrf||csrf; renderAll(); if(currentTab==='analytics') fetchAnalytics(true); if(!silent) toast('Panel odświeżony'); $('#liveLabel').textContent='Aktualizacja na żywo co 10 s • '+new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}); }catch(e){ if(!silent) toast(e.message); } }
+  async function load(silent=false){ try{ const r=await fetch('staff-api.php?action=bootstrap',{credentials:'same-origin',cache:'no-store'}); const j=await r.json(); if(!r.ok||!j.success){ if(r.status===401) location.href='./'; throw new Error(j.message||'Błąd'); } payload=j; csrf=j.csrf||csrf; renderAll(); if(currentTab==='analytics') fetchAnalytics(true); if(!silent) toast('Panel odświeżony'); $('#liveLabel').textContent='Aktualizacja na żywo co 10 s • '+new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}); }catch(e){ if(!silent) toast(e.message); } }
   function switchTab(name){ currentTab=name; $$('.tabs-panel').forEach(x=>x.classList.toggle('active',x.id==='tab-'+name)); $$('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===name)); if(name==='analytics' && can('analytics_view')) fetchAnalytics(false); }
   $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 
@@ -601,7 +601,7 @@ if (!$user) {
     const stamp=a?.generated_at?new Date(a.generated_at):null,time=stamp&&!isNaN(stamp)?stamp.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'';
     const range=a?.ready?(analyticsDays===1?`<b>dziś, ${esc(anDayFull(a.data_end))}</b>`:`<b>${esc(anDayFull(a.data_start))} – ${esc(anDayFull(a.data_end))}</b>`):'';
     const prev=a?.ready&&anHasPrev(a)?` · porównanie: ${esc(anPrevLabel())} (${esc(anDay(a.previous.start))}${a.previous.start!==a.previous.end?' – '+esc(anDay(a.previous.end)):''})`:'';
-    return `<div class="an9-head"><div class="an9-title"><h2>Analityka Drukulatora</h2><p class="an9-sub">${range?`Okres: ${range}${prev}${time?` · zaktualizowano ${esc(time)}`:''}. `:''}Ruch, wyceny, koszyki i zapytania. Bez adresów IP, danych klientów i treści plików.</p></div>
+    return `<div class="an9-head"><div class="an9-title"><h2>Analityka sklepu online</h2><p class="an9-sub">${range?`Okres: ${range}${prev}${time?` · zaktualizowano ${esc(time)}`:''}. `:''}Ruch, wyceny, koszyki i zapytania. Bez adresów IP, danych klientów i treści plików.</p></div>
       <div class="an9-controls"><div class="an9-seg" role="group" aria-label="Zakres raportu">${AN_PERIODS.map(([d,l])=>`<button type="button" data-an-days="${d}" aria-pressed="${analyticsDays===d}">${esc(l)}</button>`).join('')}</div>
       <label class="an9-check"><input type="checkbox" id="an9Compare" ${an.compare?'checked':''}> Porównaj z poprzednim okresem</label>
       <button type="button" class="btn secondary" id="a28Refresh">⟳ Odśwież</button>

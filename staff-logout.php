@@ -9,5 +9,5 @@ if (!is_file($wpLoad)) {
 require_once $wpLoad;
 require_once __DIR__ . '/staff-auth-lib.php';
 d24_staff_logout();
-wp_safe_redirect(home_url('/drukulator/'));
+wp_safe_redirect(home_url('/' . basename(__DIR__) . '/'));
 exit;

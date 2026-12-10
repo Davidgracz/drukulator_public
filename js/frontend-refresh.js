@@ -28,7 +28,7 @@
       const icon = document.createElement('span');
       icon.className = 'refresh-nav-icon';
       icon.setAttribute('aria-hidden','true');
-      icon.textContent = index === 0 ? '⌂' : icons[(index - 1) % icons.length];
+      icon.textContent = icons[index % icons.length];
       button.prepend(icon);
     });
     const current = navButtons.find(button => button.classList.contains('active'))?.dataset.page || '';

@@ -32,7 +32,7 @@ drukulator_orders_install();
 d24_production_install();
 $user = d24_staff_current_user();
 if (!$user) {
-    d24_staff_api_response(false, 'Sesja wygasła. Zaloguj się ponownie.', 401, array('login_url' => home_url('/drukulator/')));
+    d24_staff_api_response(false, 'Sesja wygasła. Zaloguj się ponownie.', 401, array('login_url' => home_url('/' . basename(__DIR__) . '/')));
 }
 
 function d24_staff_public_user(array $user): array
@@ -194,7 +194,7 @@ if ($action === 'alert_test_email') {
     $success = false;
     try {
         $success = d24_mail_send('admin_test', '', D24_ALERT_EMAIL, '[Druk24] TEST powiadomień 0.22.9v',
-            "To jest test administratora Drukulatora. E-mail został przyjęty przez mechanizm wysyłki; sprawdź, czy dotarł do skrzynki.\nPanel: " . home_url('/drukulator/staff-panel.php'),
+            "To jest test administratora sklepu Druk24 online. E-mail został przyjęty przez mechanizm wysyłki; sprawdź, czy dotarł do skrzynki.\nPanel: " . home_url('/' . basename(__DIR__) . '/staff-panel.php'),
             array('Content-Type: text/plain; charset=UTF-8', 'From: Druk24 <' . D24_ALERT_EMAIL . '>'));
     } catch (Throwable $ignored) { $success = false; }
     d24_staff_api_response($success, $success ? 'WordPress przyjął wiadomość testową. Sprawdź skrzynkę.' : 'Nie udało się przekazać wiadomości testowej do wysłania.', $success ? 200 : 502);

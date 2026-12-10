@@ -13,7 +13,7 @@ require_once __DIR__ . '/staff-auth-lib.php';
 d24_staff_install();
 $current = d24_staff_current_user();
 if ($current) {
-    wp_safe_redirect(home_url('/drukulator/staff-panel.php'));
+    wp_safe_redirect(home_url('/' . basename(__DIR__) . '/staff-panel.php'));
     exit;
 }
 
@@ -39,7 +39,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $user = d24_staff_login($username, $password);
             if ($user) {
                 delete_transient($rateKey);
-                wp_safe_redirect(home_url('/drukulator/staff-panel.php'));
+                wp_safe_redirect(home_url('/' . basename(__DIR__) . '/staff-panel.php'));
                 exit;
             }
             set_transient($rateKey, $attempts + 1, 15 * MINUTE_IN_SECONDS);
@@ -71,7 +71,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       <button type="submit">Zaloguj się</button>
     </form>
     <?php if ($message !== ''): ?><div class="error"><?php echo esc_html($message); ?></div><?php endif; ?>
-    <div class="links"><a href="/drukulator/">← Wróć do Drukulatora</a><a href="<?php echo esc_url(wp_login_url(home_url('/drukulator/staff-panel.php'))); ?>">Administrator WordPress</a></div>
+    <div class="links"><a href="./">← Wróć do sklepu</a><a href="<?php echo esc_url(wp_login_url(home_url('/' . basename(__DIR__) . '/staff-panel.php'))); ?>">Administrator WordPress</a></div>
     <div class="note">Konta pracowników nie dają dostępu do panelu WordPressa. Każde konto ma osobno przydzielane uprawnienia.</div>
   </main>
 </body>

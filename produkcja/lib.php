@@ -2004,6 +2004,130 @@ function d24_jobs_remove_file(int $file_id, array $user): array
     return d24_jobs_ok('Plik usunięty.', array('order_id' => (string) $file['order_id']));
 }
 
+/**
+ * 0.26.42: trwale usuwa zlecenie (np. próbne albo założone omyłkowo): wiersz zamówienia, pliki (też z dysku), historię,
+ * numer i wpisy produkcji. Zamówienie ze sklepu jest też odejmowane ze statystyk (przyjęte zapytania, wartość, produkty),
+ * a użyty kod rabatowy wraca do puli. Tylko administrator albo osoba z pełnym dostępem do produkcji; nie da się tego cofnąć.
+ */
+function d24_jobs_purge(array $order, array $user): array
+{
+    $perms = d24_jobs_perms($user);
+    if (!$perms['all']) {
+        return d24_jobs_fail('Zlecenie usuwa administrator albo osoba z pełnym dostępem do produkcji.', 403);
+    }
+    global $wpdb;
+    $order_id = (string) $order['order_id'];
+    $label = d24_jobs_numbers(array($order_id))[$order_id] ?? $order_id;
+
+    // Najpierw samo zamówienie: gdy się nie uda, nic innego nie zostaje ruszone.
+    if ($wpdb->delete(drukulator_orders_table_name(), array('order_id' => $order_id), array('%s')) === false) {
+        return d24_jobs_fail('Nie udało się usunąć zlecenia z bazy. Spróbuj ponownie.', 500);
+    }
+
+    $counted = false;
+    $analytics = dirname(__DIR__) . '/analytics-v2-lib.php';
+    if (is_file($analytics)) {
+        require_once $analytics;
+        $counted = d24_analytics_forget_order($order_id, $order);
+    }
+    $promo_lib = dirname(__DIR__) . '/promo-lib.php';
+    if ((string) ($order['promo_code'] ?? '') !== '' && (float) ($order['discount'] ?? 0) > 0 && is_file($promo_lib)) {
+        require_once $promo_lib;
+        $promo = d24_promo_find_by_code((string) $order['promo_code']);
+        if ($promo) {
+            d24_promo_release((int) $promo['id'], (float) $order['discount']);
+        }
+    }
+
+    foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_jobs_table('_files') . ' WHERE order_id = %s', $order_id), ARRAY_A) as $file) {
+        d24_jobs_drop_file($file);
+    }
+    try {
+        $dir = d24_jobs_files_root() . DIRECTORY_SEPARATOR . preg_replace('/[^A-Za-z0-9_-]/', '', $order_id);
+        if (is_dir($dir)) {
+            @rmdir($dir);
+        }
+    } catch (RuntimeException $ignored) {
+        // Brak katalogu na pliki nie blokuje usuwania.
+    }
+    foreach (array('_files', '_log', '_numbers', 's') as $suffix) {
+        $wpdb->delete(d24_jobs_table($suffix), array('order_id' => $order_id), array('%s'));
+    }
+    if (d24_production_install()) {
+        $wpdb->delete(d24_production_events_table(), array('order_id' => $order_id), array('%s'));
+    }
+
+    $monitor = dirname(__DIR__) . '/monitoring-lib.php';
+    if (is_file($monitor)) {
+        require_once $monitor;
+        if (function_exists('d24_monitor_log')) {
+            d24_monitor_log('order_deleted', 'info', 'Usunięto zlecenie z panelu produkcji', $order_id, array(
+                'staff' => (string) ($user['username'] ?? ''), 'note' => $counted ? 'odjęte ze statystyk' : 'nie było w statystykach',
+            ));
+        }
+    }
+    return d24_jobs_ok('Zlecenie ' . $label . ' usunięte na stałe' . ($counted ? ' i odjęte ze statystyk.' : '. Nie było policzone w statystykach sklepu.'), array('order_id' => $order_id, 'counted' => $counted));
+}
+
+/**
+ * Usuwa kilka zleceń naraz (zaznaczone na tablicy albo w archiwum). Każde idzie przez d24_jobs_purge, więc dostaje
+ * te same zabezpieczenia i to samo odejmowanie od statystyk; jedno nieudane nie wstrzymuje reszty.
+ */
+function d24_jobs_purge_many(array $ids, array $user): array
+{
+    if (!d24_jobs_perms($user)['all']) {
+        return d24_jobs_fail('Zlecenia usuwa administrator albo osoba z pełnym dostępem do produkcji.', 403);
+    }
+    $clean = array();
+    foreach ($ids as $id) {
+        if (is_string($id) && $id !== '' && strlen($id) <= 80) {
+            $clean[$id] = $id;
+        }
+    }
+    $clean = array_values($clean);
+    if (!$clean) {
+        return d24_jobs_fail('Nie zaznaczono żadnego zlecenia.', 400);
+    }
+    if (count($clean) > 200) {
+        return d24_jobs_fail('Naraz można usunąć najwyżej 200 zleceń.', 400);
+    }
+    $removed = array();
+    $counted = 0;
+    $missing = 0;
+    $failed = 0;
+    foreach ($clean as $id) {
+        $order = drukulator_orders_get($id);
+        if (!$order) {
+            $missing++;
+            continue;
+        }
+        $result = d24_jobs_purge($order, $user);
+        if ($result[0]) {
+            $removed[] = $id;
+            $counted += !empty($result[3]['counted']) ? 1 : 0;
+        } else {
+            $failed++;
+        }
+    }
+    if (!$removed) {
+        return $failed
+            ? d24_jobs_fail('Nie udało się usunąć zaznaczonych zleceń. Spróbuj ponownie.', 500)
+            : d24_jobs_fail('Nie znaleziono zaznaczonych zleceń (mogły już zostać usunięte).', 404);
+    }
+    $n = count($removed);
+    $last = $n % 10;
+    $tens = $n % 100;
+    $word = $n === 1 ? 'zlecenie' : (($last >= 2 && $last <= 4 && ($tens < 12 || $tens > 14)) ? 'zlecenia' : 'zleceń');
+    $message = 'Usunięto na stałe ' . $n . ' ' . $word . '. Odjęto ze statystyk sklepu: ' . $counted . '.';
+    if ($failed) {
+        $message .= ' Nie udało się usunąć: ' . $failed . '. Spróbuj jeszcze raz.';
+    }
+    if ($missing) {
+        $message .= ' Już nie istniało: ' . $missing . '.';
+    }
+    return d24_jobs_ok($message, array('removed' => $removed, 'counted' => $counted, 'failed' => $failed));
+}
+
 /** Usuwa pliki 30 dni po wydaniu/anulowaniu oraz porzucone wysyłki. */
 function d24_jobs_cleanup(): void
 {

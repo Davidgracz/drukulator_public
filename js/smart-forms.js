@@ -279,7 +279,7 @@
     if (!img) return;
     // Local previews may not serve WordPress assets; graceful branded text fallback.
     const fallback = document.createElement('span'); fallback.className = 'druk24-logo-fallback';
-    fallback.innerHTML = 'DRUK<strong>24</strong><small>SZCZECIN</small>';
+    fallback.innerHTML = link.classList.contains('druk24-online-logo') ? 'DRUK<strong>24</strong><small>ONLINE</small>' : 'DRUK<strong>24</strong><small>SZCZECIN</small>';
     link.append(fallback);
     const check = () => { link.classList.toggle('logo-missing', !img.naturalWidth); };
     img.addEventListener('error',check);

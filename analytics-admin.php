@@ -39,7 +39,7 @@ if ($wpLoad === null) {
 }
 require_once $wpLoad;
 
-$loginUrl = wp_login_url(home_url('/drukulator/'));
+$loginUrl = wp_login_url(home_url('/' . basename(__DIR__) . '/'));
 if (!is_user_logged_in() || !current_user_can('manage_options')) {
     drukulator_stats_response(
         false,

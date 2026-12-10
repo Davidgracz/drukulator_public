@@ -643,7 +643,7 @@ $status_saved = drukulator_orders_store(array(
 ), $status_token);
 
 $message_lines = array(
-    'Nowe zamówienie z Drukulatora',
+    'Nowe zamówienie ze sklepu Druk24 online',
     'Numer zgłoszenia: ' . $order_id,
     'Data: ' . wp_date('d.m.Y H:i:s'),
     '',
@@ -687,10 +687,10 @@ $message_lines[] = '';
 $message_lines[] = 'Zamówienie oczekuje na potwierdzenie Druk24, wraz z ustaleniem faktycznego terminu realizacji. Nie rozpoczynaj produkcji przed akceptacją.';
 
 $recipient = DRUKULATOR_CONTACT_EMAIL;
-$subject = '[Drukulator] Nowe zamówienie ' . $order_id . ' – ' . $name;
+$subject = '[Druk24 online] Nowe zamówienie ' . $order_id . ' – ' . $name;
 $headers = array(
     'Content-Type: text/plain; charset=UTF-8',
-    'From: Drukulator Druk24 <' . DRUKULATOR_CONTACT_EMAIL . '>',
+    'From: Druk24 online <' . DRUKULATOR_CONTACT_EMAIL . '>',
     'Reply-To: ' . $name . ' <' . $email . '>',
 );
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Buduje podstrony produktów i generatorów Drukulatora (dla wyszukiwarek).
+"""Buduje podstrony produktów, generatorów i stron informacyjnych sklepu Druk24 online.
 
-Uruchomienie z folderu drukulator:   python3 tools/build_seo_pages.py
+Uruchomienie z folderu sklepu:   python3 tools/build_seo_pages.py
 
 Z index.html i list PAGES oraz TOOLS poniżej powstają:
   <adres>/index.html  – podstrona każdego produktu i generatora (własny tytuł, opis i tekst),
@@ -20,9 +20,12 @@ from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE = "https://druk24.szczecin.pl/drukulator/"
-APP_PATH = "/drukulator/"
-LASTMOD = "2026-12-07"
+SITE = "https://druk24.szczecin.pl/online/"
+# Linki do kalkulatorów są względne, więc nie zależą od nazwy folderu.
+APP_PATH = ""
+# Strony WordPressa (oferta, logo w stopce) są poza folderem sklepu.
+WP_SITE = ""
+LASTMOD = "2026-12-08"
 
 ORDER_NOTE = "Dodaj produkt do koszyka i wyślij zamówienie z tej samej strony – ostateczną cenę i termin potwierdzi drukarnia."
 
@@ -389,6 +392,16 @@ PAGES = [
 
 BY_PAGE = {entry["page"]: entry for entry in PAGES}
 
+# Strony informacyjne sklepu: własny adres i tytuł, treść rysuje js/app.js.
+INFO_PAGES = [
+    {"page": "Oferta", "slug": "oferta", "title": "Oferta drukarni od A do Z | Druk24 online Szczecin",
+     "description": "Pełna oferta Druk24 w Szczecinie od A do Z: wizytówki, ulotki, banery, naklejki, koszulki, oprawa prac i więcej. Zamów online."},
+    {"page": "O nas", "slug": "o-nas", "title": "O nas – 30 lat doświadczenia w druku | Druk24 online",
+     "description": "Druk24 w Szczecinie: ponad 30 lat doświadczenia w druku. Zamawiaj online, projektuj wizytówki i banery. Większość zamówień w 24 godziny."},
+    {"page": "Kontakt", "slug": "kontakt", "title": "Kontakt i dojazd – al. Wojska Polskiego 39a | Druk24 online",
+     "description": "Druk24, al. Wojska Polskiego 39a, Szczecin. Tel. 91 831 47 47. Pracujemy pon.–pt. 8:00–18:00, zlecenia online przyjmujemy całą dobę."},
+]
+
 # Zasady dostawy (20 zł, bezpłatnie od 300 zł) są te same co w js/app.js i send-order.php: zmieniając je tam, zmień też tutaj.
 # Akapit z kwotami ma data-policy – testy SEO pomijają go przy sprawdzaniu, że w tekstach nie ma cen z cennika.
 CONTACT = """    <h2>Odbiór osobisty i dowóz na terenie Szczecina</h2>
@@ -489,7 +502,7 @@ def intro(entry):
     out.append("    <p>Zobacz też: " + ", ".join(related_link(name) for name in entry["related"]) + ".</p>\n")
     if "offer" in entry:
         href, label = entry["offer"]
-        out.append(f'    <p><a href="{href}">{text(label)}</a></p>\n')
+        out.append(f'    <p><a href="{WP_SITE}{href}">{text(label)}</a></p>\n')
     out.append("  </section>\n\n")
     return "".join(out)
 
@@ -510,8 +523,11 @@ def subpage(template, entry):
     html = replace_once(html, r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{escape(entry["description"])}">')
     html = replace_once(html, r"<title>[^<]*</title>", f"<title>{text(entry['title'])}</title>")
     html = replace_once(html, r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{url}">')
-    html = replace_once(html, r'<body class="is-home-page">', "<body>")
+    info = "sections" not in entry
+    html = replace_once(html, r'<body class="is-home-page">', '<body class="is-home-page is-info-page">' if info else "<body>")
     html = replace_once(html, r'<a class="skip-link" href="#content">', f'<a class="skip-link" href="{entry["slug"]}/#content">')
+    if info:
+        return html
     return replace_once(html, r'  <footer class="druk24-site-footer">', intro(entry) + '  <footer class="druk24-site-footer">')
 
 
@@ -532,64 +548,19 @@ def js_string(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-DRUKULATOR_PL = "https://drukulator.pl/"
-
-# Pliki dla przyszłej domeny drukulator.pl. NIE są wgrywane razem z kalkulatorem:
-# trafią na serwer dopiero wtedy, gdy domena faktycznie wyświetla kalkulator (opis: SEO_DRUKULATOR_PL.md).
-ROBOTS_DRUKULATOR_PL = """User-agent: *
-Allow: /
-
-# Panel pracowniczy, wizualki, endpointy zamówień i narzędzia – nie są stronami dla wyszukiwarki
-Disallow: /produkcja/
-Disallow: /wizualki/
-Disallow: /wizualka.php
-Disallow: /staff-
-Disallow: /admin-auth.php
-Disallow: /analytics-
-Disallow: /send-order.php
-Disallow: /upload-files.php
-Disallow: /download-file.php
-Disallow: /status.php
-Disallow: /save-prices.php
-Disallow: /quote-share.php
-Disallow: /promo-validate.php
-Disallow: /health.php
-Disallow: /monitor-cron.php
-Disallow: /data/
-Disallow: /tests/
-Disallow: /tools/
-
-# Uwaga: nie blokujemy adresów z "?" – pliki js/css są ładowane z ?v=..., a Google musi je pobrać, żeby wyrenderować kalkulator.
-
-Sitemap: https://drukulator.pl/sitemap.xml
-"""
-
-
-def write_drukulator_pl():
-    folder = ROOT / "tools" / "drukulator-pl"
-    folder.mkdir(exist_ok=True)
-    urls = [DRUKULATOR_PL] + [f"{DRUKULATOR_PL}{e['slug']}/" for e in PAGES + TOOLS]
-    (folder / "sitemap.xml").write_text(
-        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"  <url><loc>{url}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for url in urls)
-        + "</urlset>\n",
-        encoding="utf-8", newline="\n")
-    (folder / "robots.txt").write_text(ROBOTS_DRUKULATOR_PL, encoding="utf-8", newline="\n")
-
-
 def main():
     index_path = ROOT / "index.html"
     index = index_path.read_text(encoding="utf-8")
     index = replace_once(index, r"<!-- kalkulatory:start[\s\S]*?<!-- kalkulatory:koniec -->", footer_block())
     index_path.write_text(index, encoding="utf-8", newline="\n")
 
-    for entry in PAGES + TOOLS:
+    for entry in PAGES + TOOLS + INFO_PAGES:
         folder = ROOT / entry["slug"]
         folder.mkdir(exist_ok=True)
         (folder / "index.html").write_text(subpage(index, entry), encoding="utf-8", newline="\n")
 
     routes = ",\n".join(
-        f"  {js_string(e['page'])}: {{ path: {js_string(e['slug'] + '/')}, title: {js_string(e['title'])} }}" for e in PAGES
+        f"  {js_string(e['page'])}: {{ path: {js_string(e['slug'] + '/')}, title: {js_string(e['title'])} }}" for e in PAGES + INFO_PAGES
     )
     tools = ",\n".join(
         f"  {js_string(e['tool'])}: {{ page: {js_string(e['page'])}, path: {js_string(e['slug'] + '/')}, title: {js_string(e['title'])} }}" for e in TOOLS
@@ -600,14 +571,13 @@ def main():
         "window.D24_TOOL_ROUTES = {\n" + tools + "\n};\n",
         encoding="utf-8", newline="\n")
 
-    urls = [SITE] + [f"{SITE}{e['slug']}/" for e in PAGES + TOOLS]
+    urls = [SITE] + [f"{SITE}{e['slug']}/" for e in PAGES + INFO_PAGES + TOOLS]
     (ROOT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{url}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for url in urls)
         + "</urlset>\n",
         encoding="utf-8", newline="\n")
-    write_drukulator_pl()
-    print(f"Gotowe. Podstrony produktów: {len(PAGES)}, generatorów: {len(TOOLS)}; js/seo-routes.js, sitemap.xml, tools/drukulator-pl/")
+    print(f"Gotowe. Podstrony produktów: {len(PAGES)}, generatorów: {len(TOOLS)}; stron informacyjnych: {len(INFO_PAGES)}; js/seo-routes.js, sitemap.xml")
 
 
 if __name__ == "__main__":

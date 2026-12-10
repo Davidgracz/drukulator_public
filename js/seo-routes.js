@@ -17,7 +17,10 @@ window.D24_PAGE_ROUTES = {
   "Oprawa prac": { path: "oprawa-prac/", title: "Druk i oprawa prac Szczecin – bindowanie, cena | Druk24" },
   "Laminowanie": { path: "laminowanie/", title: "Laminowanie dokumentów Szczecin – cena online | Druk24" },
   "Obrazy na płótnie": { path: "obrazy-na-plotnie/", title: "Obrazy na płótnie ze zdjęcia Szczecin – cena | Druk24" },
-  "Śluby, wesela i imprezy": { path: "sluby-i-wesela/", title: "Zaproszenia ślubne i dekoracje weselne Szczecin | Druk24" }
+  "Śluby, wesela i imprezy": { path: "sluby-i-wesela/", title: "Zaproszenia ślubne i dekoracje weselne Szczecin | Druk24" },
+  "Oferta": { path: "oferta/", title: "Oferta drukarni od A do Z | Druk24 online Szczecin" },
+  "O nas": { path: "o-nas/", title: "O nas – 30 lat doświadczenia w druku | Druk24 online" },
+  "Kontakt": { path: "kontakt/", title: "Kontakt i dojazd – al. Wojska Polskiego 39a | Druk24 online" }
 };
 window.D24_TOOL_ROUTES = {
   "baner": { page: "Folie i banery 24h", path: "generator-banerow/", title: "Generator banerów online – zaprojektuj baner | Druk24 Szczecin" },

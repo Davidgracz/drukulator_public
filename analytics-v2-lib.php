@@ -5,7 +5,7 @@ if (!defined('ABSPATH')) { exit; }
 
 // 0.25.5: wersja 2.1 dodaje do tabeli sesji kolumnę price_seen (dbDelta uzupełnia ją w istniejącej tabeli).
 // 0.26.9: wersja 2.2 dodaje do tabeli sesji kolumny device (klasa urządzenia) i lang (język strony) — tylko ogólne kategorie, bez User-Agenta i IP.
-const D24_ANALYTICS_DB_VERSION = '2.2';
+const D24_ANALYTICS_DB_VERSION = '2.3';
 const D24_ANALYTICS_PERIODS = array(1, 7, 14, 30, 90);
 const D24_ANALYTICS_SESSION_RETENTION_DAYS = 45;
 const D24_ANALYTICS_TOTAL_RETENTION_DAYS = 180;
@@ -57,8 +57,11 @@ function d24_analytics_install(): bool {
     dbDelta("CREATE TABLE {$sales} (
         order_hash char(64) NOT NULL,
         day date NOT NULL,
+        session_hash char(64) NOT NULL DEFAULT '',
+        detail text NULL,
         PRIMARY KEY  (order_hash),
-        KEY day (day)
+        KEY day (day),
+        KEY session_hash (session_hash)
     ) {$charset};");
     $ok = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $sessions)) === $sessions
         && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $counts)) === $counts
@@ -204,6 +207,20 @@ function d24_analytics_browser_event(string $event, array $data, $session): void
         d24_analytics_prune();
     } catch (Throwable $ignored) { /* Analytics must never interrupt the calculator. */ }
 }
+/**
+ * 0.26.42: ile zamówienie dokłada do statystyk — kwota razem (w groszach) i pozycje w podziale na kategorie.
+ * Ta sama funkcja liczy przy przyjęciu zamówienia i przy odejmowaniu go (usunięcie zlecenia), żeby wyszło dokładnie to samo.
+ */
+function d24_analytics_order_footprint(float $gross, array $cart): array {
+    $cents = (int) round(max(0.0, min(5000.0, $gross)) * 100);
+    $items = array();
+    foreach (array_slice($cart, 0, 30) as $item) {
+        if (!is_array($item)) continue;
+        $itemPrice = isset($item['price']) && is_numeric($item['price']) ? (float) $item['price'] : 0.0;
+        $items[] = array(d24_analytics_product_bucket($item['title'] ?? ''), (int) round(max(0.0, min(5000.0, $itemPrice)) * 100));
+    }
+    return array('cents' => $cents, 'items' => $items);
+}
 /** Called only after server accepted the actual shop e-mail, never from unauthenticated tracking. */
 function d24_analytics_verified_order(string $order_id, float $gross, array $cart, $session = null): void {
     try {
@@ -211,26 +228,77 @@ function d24_analytics_verified_order(string $order_id, float $gross, array $car
         global $wpdb;
         $table = d24_analytics_sales_table();
         $hash = hash_hmac('sha256', $order_id, wp_salt('auth'));
+        $footprint = d24_analytics_order_footprint($gross, $cart);
+        // 0.26.42: zapamiętujemy, co zamówienie dołożyło do liczników (i z której sesji było), żeby dało się je później dokładnie odjąć.
         $inserted = $wpdb->query($wpdb->prepare(
-            "INSERT IGNORE INTO {$table} (order_hash,day) VALUES (%s,%s)", $hash, wp_date('Y-m-d')
+            "INSERT IGNORE INTO {$table} (order_hash,day,session_hash,detail) VALUES (%s,%s,%s,%s)",
+            $hash, wp_date('Y-m-d'), d24_analytics_token_hash($session), wp_json_encode($footprint)
         ));
         if ($inserted !== 1) return; // Idempotent.
         d24_analytics_add('orders_verified');
-        $cents = (int) round(max(0.0, min(5000.0, $gross)) * 100);
-        if ($cents > 0) d24_analytics_add('orders_value_cents', '', $cents);
-        foreach (array_slice($cart, 0, 30) as $item) {
-            if (!is_array($item)) continue;
-            $product = d24_analytics_product_bucket($item['title'] ?? '');
-            d24_analytics_add('product_order', $product);
+        if ($footprint['cents'] > 0) d24_analytics_add('orders_value_cents', '', $footprint['cents']);
+        foreach ($footprint['items'] as $row) {
+            d24_analytics_add('product_order', $row[0]);
             // 0.26.9: wartość pozycji w przyjętym zapytaniu, w podziale na kategorię (do tabeli produktów w panelu).
-            $itemPrice = isset($item['price']) && is_numeric($item['price']) ? (float) $item['price'] : 0.0;
-            $itemCents = (int) round(max(0.0, min(5000.0, $itemPrice)) * 100);
-            if ($itemCents > 0) d24_analytics_add('product_order_value', $product, $itemCents);
+            if ($row[1] > 0) d24_analytics_add('product_order_value', $row[0], $row[1]);
         }
         $sessionHash = d24_analytics_touch($session);
         if ($sessionHash !== '') d24_analytics_stage($sessionHash, 'order');
         d24_analytics_prune();
     } catch (Throwable $ignored) { /* Accepted order remains successful even if statistics fail. */ }
+}
+/** 0.26.42: odejmuje od licznika danego dnia (nie schodzi poniżej zera). */
+function d24_analytics_subtract(string $day, string $metric, string $dimension, int $delta): void {
+    if ($delta <= 0) return;
+    global $wpdb;
+    $table = d24_analytics_counts_table();
+    $wpdb->query($wpdb->prepare(
+        "UPDATE {$table} SET total = CASE WHEN total > %d THEN total - %d ELSE 0 END WHERE day=%s AND metric=%s AND dimension=%s",
+        $delta, $delta, $day, $metric, $dimension
+    ));
+}
+/**
+ * 0.26.42: usuwa zamówienie ze statystyk (przy trwałym usunięciu zlecenia). Zwraca true, gdy zamówienie było policzone.
+ * Odejmuje dokładnie to, co dołożyło przy przyjęciu. Dla zamówień policzonych przed 0.26.42 nie ma tego zapisu,
+ * więc kwoty i pozycje wyliczane są z aktualnych danych zlecenia ($order) — jeśli ktoś zmienił cenę po przyjęciu, odejmie się nowa.
+ */
+function d24_analytics_forget_order(string $order_id, array $order = array()): bool {
+    try {
+        if (!d24_analytics_install()) return false;
+        global $wpdb;
+        $sales = d24_analytics_sales_table();
+        $hash = hash_hmac('sha256', $order_id, wp_salt('auth'));
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT day,session_hash,detail FROM {$sales} WHERE order_hash=%s", $hash), ARRAY_A);
+        if (!is_array($rows) || !$rows) return false;
+        $row = $rows[0];
+        $day = (string) $row['day'];
+        $footprint = json_decode((string) ($row['detail'] ?? ''), true);
+        if (!is_array($footprint) || !isset($footprint['cents'], $footprint['items']) || !is_array($footprint['items'])) {
+            $items = $order['items'] ?? array();
+            if (is_string($items)) $items = json_decode($items, true);
+            $footprint = d24_analytics_order_footprint((float) ($order['total'] ?? 0), is_array($items) ? $items : array());
+        }
+        $wpdb->query($wpdb->prepare("DELETE FROM {$sales} WHERE order_hash=%s", $hash));
+        d24_analytics_subtract($day, 'orders_verified', '', 1);
+        d24_analytics_subtract($day, 'orders_value_cents', '', (int) $footprint['cents']);
+        foreach ($footprint['items'] as $item) {
+            if (!is_array($item) || count($item) < 2) continue;
+            d24_analytics_subtract($day, 'product_order', (string) $item[0], 1);
+            d24_analytics_subtract($day, 'product_order_value', (string) $item[0], (int) $item[1]);
+        }
+        // Sesja klienta przestaje liczyć się jako „doszła do zamówienia”, o ile nie złożyła w niej innego, które zostaje.
+        $session = (string) ($row['session_hash'] ?? '');
+        if ($session !== '') {
+            $others = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$sales} WHERE session_hash=%s", $session));
+            if ($others === 0) {
+                $reset = $wpdb->query($wpdb->prepare("UPDATE " . d24_analytics_session_table() . " SET order_seen=0 WHERE session_hash=%s AND order_seen=1", $session));
+                if ($reset === 1) d24_analytics_subtract($day, 'stage_order', '', 1);
+            }
+        }
+        return true;
+    } catch (Throwable $ignored) {
+        return false;
+    }
 }
 function d24_analytics_prune(): void {
     if (get_transient('d24_analytics_prune_lock')) return;
