@@ -5,6 +5,7 @@
   var MAX_JPEG = 1800000;          // docelowy rozmiar JPG (wiele hostingów ma limit pliku 2 MB)
   var MAX_JPEG_RETRY = 900000;     // gdy serwer i tak odrzuci
   var MAX_SPEC = 3400000;
+  var MAX_SET = 8;                 // obrazów w jednej wysyłce (strona 1 z edytora jest obrazem głównym)
   var POLL_MS = 40000;
   var STATUS = { draft: 'Szkic', sent: 'Czeka na klienta', approved: 'Zaakceptowana', changes: 'Poprawki' };
 
@@ -198,13 +199,13 @@
       + '<div class="row"><a href="' + imageUrl(p, shown.version, 0, true) + '">Pobierz</a></div></li>';
     extras.forEach(function (x, i) {
       rows += '<li><img alt="" loading="lazy" src="' + imageUrl(p, shown.version, x.id) + '"><div><strong>Obraz ' + (i + 2) + '</strong>'
-        + (x.label ? ' <span class="muted">· ' + esc(x.label) + '</span>' : '') + (x.from_proof ? ' <span class="muted">(dołączona wizualizacja)</span>' : '') + '</div>'
+        + (x.label ? ' <span class="muted">· ' + esc(x.label) + '</span>' : '') + (x.from_proof ? ' <span class="muted">(dołączona wizualizacja)</span>' : '') + (x.page ? ' <span class="muted">(strona z edytora)</span>' : '') + '</div>'
         + '<div class="row"><a href="' + imageUrl(p, shown.version, x.id, true) + '">Pobierz</a>'
         + (editable ? '<button type="button" class="small danger" data-act="extraRemove" data-image="' + x.id + '">Usuń</button>' : '') + '</div></li>';
     });
     return '<section class="set" id="setBox"><h2>Obrazy w tej wysyłce (' + (extras.length + 1) + ')</h2>'
       + '<ul class="setlist">' + rows + '</ul>'
-      + (editable ? '<p class="muted">Chcesz wysłać klientowi kilka wizualizacji naraz? Dodaj je tutaj: pójdą jednym mailem, a klient odpowie jednym „OK” albo uwagami do całości.</p>'
+      + (editable ? '<p class="muted">Chcesz wysłać klientowi kilka wizualizacji naraz? Najwygodniej dodać kolejne strony w edytorze („' + (last.sent_at ? 'Popraw' : 'Edytuj') + '”). Możesz też dodać tu gotowe pliki: pójdą jednym mailem, a klient odpowie jednym „OK” albo uwagami do całości.</p>'
         + '<div class="dactions"><button type="button" data-act="extraPick">Dodaj pliki…</button><button type="button" data-act="extraAttach">Dołącz wizualizację z edytora…</button></div>'
         + '<input type="file" id="extraFiles" accept="image/*" multiple hidden>' : '')
       + '</section>';
@@ -259,6 +260,7 @@
     }
     state.file = null;
     state.moreFiles = [];
+    state.savedId = 0;
     state.dirty = false;
   }
 
@@ -309,6 +311,9 @@
       if (proof && proof.spec) {
         try { state.editor.load(JSON.parse(proof.spec)); } catch (e) { toast('Nie udało się wczytać nadruku do edycji. Zaczynasz od pustej koszulki.', true); }
       }
+      // obrazy dodane ręcznie (pliki, dołączone wizualizacje) zajmują miejsce w wysyłce, więc stron może być odpowiednio mniej
+      var manual = last ? (last.extras || []).filter(function (x) { return !x.page; }).length : 0;
+      state.editor.setMaxPages(Math.max(1, MAX_SET - manual));
       state.dirty = !proof;
       if (!proof) $('#fTitle').focus();
     }
@@ -491,10 +496,10 @@
     if (el) el.textContent = text || '';
   }
 
-  function buildForm(imageBlob, specJson) {
+  function buildForm(imageBlob, specJson, pageCount) {
     var fd = new FormData();
     fd.append('action', 'save');
-    fd.append('id', state.editing ? String(state.editing.id) : '0');
+    fd.append('id', state.editing ? String(state.editing.id) : String(state.savedId || 0));
     fd.append('title', fieldVal('fTitle'));
     fd.append('customer_name', fieldVal('fName'));
     fd.append('customer_email', fieldVal('fEmail'));
@@ -503,16 +508,18 @@
     fd.append('kind', state.kind);
     if (specJson) fd.append('spec', specJson);
     if (imageBlob) fd.append('image', imageBlob, 'wizualizacja.jpg');
+    if (imageBlob && state.kind === 'tshirt') fd.append('pages', String(pageCount || 1));   // serwer zastępuje wtedy dawne strony z edytora nowymi
     return fd;
   }
 
-  function makeImage(maxBytes) {
+  /** Obrazy do wysyłki: dla koszulek każda strona edytora (strona 1 = obraz główny), dla gotowego obrazu jeden plik. */
+  function makeImages(maxBytes) {
     if (state.kind === 'tshirt') {
-      return state.editor.exportBlob(maxBytes).then(function (blob) {
-        return { blob: blob, spec: JSON.stringify(state.editor.getSpec()) };
+      return state.editor.exportPages(maxBytes).then(function (list) {
+        return { pages: list, spec: JSON.stringify(state.editor.getSpec()) };
       });
     }
-    return D24Editor.imageToBlob(state.file, maxBytes).then(function (blob) { return { blob: blob, spec: '' }; });
+    return D24Editor.imageToBlob(state.file, maxBytes).then(function (blob) { return { pages: [{ name: '', blob: blob }], spec: '' }; });
   }
 
   function save(thenSend) {
@@ -527,19 +534,27 @@
       needImage = false;
     }
     if (state.kind === 'tshirt' && needImage && !state.editor.hasContent() && !confirm('Na koszulkach nie ma jeszcze żadnego nadruku. Zapisać mimo to?')) return;
+    if (state.kind === 'tshirt' && needImage && state.editor.hasContent()) {
+      var empty = state.editor.emptyPages();
+      if (empty.length && !confirm((empty.length === 1 ? 'Strona ' + empty[0] + ' nie ma' : 'Strony ' + empty.join(', ') + ' nie mają') + ' jeszcze żadnego nadruku. Zapisać mimo to?')) return;
+    }
     if (state.kind === 'tshirt' && needImage && state.editor.specBytes() > MAX_SPEC) {
       toast('Wgrane grafiki są razem zbyt duże. Usuń największe albo zmniejsz je.', true);
       return;
     }
     var buttons = view.querySelectorAll('.eactions button');
     buttons.forEach(function (b) { b.disabled = true; });
-    setStatus(needImage ? 'Przygotowuję obraz…' : 'Zapisuję…');
+    var pageTotal = state.kind === 'tshirt' && state.editor ? state.editor.pageCount() : 1;
+    setStatus(needImage ? (pageTotal > 1 ? 'Przygotowuję ' + imagesWord(pageTotal) + '…' : 'Przygotowuję obraz…') : 'Zapisuję…');
+    var later = [];   // strony 2… (obrazy dodatkowe), wgrywane po zapisie strony 1
     var attempt = function (maxBytes, retry) {
-      var prepared = needImage ? makeImage(maxBytes) : Promise.resolve({ blob: null, spec: '' });
+      var prepared = needImage ? makeImages(maxBytes) : Promise.resolve({ pages: [], spec: '' });
       return prepared.then(function (img) {
-        if (img.blob && img.blob.size > 11500000) throw new Error('Obraz jest za duży nawet po kompresji.');
+        var main = img.pages[0] || null;
+        if (main && main.blob.size > 11500000) throw new Error('Obraz jest za duży nawet po kompresji.');
+        later = img.pages.slice(1);
         setStatus('Zapisuję…');
-        return post(buildForm(img.blob, img.spec));
+        return post(buildForm(main ? main.blob : null, img.spec, img.pages.length));
       }).then(function (json) {
         if (!json.success && json._status === 413 && needImage && !retry) return attempt(MAX_JPEG_RETRY, true);
         return json;
@@ -547,12 +562,17 @@
     };
     attempt(MAX_JPEG, false).then(function (json) {
       if (!json.success) throw new Error(json.message || 'Nie udało się zapisać.');
-      state.dirty = false;
-      toast(json.message || 'Zapisano.');
-      var rest = state.moreFiles || [];
-      state.moreFiles = [];
-      var extras = rest.length ? addExtraFiles(json.id, rest) : Promise.resolve(null);
-      return extras.then(function (res) {
+      state.savedId = json.id;   // kolejny zapis (np. po błędzie przy stronie 2) poprawia tę samą wizualizację, nie tworzy drugiej
+      return (later.length ? uploadPages(json.id, later) : Promise.resolve({ failed: [] })).then(function (res) {
+        if (res.failed.length) {
+          throw new Error('Zapisano stronę 1, ale nie wszystkie strony trafiły do wysyłki (' + res.failed.join('; ') + '). Kliknij Zapisz jeszcze raz.');
+        }
+        state.dirty = false;
+        toast((json.message || 'Zapisano.') + (later.length ? ' Stron w wysyłce: ' + (later.length + 1) + '.' : ''));
+        var rest = state.moreFiles || [];
+        state.moreFiles = [];
+        return rest.length ? addExtraFiles(json.id, rest) : null;
+      }).then(function (res) {
         if (res) reportExtras(res);
         return loadList(true);
       }).then(function () { return openProof(json.id); }).then(function () { if (thenSend) openSend(); });
@@ -561,6 +581,36 @@
       buttons.forEach(function (b) { b.disabled = false; });
       setStatus('');
     });
+  }
+
+  /** Wgrywa strony 2… z edytora jako obrazy dodatkowe tej samej wysyłki (po jednej, kolejno). Zwraca { failed: [komunikaty] }. */
+  function uploadPages(proofId, list) {
+    var result = { failed: [] };
+    var one = function (item, pageNo, retry) {
+      var fd = new FormData();
+      fd.append('action', 'extra_add');
+      fd.append('id', String(proofId));
+      fd.append('page', String(pageNo));
+      fd.append('label', String(item.name || '').slice(0, 120));
+      fd.append('image', item.blob, 'wizualizacja.jpg');
+      return post(fd).then(function (json) {
+        if (!json.success && json._status === 413 && !retry) {
+          return state.editor.exportPage(pageNo - 1, MAX_JPEG_RETRY).then(function (again) { return one(again, pageNo, true); });
+        }
+        return json;
+      });
+    };
+    return list.reduce(function (chain, item, index) {
+      var pageNo = index + 2;
+      return chain.then(function () {
+        setStatus('Wysyłam stronę ' + pageNo + ' z ' + (list.length + 1) + '…');
+        return one(item, pageNo, false).then(function (json) {
+          if (!json.success) result.failed.push('strona ' + pageNo + ': ' + (json.message || 'nie udało się zapisać'));
+        }, function (error) {
+          result.failed.push('strona ' + pageNo + ': ' + (error.message || 'nie udało się zapisać'));
+        });
+      });
+    }, Promise.resolve()).then(function () { setStatus(''); return result; });
   }
 
   // ---------- obrazy dodatkowe jednej wysyłki ----------

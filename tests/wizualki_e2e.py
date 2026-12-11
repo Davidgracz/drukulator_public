@@ -175,10 +175,10 @@ def run(base):
         page.wait_for_selector('.ed-layers li:not(.ed-empty)')
         page.click('[data-add=txt]')
         page.fill('.ed-props textarea[data-prop=text]', 'TATA JEST OK')
-        page.click('[data-side=back]')
+        page.click('.ed-seg [data-side=back]')
         page.set_input_files('.ed-file', str(tmp / 'logo.png'))
         page.wait_for_selector('.ed-layers li:not(.ed-empty)')
-        page.click('[data-side=front]')
+        page.click('.ed-seg [data-side=front]')
         check(page.locator('.ed-layers li:not(.ed-empty)').count() == 2, 'przód ma 2 warstwy')
 
         # przeciąganie grafiki z przodu: zaznacz ją z listy, potem złap na podglądzie
@@ -190,6 +190,7 @@ def run(base):
         page.mouse.down()
         page.mouse.move(px + 70, py + 40, steps=6)
         page.mouse.up()
+        check(page.locator('.ed-layers li.on').count() == 1, 'po przeciągnięciu warstwa nadal zaznaczona (kliknięcie w podgląd jej nie odznacza)')
         page.screenshot(path=str(tmp / 'edytor.png'))
 
         page.click('[data-act=save]')

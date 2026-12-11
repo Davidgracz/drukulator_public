@@ -99,6 +99,12 @@ class D24StubWpdb
             $r = $this->pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name=" . $this->pdo->quote($m[1]))->fetchColumn();
             return $r === false ? null : $r;
         }
+        if (preg_match("/^SHOW COLUMNS FROM (\S+) LIKE '(.+)'$/", (string) $sql, $m)) {
+            foreach ($this->pdo->query("PRAGMA table_info({$m[1]})")->fetchAll(PDO::FETCH_ASSOC) as $column) {
+                if ($column['name'] === $m[2]) { return $column['name']; }
+            }
+            return null;
+        }
         $r = $this->pdo->query((string) $sql)->fetchColumn();
         return $r === false ? null : $r;
     }

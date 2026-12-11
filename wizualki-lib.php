@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 require_once __DIR__ . '/mail-audit-lib.php';
 require_once __DIR__ . '/produkcja/lib.php';
 
-const D24_PROOFS_DB_VERSION = '1.2';
+const D24_PROOFS_DB_VERSION = '1.3';
 const D24_PROOFS_PERMISSION = 'proofs_manage';
 const D24_PROOFS_MAX_IMAGE_BYTES = 12582912;   // 12 MB na jeden JPG
 const D24_PROOFS_MAX_SPEC_BYTES = 3500000;     // opis edytora wraz z wgranymi grafikami (starsze serwery MySQL mają pakiet 4 MB)
@@ -28,6 +28,7 @@ const D24_PROOFS_KEEP_SPEC_VERSIONS = 3;       // starsze wersje tracą opis edy
 const D24_PROOFS_KEEP_DAYS = 365;              // od ostatniej zmiany
 const D24_PROOFS_MAX_RESPONSES = 10;           // tyle razy klient może zmienić odpowiedź na jedną wersję
 const D24_PROOFS_MAX_EXTRAS = 7;               // obrazów dodatkowych w jednej wysyłce (razem z głównym: 8)
+const D24_PROOFS_MAX_PAGES = 8;                // stron w edytorze = obrazów w wysyłce (strona 1 jest obrazem głównym)
 const D24_PROOFS_MAX_SET_BYTES = 20971520;     // wszystkie obrazy jednej wysyłki razem (idą w załącznikach maila)
 const D24_PROOFS_ORDER_IMAGE_MAX = 41943040;   // grafiki ze zlecenia większe niż 40 MB nie trafiają do edytora
 
@@ -47,6 +48,12 @@ function d24_proofs_images_table(): string
 {
     global $wpdb;
     return $wpdb->prefix . 'drukulator_proof_images';
+}
+
+function d24_proofs_has_column(string $table, string $column): bool
+{
+    global $wpdb;
+    return (bool) $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$table} LIKE %s", $column));
 }
 
 function d24_proofs_install(): bool
@@ -118,15 +125,23 @@ function d24_proofs_install(): bool
         height int(10) unsigned NOT NULL DEFAULT 0,
         label varchar(120) NOT NULL DEFAULT '',
         source_proof bigint(20) unsigned NOT NULL DEFAULT 0,
+        page int(10) unsigned NOT NULL DEFAULT 0,
         created_by varchar(120) NOT NULL DEFAULT '',
         created_at datetime NOT NULL,
         PRIMARY KEY  (id),
         KEY proof_version (proof_id,version)
     ) {$charset};");
+    // page: 0 = obraz dodany ręcznie (plik albo inna wizualizacja), 2 i więcej = strona narysowana w edytorze (strona 1 to obraz główny)
+    if (!d24_proofs_has_column($images, 'page')) {
+        $wpdb->query("ALTER TABLE {$images} ADD COLUMN page int(10) unsigned NOT NULL DEFAULT 0");
+    }
     foreach (array($proofs, $versions, $images) as $table) {
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
             return false;
         }
+    }
+    if (!d24_proofs_has_column($images, 'page')) {
+        return false;
     }
     update_option('d24_proofs_db_version', D24_PROOFS_DB_VERSION, false);
     return true;
@@ -257,11 +272,17 @@ function d24_proofs_images_word(int $n): string
     return $n . ' ' . ($n === 1 ? 'obraz' : ($few ? 'obrazy' : 'obrazów'));
 }
 
-/** Obrazy dodatkowe wersji, w kolejności dodawania. */
+/** Kolejność obrazów dodatkowych: najpierw strony z edytora (strona 2, 3…), potem dodane ręcznie, każde w kolejności dodawania. */
+function d24_proofs_extras_order(): string
+{
+    return 'ORDER BY (page = 0) ASC, page ASC, pos ASC, id ASC';
+}
+
+/** Obrazy dodatkowe wersji: strony z edytora, potem dodane ręcznie. */
 function d24_proofs_extras(int $proof_id, int $version): array
 {
     global $wpdb;
-    return (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d AND version = %d ORDER BY pos ASC, id ASC', $proof_id, $version), ARRAY_A);
+    return (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d AND version = %d ' . d24_proofs_extras_order(), $proof_id, $version), ARRAY_A);
 }
 
 function d24_proofs_extra_row(int $proof_id, int $image_id): ?array
@@ -276,19 +297,22 @@ function d24_proofs_set_bytes(array $version, array $extras): int
     return (int) $version['bytes'] + array_sum(array_map(static fn(array $e): int => (int) $e['bytes'], $extras));
 }
 
-function d24_proofs_extra_insert(int $proof_id, int $version, string $stored, int $bytes, int $width, int $height, string $label, int $source, string $author): int
+function d24_proofs_extra_insert(int $proof_id, int $version, string $stored, int $bytes, int $width, int $height, string $label, int $source, string $author, int $page = 0): int
 {
     global $wpdb;
     $pos = (int) $wpdb->get_var($wpdb->prepare('SELECT COALESCE(MAX(pos), 0) + 1 FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d AND version = %d', $proof_id, $version));
     $ok = $wpdb->insert(d24_proofs_images_table(), array(
         'proof_id' => $proof_id, 'version' => $version, 'pos' => $pos, 'file' => $stored, 'bytes' => $bytes, 'width' => $width, 'height' => $height,
-        'label' => d24_proofs_clean_text($label, 120), 'source_proof' => $source, 'created_by' => $author, 'created_at' => d24_proofs_now(),
-    ), array('%d', '%d', '%d', '%s', '%d', '%d', '%d', '%s', '%d', '%s', '%s'));
+        'label' => d24_proofs_clean_text($label, 120), 'source_proof' => $source, 'page' => $page, 'created_by' => $author, 'created_at' => d24_proofs_now(),
+    ), array('%d', '%d', '%d', '%s', '%d', '%d', '%d', '%s', '%d', '%d', '%s', '%s'));
     return $ok ? (int) $wpdb->insert_id : 0;
 }
 
-/** Nowa wersja dziedziczy zestaw poprzedniej (pliki są kopiowane, więc każda wersja ma własne). */
-function d24_proofs_copy_extras(int $proof_id, int $from_version, int $to_version): void
+/**
+ * Nowa wersja dziedziczy zestaw poprzedniej (pliki są kopiowane, więc każda wersja ma własne).
+ * $skip_pages: pomija strony z edytora, bo aplikacja zaraz wgra je od nowa z poprawionego opisu.
+ */
+function d24_proofs_copy_extras(int $proof_id, int $from_version, int $to_version, bool $skip_pages = false): void
 {
     try {
         $dir = d24_proofs_dir();
@@ -296,6 +320,9 @@ function d24_proofs_copy_extras(int $proof_id, int $from_version, int $to_versio
         return;
     }
     foreach (d24_proofs_extras($proof_id, $from_version) as $row) {
+        if ($skip_pages && (int) $row['page'] > 0) {
+            continue;
+        }
         $source = d24_proofs_file_path($row);
         if ($source === '' || !is_file($source)) {
             continue;
@@ -305,7 +332,19 @@ function d24_proofs_copy_extras(int $proof_id, int $from_version, int $to_versio
             continue;
         }
         @chmod($dir . DIRECTORY_SEPARATOR . $stored, 0600);
-        d24_proofs_extra_insert($proof_id, $to_version, $stored, (int) $row['bytes'], (int) $row['width'], (int) $row['height'], (string) $row['label'], (int) $row['source_proof'], (string) $row['created_by']);
+        d24_proofs_extra_insert($proof_id, $to_version, $stored, (int) $row['bytes'], (int) $row['width'], (int) $row['height'], (string) $row['label'], (int) $row['source_proof'], (string) $row['created_by'], (int) $row['page']);
+    }
+}
+
+/** Usuwa z wersji strony narysowane w edytorze (obrazy ręczne zostają). */
+function d24_proofs_drop_pages(int $proof_id, int $version): void
+{
+    global $wpdb;
+    foreach (d24_proofs_extras($proof_id, $version) as $row) {
+        if ((int) $row['page'] > 0) {
+            $wpdb->query($wpdb->prepare('DELETE FROM ' . d24_proofs_images_table() . ' WHERE id = %d', (int) $row['id']));
+            d24_proofs_drop_file($row);
+        }
     }
 }
 
@@ -338,12 +377,23 @@ function d24_proofs_set_limits(array $version, array $extras, int $bytes): ?arra
     return null;
 }
 
-/** Dodaje do wysyłki kolejny obraz (JPG przygotowany przez aplikację). */
-function d24_proofs_extra_add(int $id, string $image_path, string $label, array $user): array
+/**
+ * Dodaje do wysyłki kolejny obraz (JPG przygotowany przez aplikację).
+ * $page >= 2: obraz jest stroną narysowaną w edytorze; ponowny zapis tej samej strony zastępuje poprzedni obraz.
+ */
+function d24_proofs_extra_add(int $id, string $image_path, string $label, array $user, int $page = 0): array
 {
+    if ($page !== 0 && ($page < 2 || $page > D24_PROOFS_MAX_PAGES)) {
+        return d24_proofs_result(false, 'Strona z edytora ma numer od 2 do ' . D24_PROOFS_MAX_PAGES . '.', 422);
+    }
     [$proof, $version, $extras, $error] = d24_proofs_set_context($id);
     if ($error) {
         return $error;
+    }
+    $replaced = array();
+    if ($page > 0) {
+        $replaced = array_values(array_filter($extras, static fn(array $e): bool => (int) $e['page'] === $page));
+        $extras = array_values(array_filter($extras, static fn(array $e): bool => (int) $e['page'] !== $page));
     }
     try {
         [$width, $height] = d24_proofs_check_image($image_path);
@@ -362,11 +412,19 @@ function d24_proofs_extra_add(int $id, string $image_path, string $label, array 
     }
     @chmod($target, 0600);
     $author = d24_proofs_clean_text($user['display_name'] ?? '', 120);
-    if (!d24_proofs_extra_insert($id, (int) $version['version'], $stored, $bytes, $width, $height, $label, 0, $author)) {
+    if ($page > 0 && trim($label) === '') {
+        $label = 'Strona ' . $page;
+    }
+    if (!d24_proofs_extra_insert($id, (int) $version['version'], $stored, $bytes, $width, $height, $label, 0, $author, $page)) {
         d24_proofs_drop_file(array('file' => $stored));
         throw new RuntimeException('Nie udało się zapisać obrazu w bazie.');
     }
-    return d24_proofs_result(true, 'Dodano obraz do wysyłki (razem: ' . d24_proofs_images_word(count($extras) + 2) . ').', 200, array('images' => count($extras) + 2));
+    global $wpdb;
+    foreach ($replaced as $old) {
+        $wpdb->query($wpdb->prepare('DELETE FROM ' . d24_proofs_images_table() . ' WHERE id = %d', (int) $old['id']));
+        d24_proofs_drop_file($old);
+    }
+    return d24_proofs_result(true, ($page > 0 ? 'Zapisano stronę ' . $page . ' w wysyłce' : 'Dodano obraz do wysyłki') . ' (razem: ' . d24_proofs_images_word(count($extras) + 2) . ').', 200, array('images' => count($extras) + 2));
 }
 
 /** Dołącza do wysyłki aktualny obraz innej wizualizacji (np. zrobionej w edytorze). Kopia, więc późniejsze zmiany tamtej nic tu nie zmieniają. */
@@ -767,7 +825,7 @@ function d24_proofs_detail(int $id): ?array
     global $wpdb;
     $rows = (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_proofs_versions_table() . ' WHERE proof_id = %d ORDER BY version ASC', $id), ARRAY_A);
     $extras = array();
-    foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d ORDER BY pos ASC, id ASC', $id), ARRAY_A) as $image) {
+    foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . d24_proofs_images_table() . ' WHERE proof_id = %d ' . d24_proofs_extras_order(), $id), ARRAY_A) as $image) {
         $extras[(int) $image['version']][] = array(
             'id' => (int) $image['id'],
             'label' => (string) $image['label'],
@@ -775,6 +833,7 @@ function d24_proofs_detail(int $id): ?array
             'height' => (int) $image['height'],
             'bytes' => (int) $image['bytes'],
             'from_proof' => (int) $image['source_proof'],
+            'page' => (int) $image['page'],
         );
     }
     $versions = array();
@@ -825,6 +884,8 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
     $order_ref = d24_proofs_clean_text($data['order_ref'] ?? '', 64);
     $link = array_key_exists('order_id', $data) ? d24_proofs_clean_text($data['order_id'], 64) : null;   // null = bez zmiany
     $kind = ($data['kind'] ?? 'tshirt') === 'image' ? 'image' : 'tshirt';
+    // pages: ile stron ma edytor (aplikacja wgra strony 2… osobno). Brak pola = nic nie wiadomo o stronach, zestaw bez zmian.
+    $pages = isset($data['pages']) && is_scalar($data['pages']) && is_numeric($data['pages']) ? max(1, min(D24_PROOFS_MAX_PAGES, (int) $data['pages'])) : null;
     $spec = '';
     if (isset($data['spec']) && is_string($data['spec']) && $data['spec'] !== '') {
         if (strlen($data['spec']) > D24_PROOFS_MAX_SPEC_BYTES) {
@@ -886,6 +947,7 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
     $replaced = null;
     $carry_from = null;   // numer wersji, z której nowa dziedziczy obrazy dodatkowe
     $version_no = 0;
+    $reset_pages = false;   // strony z edytora w tej wersji są do zastąpienia nowymi
 
     try {
         if (!$proof) {
@@ -917,6 +979,7 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
                 if ($latest && empty($latest['sent_at'])) {
                     // wersja jeszcze nie wyszła do klienta: poprawiamy ją na miejscu
                     $replaced = $latest;
+                    $reset_pages = $pages !== null;
                     $done = $wpdb->query($wpdb->prepare(
                         'UPDATE ' . $versions . ' SET file = %s, bytes = %d, width = %d, height = %d, spec = %s, created_by = %s, created_at = %s WHERE id = %d',
                         $stored, $bytes, $width, $height, $spec, $author, $now, (int) $latest['id']
@@ -959,7 +1022,10 @@ function d24_proofs_save(int $id, array $data, ?string $image_path, array $user)
         throw $error;
     }
     if ($carry_from !== null) {
-        d24_proofs_copy_extras($id, $carry_from, $version_no);
+        d24_proofs_copy_extras($id, $carry_from, $version_no, $pages !== null);
+    }
+    if ($reset_pages) {
+        d24_proofs_drop_pages($id, $version_no);
     }
     if ($replaced) {
         d24_proofs_drop_file($replaced);

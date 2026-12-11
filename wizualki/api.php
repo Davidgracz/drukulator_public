@@ -128,7 +128,7 @@ try {
             $too_big = is_array($file) && in_array((int) ($file['error'] ?? 0), array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE), true);
             d24_proofs_api_response(false, $too_big ? 'Serwer odrzucił obraz jako zbyt duży. Spróbuj z mniejszym plikiem.' : 'Nie odebrano obrazu.', $too_big ? 413 : 400);
         }
-        $result = d24_proofs_extra_add((int) $text('id'), (string) $file['tmp_name'], $text('label'), $user);
+        $result = d24_proofs_extra_add((int) $text('id'), (string) $file['tmp_name'], $text('label'), $user, (int) $text('page'));
     } elseif ($action === 'extra_attach') {
         $result = d24_proofs_extra_attach((int) $text('id'), (int) $text('from'), $user);
     } elseif ($action === 'extra_remove') {

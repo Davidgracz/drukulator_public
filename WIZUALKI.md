@@ -27,6 +27,42 @@ Strona klienta: `/drukulator/wizualka.php?t=<długi losowy token>`.
    odpowiedzi, w panelu licznik. Po uwagach przycisk **Popraw (nowa wersja)** otwiera edytor z poprzednim nadrukiem.
    Wersja, której klient jeszcze nie dostał, jest poprawiana na miejscu; wysłana zostaje w historii.
 
+## Strony w edytorze (wiele koszulek za jednym zamachem)
+
+Nad podglądem koszulki jest pasek stron: **Strona 1, Strona 2…**. Każda strona to osobna, pełna wizualizacja (własny kolor koszulki,
+przód i tył, własne grafiki i napisy). Dzięki temu np. ten sam nadruk w trzech kolorach robisz w jednym edytorze, bez zapisywania
+trzech wizualizacji i doklejania ich do wysyłki.
+
+- **+ Dodaj stronę**: pusta koszulka w kolorze bieżącej strony. **Powiel stronę**: kopia bieżącej strony z całym nadrukiem (zwykle
+  wystarczy potem zmienić kolor). **◀ ▶**: kolejność stron. **Usuń stronę**: pyta o potwierdzenie, jeśli strona ma nadruk.
+- **Nazwa strony** (nieobowiązkowa, np. „Granatowe”) jest też opisem obrazu w wysyłce. Bez nazwy obraz nazywa się „Strona 2”, „Strona 3”.
+- Limit to **8 stron** (tyle obrazów mieści wysyłka). Pliki dodane ręcznie („Dodaj pliki…”, dołączone wizualizacje) zajmują miejsce
+  w wysyłce, więc stron może być odpowiednio mniej (edytor pokazuje aktualny limit).
+- **Zapis**: strona 1 jest obrazem głównym wersji, strony 2, 3… trafiają do tej samej wysyłki jako obrazy dodatkowe (kolumna `page`
+  w tabeli obrazów; 0 = obraz dodany ręcznie). Przy każdym zapisie serwer usuwa stare obrazy ze stron i aplikacja wgrywa je od nowa
+  z aktualnego opisu, więc zestaw zawsze odpowiada edytorowi. Strony stoją w zestawie przed plikami dodanymi ręcznie.
+- Wszystko dalej działa jak w zestawie: jeden mail z załącznikami, jedna odpowiedź klienta na całość, zmiany do odpowiedzi klienta.
+  Po odpowiedzi klienta „Popraw (nowa wersja)” otwiera edytor ze wszystkimi stronami; nowa wersja dostaje strony narysowane od nowa
+  i odziedzicza tylko obrazy ręczne.
+- Jeśli zapis strony 1 się uda, a któraś z kolejnych nie, aplikacja zostaje w edytorze i prosi o ponowne kliknięcie „Zapisz”
+  (poprawia tę samą wizualizację, nie tworzy drugiej).
+- Opis edytora: jedna strona zapisuje się jak dawniej (`{v:1, color, front, back}`), kilka stron jako `{v:2, pages:[…], images:{…}}`
+  ze wspólną pulą grafik, żeby ta sama grafika na kilku stronach nie powiększała opisu (limit 3,5 MB). Stare wizualizacje otwierają się bez zmian.
+
+## Obsługa na telefonie
+
+Edytor jest używalny na telefonie (układ przełącza się przy szerokości do 600 px):
+
+- **Pasek stron i podgląd są przyklejone u góry ekranu.** Przewijasz kolory i właściwości, a koszulka cały czas jest widoczna. Podgląd
+  pokazuje powiększoną **jedną stronę koszulki** (przód albo tył) z przełącznikiem „Przód / Tył” w rogu; na komputerze zostaje widok obu stron.
+- Zakładki stron mieszczą się w jednym wierszu i przewijają się w bok (wybrana zakładka sama wjeżdża w widok). Przyciski stron
+  (+ Strona, Powiel, ◀ ▶, Usuń) są w jednym rzędzie z krótkimi podpisami, minimum 40 px wysokości.
+- Gdy piszesz w polu tekstowym (napis, nazwa strony), podgląd zmniejsza się, żeby klawiatura go nie zasłaniała.
+- Pola mają 16 px (iPhone nie powiększa wtedy strony po dotknięciu), próbki kolorów są większe, a uchwyty zaznaczonej warstwy
+  (rozmiar, obrót) mają większy obszar dotyku i są lepiej widoczne. Przeciąganie palcem nie przewija strony; suwaki Rozmiar i Obrót
+  działają zawsze jako zapasowa metoda.
+- Miniatury w liście obrazów zestawu nie nachodzą już na podpisy na wąskich ekranach.
+
 ## Kilka wizualizacji w jednej wysyłce
 
 Gdy klient ma dostać np. 3 propozycje naraz, nie trzeba wysyłać 3 maili. W szczegółach wizualizacji jest sekcja **Obrazy w tej
@@ -100,7 +136,7 @@ Pliki obrazów leżą w podfolderze `wizualki` tego samego folderu poza stroną,
 - Opis edytora trzymają trzy ostatnie wersje; starsze zostają jako sam obraz.
 - „Wysłano” oznacza, że WordPress przyjął wiadomość (tak samo jak w historii poczty w panelu), nie że klient ją odebrał.
   Link do strony klienta można też skopiować z karty wizualizacji i wysłać innym kanałem.
-- Aplikacja generuje na razie koszulki (przód i tył). Inne produkty przechodzą przez „Wgraj gotowy obraz”.
+- Aplikacja generuje na razie koszulki (przód i tył, na kilku stronach). Inne produkty przechodzą przez „Wgraj gotowy obraz”.
 - Miniatury grafik ze zlecenia robi serwer biblioteką GD (jest na większości hostingów). Bez GD, dla bardzo dużych obrazów
   albo gdy brakuje pamięci PHP kafelek pokazuje „brak podglądu”, ale plik nadal można dodać do edytora.
 - Typ pliku ze zlecenia jest rozpoznawany po zawartości, nie po rozszerzeniu; plik „.png”, który nie jest obrazem, zostanie odrzucony.
@@ -127,3 +163,13 @@ wejścia `?order=` w obu aplikacjach, wybór zlecenia w edytorze, usunięte zlec
 innych wizualizacji (limity, błędy, blokada po odpowiedzi klienta), usuwanie, mail z wieloma załącznikami, stronę klienta
 (dostęp tylko do wysłanych obrazów), jedną odpowiedź na całość, dziedziczenie zestawu przez nową wersję, sprzątanie plików oraz
 obsługę w aplikacji (wiele plików naraz, okno dołączania, okno wysyłki).
+
+`python3 tests/wizualki_strony_e2e.py` sprawdza strony w edytorze: pasek stron w przeglądarce (dodaj, powiel, nazwa, kolejność,
+usuwanie, limity), zapis jako zestaw (kolory na obrazach, wspólna pula grafik w opisie), ponowne otwarcie i poprawkę w miejscu,
+kolejność z plikami ręcznymi, mail i stronę klienta, nową wersję po uwagach, API (numer strony, zastępowanie, blokada po odpowiedzi)
+oraz aktualizację bazy z wersji 1.2 i zgodność ze starym opisem jednej koszulki.
+
+`python3 tests/wizualki_telefon_e2e.py` sprawdza obsługę na telefonie (emulacja 390 px z dotykiem): brak przewijania w bok, pola 16 px,
+zakładki i przyciski w jednym rzędzie, powiększony podgląd jednej strony i przełącznik Przód/Tył, przyklejony pasek i podgląd
+podczas przewijania, zmniejszanie podglądu przy pisaniu, 8 stron i limit, dotykowe zaznaczanie warstwy oraz przeciąganie uchwytów
+rozmiaru i obrotu, miniatury zestawu bez nakładania. Zrzuty ekranu (`telefon-*.png`) trafiają do `D24_OUT`.

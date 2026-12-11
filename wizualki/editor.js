@@ -1,11 +1,16 @@
 /**
  * Druk24 Wizualki — edytor wizualizacji koszulki (przód i tył na jednym obrazie 2576×1449, jak dotychczasowe wizualki).
  *
- * D24Editor.create({root, assetBase, swatches, onChange}) → {load(spec), getSpec(), hasContent(), exportBlob(maxBytes), addFiles(files), destroy()}
+ * D24Editor.create({root, assetBase, swatches, onChange, maxPages}) → {load(spec), getSpec(), hasContent(), emptyPages(), exportBlob(maxBytes),
+ *   exportPage(index, maxBytes), exportPages(maxBytes), pageCount(), pageName(index), setMaxPages(n), addFiles(files), destroy()}
  * D24Editor.imageToBlob(file, maxBytes) → Promise<Blob>   // własny obraz zamiast generatora
+ *
+ * Edytor ma strony: każda to osobna koszulka (własny kolor, przód i tył). Wszystkie strony wychodzą do klienta jednym zestawem.
  *
  * Opis (spec) to zwykły JSON: kolor koszulki i listy warstw (grafika albo napis) z położeniem względem koszulki,
  * więc wizualizację można otworzyć ponownie i poprawić. Grafiki zapisują się w opisie jako zmniejszone data-URL.
+ * Jedna strona: {v:1, color, front, back} (jak dawniej). Kilka stron: {v:2, pages:[{name, color, front, back}], images:{i1:data-URL}},
+ * gdzie warstwy odwołują się do wspólnej puli grafik (img:'i1'), żeby ta sama grafika na kilku stronach nie ważyła wielokrotnie.
  */
 (function (global) {
   'use strict';
@@ -18,6 +23,9 @@
   var SNAP = 0.012;                   // przyciąganie do środka
   var MAX_SOURCE = 1600;              // dłuższy bok wgranej grafiki po zmniejszeniu
   var DEFAULT_COLOR = { name: '00 WHITE', hex: '#e7e9e7' };
+  var MAX_PAGES = 8;                  // tyle obrazów mieści jedna wysyłka do klienta
+  var MAX_LAYERS = 12;                // warstw na jednej stronie koszulki (przód albo tył)
+  var NAME_MAX = 60;
   var FONTS = [
     ['Arial', 'Arial, Helvetica, sans-serif'], ['Arial Black', '"Arial Black", Arial, sans-serif'], ['Impact', 'Impact, "Arial Narrow", sans-serif'],
     ['Archivo', 'Archivo, Arial, sans-serif'], ['Georgia', 'Georgia, serif'], ['Verdana', 'Verdana, Geneva, sans-serif'],
@@ -108,7 +116,13 @@
     var base = opts.assetBase || 'assets/';
     var swatches = opts.swatches || [];
     var onChange = opts.onChange || function () {};
-    var state = { color: { name: DEFAULT_COLOR.name, hex: DEFAULT_COLOR.hex }, front: [], back: [] };
+    function newPage(color) {
+      return { name: '', color: color ? { name: color.name, hex: color.hex } : { name: DEFAULT_COLOR.name, hex: DEFAULT_COLOR.hex }, front: [], back: [] };
+    }
+    var pages = [newPage()];
+    var cur = 0;
+    var state = pages[0];               // bieżąca strona: cały pozostały kod rysuje i zmienia właśnie ją
+    var maxPages = clamp(Number(opts.maxPages) || MAX_PAGES, 1, MAX_PAGES);
     var side = 'front';
     var selected = null;
     var drag = null;
@@ -129,7 +143,19 @@
 
     root.innerHTML = [
       '<div class="ed">',
-      '<div class="ed-stage"><canvas class="ed-canvas" width="' + W + '" height="' + H + '" tabindex="0" aria-label="Podgląd wizualizacji koszulki"></canvas>',
+      '<section class="ed-pages" aria-label="Strony wizualizacji">',
+      '<div class="ed-ptabbar"><ul class="ed-ptabs" role="tablist" aria-label="Strony"></ul></div>',
+      '<div class="ed-pactions"><div class="ed-prow">',
+      '<div class="ed-pbtns"><button type="button" data-pact="add" aria-label="Dodaj stronę" title="Dodaje pustą koszulkę jako kolejną stronę"><span class="lg">+ Dodaj stronę</span><span class="sm">+ Strona</span></button>',
+      '<button type="button" data-pact="dup" aria-label="Powiel stronę" title="Kopia tej strony, np. ten sam nadruk na innym kolorze"><span class="lg">Powiel stronę</span><span class="sm">Powiel</span></button>',
+      '<button type="button" data-pact="left" title="Przesuń stronę w lewo" aria-label="Przesuń stronę w lewo">◀</button>',
+      '<button type="button" data-pact="right" title="Przesuń stronę w prawo" aria-label="Przesuń stronę w prawo">▶</button>',
+      '<button type="button" data-pact="del" class="danger" aria-label="Usuń stronę"><span class="lg">Usuń stronę</span><span class="sm">Usuń</span></button></div></div>',
+      '<div class="ed-prow"><label class="ed-pname">Nazwa strony <input type="text" class="ed-pnameinput" maxlength="' + NAME_MAX + '" placeholder="nieobowiązkowo, np. Granatowe"></label>',
+      '<p class="ed-pinfo"></p></div></div>',
+      '</section>',
+      '<div class="ed-stage" data-view="front"><div class="ed-view"><canvas class="ed-canvas" width="' + W + '" height="' + H + '" tabindex="0" aria-label="Podgląd wizualizacji koszulki"></canvas>',
+      '<div class="seg ed-vseg" role="group" aria-label="Strona koszulki w podglądzie"><button type="button" data-side="front">Przód</button><button type="button" data-side="back">Tył</button></div></div>',
       '<p class="ed-hint">Przeciągnij grafikę, żeby ją przesunąć. Rogiem zmienisz rozmiar, uchwytem nad ramką obrócisz. Pliki możesz upuścić na podgląd albo wkleić (Ctrl+V).</p></div>',
       '<div class="ed-side">',
       '<section><h3>Kolor koszulki</h3><div class="ed-sw" role="listbox" aria-label="Kolory koszulek Malfini"></div>',
@@ -149,6 +175,11 @@
     var layersBox = root.querySelector('.ed-layers');
     var propsBox = root.querySelector('.ed-props');
     var fileInput = root.querySelector('.ed-file');
+    var edRoot = root.querySelector('.ed');
+    var stage = root.querySelector('.ed-stage');
+    var ptabs = root.querySelector('.ed-ptabs');
+    var pnameInput = root.querySelector('.ed-pnameinput');
+    var pinfo = root.querySelector('.ed-pinfo');
 
     // ---------- geometria warstw ----------
     function geom(layer, sd) {
@@ -232,6 +263,14 @@
       target.fillText(LABELS.back.text, LABELS.back.cx, LABELS.baseline);
     }
 
+    /** Rozmiary uchwytów: na telefonie podgląd jest mały, więc uchwyty rysujemy większe (stałe ok. 10 px na ekranie). */
+    function metrics() {
+      var phone = !!(global.matchMedia && global.matchMedia('(max-width:600px)').matches);
+      var sc = (canvas.getBoundingClientRect().width / W) || 1;
+      if (!phone) return { arm: 54, rad: 17, line: 4, dash: [16, 10], sc: sc };
+      return { arm: Math.max(54, 26 / sc), rad: Math.max(17, 10 / sc), line: Math.max(4, 1.6 / sc), dash: [Math.max(16, 6 / sc), Math.max(10, 4 / sc)], sc: sc };
+    }
+
     function drawSelection() {
       if (guide) {
         var b = BOX[side], gx = b.x + CENTER_X * b.w;
@@ -246,23 +285,23 @@
         ctx.restore();
       }
       if (!selected) return;
-      var g = geom(selected, side);
+      var g = geom(selected, side), m = metrics();
       ctx.save();
       ctx.translate(g.cx, g.cy);
       ctx.rotate(g.rot);
       ctx.strokeStyle = '#00a3da';
-      ctx.lineWidth = 4;
-      ctx.setLineDash([16, 10]);
+      ctx.lineWidth = m.line;
+      ctx.setLineDash(m.dash);
       ctx.strokeRect(-g.w / 2, -g.h / 2, g.w, g.h);
       ctx.setLineDash([]);
       ctx.beginPath();
       ctx.moveTo(0, -g.h / 2);
-      ctx.lineTo(0, -g.h / 2 - 54);
+      ctx.lineTo(0, -g.h / 2 - m.arm);
       ctx.stroke();
       ctx.fillStyle = '#fff';
-      [[g.w / 2, g.h / 2], [0, -g.h / 2 - 54]].forEach(function (pt) {
+      [[g.w / 2, g.h / 2], [0, -g.h / 2 - m.arm]].forEach(function (pt) {
         ctx.beginPath();
-        ctx.arc(pt[0], pt[1], 17, 0, Math.PI * 2);
+        ctx.arc(pt[0], pt[1], m.rad, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       });
@@ -353,7 +392,8 @@
     }
 
     function renderSide() {
-      Array.prototype.forEach.call(root.querySelectorAll('.ed-seg button'), function (b) { b.setAttribute('aria-pressed', b.dataset.side === side ? 'true' : 'false'); });
+      Array.prototype.forEach.call(root.querySelectorAll('.ed-seg button, .ed-vseg button'), function (b) { b.setAttribute('aria-pressed', b.dataset.side === side ? 'true' : 'false'); });
+      stage.dataset.view = side;         // na telefonie podgląd pokazuje powiększoną tylko tę stronę koszulki
     }
 
     function renderLayers() {
@@ -394,7 +434,89 @@
       propsBox.innerHTML = html;
     }
 
+    // ---------- strony ----------
+    function pageLabel(i) { return 'Strona ' + (i + 1); }
+
+    function renderTabs() {
+      var keepScroll = ptabs.scrollLeft;
+      ptabs.innerHTML = pages.map(function (pg, i) {
+        var name = pg.name ? '<small>' + esc(pg.name) + '</small>' : '';
+        return '<li role="presentation"><button type="button" role="tab" class="ed-ptab" data-page="' + i + '" aria-selected="' + (i === cur) + '" style="--c:' + esc(pg.color.hex) + '">'
+          + '<span class="dot" aria-hidden="true"></span>' + pageLabel(i) + name + '</button></li>';
+      }).join('');
+      ptabs.scrollLeft = keepScroll;
+    }
+
+    /** Na telefonie zakładki przewijają się w bok: wybrana ma być widoczna. */
+    function showSelectedTab() {
+      var t = ptabs.querySelector('[aria-selected="true"]');
+      if (!t || ptabs.scrollWidth <= ptabs.clientWidth) return;
+      ptabs.scrollLeft = Math.max(0, t.offsetLeft - (ptabs.clientWidth - t.offsetWidth) / 2);
+    }
+
+    function renderPages() {
+      renderTabs();
+      var many = pages.length > 1, full = pages.length >= maxPages;
+      var set = function (act, off) { var b = root.querySelector('[data-pact="' + act + '"]'); if (b) b.disabled = off; };
+      set('add', full);
+      set('dup', full);
+      set('left', cur === 0);
+      set('right', cur === pages.length - 1);
+      set('del', !many);
+      if (document.activeElement !== pnameInput) pnameInput.value = state.name || '';
+      pnameInput.setAttribute('aria-label', 'Nazwa strony ' + (cur + 1));
+      pinfo.classList.toggle('warn', full && pages.length > 1);
+      pinfo.textContent = full && pages.length > 1
+        ? 'Osiągnięto limit ' + maxPages + ' stron: tyle obrazów mieści jedna wysyłka do klienta.'
+        : (many ? 'Każda strona to osobna koszulka. Wszystkie ' + pages.length + ' pójdą do klienta jednym mailem i jedną odpowiedzią.'
+          : 'Chcesz pokazać klientowi kilka wersji (np. kolorów)? Dodaj kolejną stronę: wszystkie pójdą jednym mailem.');
+    }
+
+    function selectPage(i) {
+      cur = clamp(i, 0, pages.length - 1);
+      state = pages[cur];
+      selected = null;
+      renderAll();
+      showSelectedTab();
+      redraw();
+    }
+
+    function copyLayer(layer) { return Object.assign({}, layer); }
+
+    function addPage(copyOf) {
+      if (pages.length >= maxPages) return;
+      var pg = newPage(state.color);
+      if (copyOf) {
+        ['front', 'back'].forEach(function (sd) { pg[sd] = copyOf[sd].map(copyLayer); });
+      }
+      pages.splice(cur + 1, 0, pg);
+      selectPage(cur + 1);
+      onChange();
+    }
+
+    function removePage() {
+      if (pages.length < 2) return;
+      var has = state.front.length + state.back.length > 0;
+      if (has && !global.confirm('Usunąć stronę ' + (cur + 1) + (state.name ? ' („' + state.name + '”)' : '') + ' razem z jej nadrukiem?')) return;
+      pages.splice(cur, 1);
+      selectPage(Math.min(cur, pages.length - 1));
+      onChange();
+    }
+
+    function movePage(dir) {
+      var j = cur + dir;
+      if (j < 0 || j >= pages.length) return;
+      var pg = pages[cur];
+      pages.splice(cur, 1);
+      pages.splice(j, 0, pg);
+      cur = j;
+      renderPages();
+      showSelectedTab();
+      onChange();
+    }
+
     function renderAll() {
+      renderPages();
       renderSwatches();
       renderSide();
       renderLayers();
@@ -403,15 +525,28 @@
 
     root.addEventListener('click', function (e) {
       var t = e.target;
+      var tab = t.closest('[data-page]');
+      if (tab) { selectPage(Number(tab.dataset.page)); return; }
+      var pact = t.closest('[data-pact]');
+      if (pact) {
+        var act0 = pact.dataset.pact;
+        if (act0 === 'add') addPage(null);
+        else if (act0 === 'dup') addPage(state);
+        else if (act0 === 'del') removePage();
+        else if (act0 === 'left') movePage(-1);
+        else if (act0 === 'right') movePage(1);
+        return;
+      }
       var sw = t.closest('.ed-swatch');
       if (sw) {
         var s = swatches[Number(sw.dataset.i)];
         state.color = { name: s.name, hex: s.hex };
         renderSwatches();
+        renderTabs();
         changed();
         return;
       }
-      var sd = t.closest('[data-side]');
+      var sd = t.closest('button[data-side]');
       if (sd) { side = sd.dataset.side; selected = null; renderAll(); redraw(); return; }
       var add = t.closest('[data-add]');
       if (add) {
@@ -445,7 +580,14 @@
       if (el === cpick) {
         state.color = { name: '', hex: cpick.value };
         renderSwatches();
+        renderTabs();
         changed();
+        return;
+      }
+      if (el === pnameInput) {
+        state.name = pnameInput.value.slice(0, NAME_MAX);
+        renderTabs();
+        onChange();
         return;
       }
       var prop = el.dataset && el.dataset.prop;
@@ -469,6 +611,13 @@
       changed();
     });
 
+    // Na telefonie podgląd jest przyklejony u góry. Przy pisaniu klawiatura zabiera pół ekranu, więc podgląd się zmniejsza.
+    root.addEventListener('focusin', function (e) {
+      if (e.target.matches && e.target.matches('textarea, input[type="text"]')) edRoot.classList.add('ed-typing');
+    });
+    root.addEventListener('focusout', function () { edRoot.classList.remove('ed-typing'); });
+    global.addEventListener('resize', redraw);
+
     fileInput.addEventListener('change', function () {
       var files = fileInput.files;
       addFiles(files).catch(notify).then(function () { fileInput.value = ''; });
@@ -488,11 +637,11 @@
       return p.x < (BOX.front.x + BOX.front.w + BOX.back.x) / 2 ? 'front' : 'back';
     }
 
-    function hitHandle(p) {
+    function hitHandle(p, touch) {
       if (!selected) return null;
-      var g = geom(selected, side);
-      var r = 46;
-      var sc = fromLocal(g, g.w / 2, g.h / 2), ro = fromLocal(g, 0, -g.h / 2 - 54);
+      var g = geom(selected, side), m = metrics();
+      var r = touch ? Math.max(46, 24 / m.sc) : 46;      // palcem trzeba trafić w ok. 24 px na ekranie, nie w 6
+      var sc = fromLocal(g, g.w / 2, g.h / 2), ro = fromLocal(g, 0, -g.h / 2 - m.arm);
       if (Math.hypot(p.x - ro.x, p.y - ro.y) < r) return 'rotate';
       if (Math.hypot(p.x - sc.x, p.y - sc.y) < r) return 'scale';
       return null;
@@ -510,7 +659,7 @@
     canvas.addEventListener('pointerdown', function (e) {
       if (!assets || e.button > 0) return;
       var p = toCanvas(e);
-      var handle = hitHandle(p);
+      var handle = hitHandle(p, e.pointerType === 'touch' || e.pointerType === 'pen');
       if (handle) {
         var g = geom(selected, side);
         drag = { mode: handle, g: g, d0: Math.hypot(p.x - g.cx, p.y - g.cy), w0: selected.w, size0: selected.size };
@@ -605,39 +754,133 @@
       return out;
     }
 
+    function pageSpec(pg, pool) {
+      var out = { color: pg.color };
+      ['front', 'back'].forEach(function (sd) {
+        out[sd] = pg[sd].map(function (layer) {
+          var l = stripped(layer);
+          if (pool && l.t === 'img') {
+            var key = pool.keys[l.src];
+            if (!key) {
+              key = 'i' + (Object.keys(pool.keys).length + 1);
+              pool.keys[l.src] = key;
+              pool.images[key] = l.src;
+            }
+            delete l.src;
+            l.img = key;
+          }
+          return l;
+        });
+      });
+      return out;
+    }
+
+    function parsePage(src, pool) {
+      src = src && typeof src === 'object' ? src : {};
+      var pg = newPage();
+      if (src.color && /^#[0-9a-f]{6}$/i.test(src.color.hex || '')) pg.color = { name: String(src.color.name || ''), hex: src.color.hex };
+      pg.name = String(src.name || '').slice(0, NAME_MAX);
+      ['front', 'back'].forEach(function (sd) {
+        (Array.isArray(src[sd]) ? src[sd] : []).slice(0, MAX_LAYERS).forEach(function (l) {
+          if (!l || (l.t !== 'img' && l.t !== 'txt')) return;
+          var layer = Object.assign({}, l);
+          if (layer.t === 'img') {
+            if (typeof layer.img === 'string' && typeof pool[layer.img] === 'string') layer.src = pool[layer.img];
+            delete layer.img;
+            if (typeof layer.src !== 'string') return;
+            attachImage(layer);
+          }
+          pg[sd].push(layer);
+        });
+      });
+      return pg;
+    }
+
+    /** Czeka, aż wczytają się grafiki wszystkich stron (strony, których nikt nie otwierał, ładują się w tle). */
+    function layersReady() {
+      var waits = [];
+      pages.forEach(function (pg) {
+        ['front', 'back'].forEach(function (sd) {
+          pg[sd].forEach(function (l) {
+            if (l._el && !l._el.complete) {
+              waits.push(new Promise(function (resolve) {
+                l._el.addEventListener('load', resolve);
+                l._el.addEventListener('error', resolve);
+              }));
+            }
+          });
+        });
+      });
+      return Promise.all(waits);
+    }
+
+    function exportPage(index, maxBytes) {
+      return Promise.all([assetsReady, layersReady()]).then(function () {
+        var pg = pages[index];
+        if (!pg) throw new Error('Nie ma takiej strony.');
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var keep = state;
+        state = pg;                      // render() rysuje bieżącą stronę; podmiana trwa tylko na czas synchronicznego rysowania
+        try { render(c.getContext('2d')); } finally { state = keep; }
+        return jpegUnder(c, maxBytes).then(function (blob) { return { name: pg.name || pageLabel(index), blob: blob }; });
+      });
+    }
+
     renderAll();
 
     return {
       ready: assetsReady,
-      getSpec: function () { return { v: 1, kind: 'tshirt', color: state.color, front: state.front.map(stripped), back: state.back.map(stripped) }; },
+      getSpec: function () {
+        if (pages.length === 1) {
+          var one = pageSpec(pages[0], null);
+          return { v: 1, kind: 'tshirt', color: one.color, front: one.front, back: one.back };
+        }
+        var pool = { keys: Object.create(null), images: {} };
+        var list = pages.map(function (pg) { var o = pageSpec(pg, pool); o.name = pg.name; return o; });
+        return { v: 2, kind: 'tshirt', pages: list, images: pool.images };
+      },
       load: function (spec) {
         spec = spec && typeof spec === 'object' ? spec : {};
-        state = { color: spec.color && /^#[0-9a-f]{6}$/i.test(spec.color.hex || '') ? { name: String(spec.color.name || ''), hex: spec.color.hex } : { name: DEFAULT_COLOR.name, hex: DEFAULT_COLOR.hex }, front: [], back: [] };
-        ['front', 'back'].forEach(function (sd) {
-          (Array.isArray(spec[sd]) ? spec[sd] : []).slice(0, 12).forEach(function (l) {
-            if (!l || (l.t !== 'img' && l.t !== 'txt')) return;
-            var layer = Object.assign({}, l);
-            if (layer.t === 'img') attachImage(layer);
-            state[sd].push(layer);
-          });
-        });
+        var pool = spec.images && typeof spec.images === 'object' ? spec.images : {};
+        var list = Array.isArray(spec.pages) && spec.pages.length ? spec.pages.slice(0, MAX_PAGES) : [spec];
+        pages = list.map(function (item) { return parsePage(item, pool); });
+        cur = 0;
+        state = pages[0];
         selected = null;
         side = 'front';
         renderAll();
         redraw();
       },
-      hasContent: function () { return state.front.length + state.back.length > 0; },
+      hasContent: function () { return pages.some(function (pg) { return pg.front.length + pg.back.length > 0; }); },
+      /** Numery (od 1) stron bez żadnego nadruku. */
+      emptyPages: function () {
+        var out = [];
+        pages.forEach(function (pg, i) { if (!pg.front.length && !pg.back.length) out.push(i + 1); });
+        return out;
+      },
+      pageCount: function () { return pages.length; },
+      pageName: function (index) { return pages[index] ? (pages[index].name || pageLabel(index)) : ''; },
+      setMaxPages: function (n) { maxPages = clamp(Number(n) || MAX_PAGES, 1, MAX_PAGES); renderPages(); },
       specBytes: function () { return JSON.stringify(this.getSpec()).length; },
-      exportBlob: function (maxBytes) {
-        return assetsReady.then(function () {
-          var c = document.createElement('canvas');
-          c.width = W; c.height = H;
-          render(c.getContext('2d'));
-          return jpegUnder(c, maxBytes);
-        });
+      exportBlob: function (maxBytes) { return exportPage(0, maxBytes).then(function (r) { return r.blob; }); },
+      exportPage: exportPage,
+      /** Wszystkie strony po kolei: [{name, blob}]. */
+      exportPages: function (maxBytes) {
+        var out = [];
+        return pages.reduce(function (chain, pg, i) {
+          return chain.then(function () { return exportPage(i, maxBytes).then(function (r) { out.push(r); }); });
+        }, Promise.resolve()).then(function () { return out; });
       },
       addFiles: addFiles,
-      destroy: function () { document.removeEventListener('paste', onPaste); root.innerHTML = ''; }
+      /** Środki uchwytów zaznaczonej warstwy we współrzędnych ekranu (do testów dotyku). */
+      handlePoints: function () {
+        if (!selected) return null;
+        var g = geom(selected, side), m = metrics(), r = canvas.getBoundingClientRect();
+        var css = function (pt) { return { x: r.left + pt.x * r.width / W, y: r.top + pt.y * r.height / H }; };
+        return { scale: css(fromLocal(g, g.w / 2, g.h / 2)), rotate: css(fromLocal(g, 0, -g.h / 2 - m.arm)), center: css({ x: g.cx, y: g.cy }) };
+      },
+      destroy: function () { document.removeEventListener('paste', onPaste); global.removeEventListener('resize', redraw); root.innerHTML = ''; }
     };
   }
 

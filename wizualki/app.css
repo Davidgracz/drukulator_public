@@ -125,6 +125,24 @@ button.small{padding:4px 10px;font-size:12px}
 
 /* edytor koszulek */
 .ed{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.ed-pages{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;border:1px solid var(--rule);border-radius:8px;padding:10px 12px}
+.ed-ptabbar{min-width:0}
+.ed-pactions{display:contents}
+.ed-pactions .ed-prow:nth-child(2){grid-column:1/-1}
+.ed-pbtns .sm,.ed-vseg{display:none}
+.ed-view{position:relative}
+.ed-prow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px}
+.ed-ptabs{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ed-ptab{display:flex;align-items:center;gap:7px;padding:6px 12px}
+.ed-ptab[aria-selected=true]{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan);font-weight:700}
+.ed-ptab .dot{width:14px;height:14px;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.4);flex:none}
+.ed-ptab small{color:var(--muted);font-weight:400;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-pbtns{display:flex;flex-wrap:wrap;gap:6px}
+.ed-pname{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
+.ed-pname input{width:260px;max-width:100%}
+.ed-pinfo{margin:0;color:var(--muted);font-size:12px}
+.ed-pinfo.warn{color:var(--red)}
+.ed-ptabs li{flex:none}
 .ed-stage{min-width:0}
 .ed-canvas{display:block;width:100%;height:auto;aspect-ratio:2576/1449;background:#fff;border:1px solid var(--rule);touch-action:none;cursor:default}
 .ed-hint{margin:6px 0 0;color:var(--muted);font-size:12px}
@@ -179,4 +197,38 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
   header{padding:10px 12px}
 }
 @media (max-width:520px){.fields{grid-template-columns:1fr}}
+@media (max-width:620px){.setlist img{width:72px;height:41px}}
+/* Telefon: pola 16 px (iPhone nie przybliża strony po kliknięciu), podgląd jednej strony koszulki w powiększeniu i przyklejony u góry,
+   zakładki stron w jednym rzędzie, przyciski pod palec. */
+@media (max-width:600px){
+  input:not([type=range]):not([type=checkbox]):not([type=color]),select,textarea{font-size:16px}
+  .ed{display:flex;flex-direction:column;align-items:stretch;gap:12px;--edh:clamp(150px,31vh,340px)}
+  .ed.ed-typing{--edh:112px}
+  .ed-pages{display:contents}
+  .ed-ptabbar{order:1;position:sticky;top:0;z-index:6;height:54px;box-sizing:border-box;padding:6px 0;background:var(--sheet);border-bottom:1px solid var(--rule)}
+  .ed-ptabs{flex-wrap:nowrap;overflow-x:auto;gap:6px;position:relative;scrollbar-width:none;padding:0 2px;height:100%;align-items:center}
+  .ed-ptabs::-webkit-scrollbar{display:none}
+  .ed-ptab{min-height:40px;white-space:nowrap}
+  .ed-stage{order:2;position:sticky;top:54px;z-index:5;background:var(--sheet);padding-bottom:6px}
+  .ed-view{overflow:hidden;height:var(--edh);border:1px solid var(--rule);background:#fff}
+  .ed-canvas{position:absolute;top:0;height:100%;width:auto;border:0;left:calc(50% - .4303 * var(--edh))}
+  .ed-stage[data-view=back] .ed-canvas{left:calc(50% - 1.3516 * var(--edh))}
+  .ed-vseg{display:inline-flex;position:absolute;top:6px;right:6px;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .ed-vseg button{min-height:36px;padding:4px 14px}
+  .ed-hint{display:none}
+  .ed-pactions{order:3;display:grid;gap:8px}
+  .ed-pactions .ed-prow:nth-child(2){grid-column:auto}
+  .ed-pbtns{flex-wrap:nowrap;gap:6px;width:100%}
+  .ed-pbtns button{flex:1 1 auto;padding:6px;white-space:nowrap}
+  .ed-pbtns .lg{display:none}
+  .ed-pbtns .sm{display:inline}
+  .ed-prow{display:grid;gap:8px;width:100%}
+  .ed-pname{flex-direction:column;align-items:stretch;gap:4px}
+  .ed-pname input{width:100%}
+  .ed-pinfo:not(.warn){display:none}
+  .ed-side{order:4}
+  .ed button{min-height:40px}
+  .ed-sw{grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:6px}
+}
+@supports (height:1dvh){@media (max-width:600px){.ed{--edh:clamp(150px,31dvh,340px)}}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
