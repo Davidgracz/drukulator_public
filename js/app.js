@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.48v";
+  const VERSION = "0.26.49v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -135,7 +135,7 @@
     },
     {
       label: "Reklama i wielki format",
-      pages: ["Folie i banery 24h", "Naklejki, etykiety i magnesy", "Roll-upy i X-banery", "PCV i pianki", "Obrazy na płótnie"]
+      pages: ["Folie i banery 24h", "Naklejki, etykiety i magnesy", "Roll-upy i X-banery", "PCV i pianki", "Obrazy na płótnie", "Koszulki i odzież"]
     },
     {
       label: "Dla firm",

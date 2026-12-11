@@ -127,7 +127,7 @@ body.is-info-page:not(.has-cart-items) .mobile-cart-bar { display: none !importa
   .nav-group > summary { font-size: 12px; }
   #content small, #content .d24-fold__hint, #content .d24-vc-overline, #content .d24-vc-card__difference, #content .d24-vc-note,
   #content .d24-control-guide, #content .d24-preview-local, #content .d24-preview-eyebrow, #content .d24-vc-tag,
-  #content .d24-preview-footer, #content #d24PreviewFileInfo, #content .d24c3-hint, #content .d24c3-formats, #content .d24-preview-dimension span, #content .home-section-kicker, #content .quote-assistant-launch__button > b, #content .d24-calc-details__message, #content .d24-preview-switch { font-size: 12px; }
+  #content .d24-preview-footer, #content #d24PreviewFileInfo, #content .d24c3-hint, #content .d24c3-formats, #content .d24-preview-dimension span, #content .d24-malfini-gallery__topline, #content .home-section-kicker, #content .quote-assistant-launch__button > b, #content .d24-calc-details__message, #content .d24-preview-switch { font-size: 12px; }
   #content .d24-experimental, #content .d24bg-eyebrow { font-size: 11.5px; }
   #content .d24-vc-card__buttons .d24-vc-button, #content .d24-vc-button { font-size: 13px; min-height: 44px; }
   .alert { font-size: 14px; line-height: 1.45; }

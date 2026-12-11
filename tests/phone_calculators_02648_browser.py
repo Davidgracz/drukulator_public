@@ -167,6 +167,15 @@ with sync_playwright() as p:
 
     # --- komputer: bez zmian ---
     desk, derrors = new_page(1280, False)
+    # „Koszulki i odzież” w lewym menu (0.26.49): w grupie reklamowej, z adresem strony, skrót ze strony startowej działa
+    link = desk.locator('#navigation a[data-page="Koszulki i odzież"]')
+    ok(link.count() == 1, 'menu: jest „Koszulki i odzież”')
+    ok(link.get_attribute('href').endswith('koszulki-z-nadrukiem/'), 'menu: adres ' + link.get_attribute('href'))
+    ok(desk.evaluate('document.querySelector("#navigation a[data-page=\'Koszulki i odzież\']").closest("details").querySelector("summary").innerText').strip().lower().startswith('reklama i wielki format'), 'menu: w grupie „Reklama i wielki format”')
+    desk.locator('button[data-shortcut="Koszulki i odzież"]').first.click()
+    desk.wait_for_selector('#appCategory', timeout=15000)
+    ok(desk.url.endswith('koszulki-z-nadrukiem/'), 'skrót „Koszulki” otwiera stronę: ' + desk.url)
+    ok(desk.locator('#navigation a[data-page="Koszulki i odzież"].active').count() == 1, 'menu: pozycja podświetlona na stronie koszulek')
     open_page(desk, 'Wizytówki 24h')
     ok(desk.evaluate('getComputedStyle(document.getElementById("menuToggle")).display') == 'none', 'komputer: przycisk menu produktów ukryty')
     ok(desk.evaluate('getComputedStyle(document.querySelector(".card > .actions:last-child")).position') == 'static', 'komputer: pasek dodania nie jest przyklejony')
