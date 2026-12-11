@@ -83,3 +83,56 @@ body.is-info-page:not(.has-cart-items) .mobile-cart-bar { display: none !importa
 @media (max-width: 380px) {
   .d24-hours { grid-template-columns: 1fr; }
 }
+
+/* 0.26.48: obsługa i czytelność na telefonie we wszystkich kalkulatorach */
+@media (max-width: 760px) {
+  /* Menu produktów: podpisany przycisk w pierwszym wierszu strony (wcześniej mała „☰” zawisała nad treścią i zasłaniała nagłówki).
+     Przy otwartym menu zostaje na ekranie, żeby dało się je zamknąć. */
+  .menu-toggle { position: absolute; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: .92rem; font-weight: 700; }
+  .menu-toggle__icon { font-size: 1.15rem; line-height: 1; }
+  .sidebar.open { z-index: 70; }
+  .sidebar.open ~ .menu-toggle { position: fixed; z-index: 71; }
+
+  /* Cena i „Dodaj do koszyka” zawsze pod kciukiem, nad paskiem koszyka (przycisk ma w podpisie aktualną cenę). */
+  .card > .actions:last-child:has(> #calculate) {
+    position: sticky; bottom: 72px; z-index: 40;
+    margin: 20px -14px -19px; padding: 10px 14px;
+    background: var(--panel, #fff); border-top: 1px solid var(--border, #dfe3e7);
+    border-radius: 0 0 15px 15px; box-shadow: 0 -8px 18px rgba(15, 23, 42, .1);
+  }
+  html { scroll-padding-bottom: 150px; }
+
+  /* Komunikat „Dodano do koszyka” ponad paskami na dole, a nie na pasku koszyka. */
+  .toast { left: 12px; right: 12px; bottom: 150px; text-align: center; }
+
+  /* Pola 16 px: iPhone nie powiększa strony po dotknięciu pola. */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]),
+  select, textarea { font-size: 16px; }
+
+  /* Szybki wybór nakładu dubluje kafelki nakładu, więc tam, gdzie są kafelki, go chowamy. Gdzie ich nie ma, przyciski są większe. */
+  .field:has(.d24-smart-options) .refresh-choice-row { display: none; }
+  .refresh-choice-row button { min-height: 44px; padding-left: 16px; padding-right: 16px; }
+
+  /* Przyciski i znaczniki do trafienia kciukiem. */
+  .d24-vc-mode-button, .d24-preview-rotate, .d24bg-btn--ghost, .d24c3-toolbar button { min-height: 44px; }
+  input[type=checkbox], input[type=radio] { width: 22px; height: 22px; min-width: 22px; flex: none; }
+  #content details:not(.d24-fold) > summary { padding-top: 12px; padding-bottom: 12px; }
+
+  /* Teksty pomocnicze nie schodzą poniżej 12 px. */
+  .refresh-journey__step strong { font-size: 12px; white-space: nowrap; }
+  .refresh-journey__step small { display: none; }
+  .refresh-journey__step { padding: 9px 4px; }
+  .page-header__eyebrow { font-size: 12px; }
+  .quote-dock__identity small, .product-search #productSearchHint { font-size: 12px; }
+  .nav-group > summary { font-size: 12px; }
+  #content small, #content .d24-fold__hint, #content .d24-vc-overline, #content .d24-vc-card__difference, #content .d24-vc-note,
+  #content .d24-control-guide, #content .d24-preview-local, #content .d24-preview-eyebrow, #content .d24-vc-tag,
+  #content .d24-preview-footer, #content #d24PreviewFileInfo, #content .d24c3-hint, #content .d24c3-formats, #content .d24-preview-dimension span, #content .home-section-kicker, #content .quote-assistant-launch__button > b, #content .d24-calc-details__message, #content .d24-preview-switch { font-size: 12px; }
+  #content .d24-experimental, #content .d24bg-eyebrow { font-size: 11.5px; }
+  #content .d24-vc-card__buttons .d24-vc-button, #content .d24-vc-button { font-size: 13px; min-height: 44px; }
+  .alert { font-size: 14px; line-height: 1.45; }
+
+  /* Stopka: większe pola trafienia w odnośniki. */
+  .druk24-footer-links { gap: 0; }
+  .druk24-site-footer a { display: inline-block; padding: 8px 0; }
+}

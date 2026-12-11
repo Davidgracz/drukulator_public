@@ -374,6 +374,7 @@
     if (!dlg.open) dlg.showModal();
     syncUI(true); ensureFonts(); schedulePreview();
     const first = dlg.querySelector('[data-f="headline"]'); if (first && !(window.matchMedia && matchMedia('(pointer: coarse)').matches)) first.focus({ preventScroll: true });   // na telefonie bez wysuwania klawiatury od razu
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches && document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) document.activeElement.blur();   // showModal sam zaznacza pierwsze pole; na telefonie nie wysuwamy klawiatury
   }
   function ensureFonts() {
     if (!document.fonts || !document.fonts.load) return;

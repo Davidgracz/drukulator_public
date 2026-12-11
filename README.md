@@ -4,7 +4,7 @@ Kalkulator cen druku online dla Druk24 Szczecin: wizytówki, ulotki, plakaty, ba
 obrazy na płótnie, odzież z nadrukiem i inne. Aplikacja działa w przeglądarce (czysty HTML/CSS/JS; jedyny krok budowania to podstrony produktów, niżej)
 i jest osadzona w WordPressie pod adresem `/online/`; zamówienia, wgrywanie plików i panel pracowników obsługują pliki PHP.
 
-**Bieżąca wersja: 0.26.47v** — zobacz `CHANGELOG_0.26.47v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
+**Bieżąca wersja: 0.26.48v** — zobacz `CHANGELOG_0.26.48v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
 
 ## Struktura
 
