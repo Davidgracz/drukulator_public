@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.49v";
+  const VERSION = "0.26.50v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -3997,8 +3997,8 @@
     const route = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent("Druk24, al. Wojska Polskiego 39a, 70-473 Szczecin");
     content.innerHTML = `<div class="d24-info">${infoHead("Kontakt", "Masz pytanie o projekt, cenę albo termin? Zadzwoń, napisz lub przyjdź do nas.")}
       <div class="d24-hours">
-        <section class="d24-hours__card"><span>Pracujemy dla Ciebie</span><strong>08:00–18:00</strong><small>poniedziałek–piątek</small></section>
-        <section class="d24-hours__card d24-hours__card--accent"><span>Przyjmujemy zlecenia</span><strong>24 h</strong><small>na dobę</small></section>
+        <section class="d24-hours__card d24-hours__card--accent"><span>Pracujemy dla Ciebie</span><strong>08:00–18:00</strong><small>poniedziałek–piątek</small></section>
+        <section class="d24-hours__card"><span>Przyjmujemy zlecenia</span><strong>24 h</strong><small>na dobę</small></section>
       </div>
       <div class="d24-contact">
         <div class="d24-card d24-contact__data">
