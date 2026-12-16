@@ -187,15 +187,37 @@ Usunięcie wymaga drugiego kliknięcia, naraz najwyżej 200 zleceń.
 Karta zlecenia ma na dole sekcję „Usuń zlecenie”, a lista przycisk „Zaznacz kilka zleceń” (zaznaczanie, „Zaznacz widoczne”, „Odznacz”,
 „Usuń zaznaczone…”, „Gotowe”). Panel woła `staff-api.php` (akcje `order_purge` i `order_purge_many`), a ta korzysta z `produkcja/lib.php`.
 
+## Teczki (łączenie zleceń w grupy, od 0.26.51)
+
+Teczka to nazwana grupa zleceń, np. wszystko jednego klienta albo jedna sprawa. **Zlecenia zostają osobne**: każde ma własny numer,
+termin, osobę i etap, nic się nie scala i nie zmienia w statystykach sklepu. Teczka tylko je trzyma razem na tablicy.
+
+- **Utworzenie:** pod osią czasu przycisk „+ Połącz zlecenia w teczkę” włącza tryb zaznaczania (klik w kartę zaznacza). Na dole pasek:
+  lista „Nowa teczka” albo istniejąca teczka (wtedy „Dodaj do teczki”), nazwa (podpowiada klienta pierwszego zaznaczonego zlecenia),
+  „Zaznacz widoczne”, „Odznacz”, „Utwórz teczkę”, „Anuluj”. Można też w karcie zlecenia, w sekcji „Teczka”.
+- **Na tablicy:** zlecenie w teczce ma kolorowy pasek z lewej i znacznik z nazwą; ten sam kolor ma chip teczki pod osią. Klik w chip
+  (albo w znacznik) pokazuje na tablicy tylko zlecenia tej teczki, drugi klik wraca do wszystkich. Szukajka znajduje też po nazwie teczki.
+- **Pasek otwartej teczki:** „Zmień nazwę”, „Przesuń wszystkie na etap” (przesuwa każde zlecenie, które nie jest już na tym etapie;
+  pomija te przypisane komuś innemu, jeśli nie masz pełnego dostępu; komunikat mówi, ile pominięto), „Rozwiąż teczkę” (drugie kliknięcie
+  potwierdza; zlecenia zostają, tylko bez grupy), „Zamknij teczkę”.
+- **Karta zlecenia:** „Pokaż teczkę na tablicy”, „Wyjmij z teczki”, dodanie do istniejącej albo założenie nowej.
+- **Uprawnienia:** zakładanie, dodawanie, wyjmowanie, zmiana nazwy, przesuwanie i rozwiązywanie wymaga uprawnienia do zmiany etapów
+  (to samo, co przesuwanie kart). Osoba tylko z podglądem widzi teczki, ale niczego w nich nie zmienia.
+- **Historia:** dodanie i wyjęcie zapisują się w historii zlecenia i da się je cofnąć ostatnim wpisem; rozwiązanie teczki zapisuje wpis bez cofania.
+  Teczka, z której wyjęto ostatnie zlecenie, znika sama. Zlecenia w teczce po wydaniu trafiają do archiwum, a archiwum szuka też po nazwie teczki.
+- **Nazwy** nie mogą się powtarzać (bez względu na wielkość liter), najwyżej 80 znaków. W jednej akcji najwyżej 100 zleceń.
+- **Baza:** kolumna `folder_id` w tabeli zleceń i tabela `drukulator_job_folders` (wersja bazy 1.3) dopisują się same przy pierwszym wejściu
+  do panelu po wgraniu 0.26.51 (dbDelta).
+
 ## Testy
 
 `python3 tests/produkcja_godziny_e2e.py` (prawdziwy PHP, atrapa WordPressa, zamrożony zegar serwera): zapis i walidację godzin,
 termin automatyczny w dniach otwartych (weekend, dni wolne, wcześniejsze zamknięcie, otwarta sobota), przyciski terminu
 w piątek wieczorem, w sobotę i w zwykły dzień, podpowiedź przy ręcznym terminie oraz kartę godzin na komputerze i telefonie.
-`python3 tests/produkcja_cover_e2e.py` sprawdza miniatury zleceń. `python3 tests/produkcja_usuwanie_e2e.py` i `tests/produkcja_usuwanie_wiele_e2e.py` sprawdzają usuwanie zleceń (uprawnienia, pliki, tabele, karta i tryb zaznaczania z potwierdzeniem, archiwum, telefon). `tests/produkcja_nowe_okno_e2e.py` sprawdza okienko dodawania zlecenia (środek ekranu, telefon, wysyłanie formularza, zamykanie). `tests/staff_panel_usuwanie_e2e.py` sprawdza usuwanie w panelu pracowniczym (API, karta, zaznaczanie). Używają atrapy z `tests/wizualki_stub/`.
+`python3 tests/produkcja_cover_e2e.py` sprawdza miniatury zleceń. `python3 tests/produkcja_usuwanie_e2e.py` i `tests/produkcja_usuwanie_wiele_e2e.py` sprawdzają usuwanie zleceń (uprawnienia, pliki, tabele, karta i tryb zaznaczania z potwierdzeniem, archiwum, telefon). `tests/produkcja_nowe_okno_e2e.py` sprawdza okienko dodawania zlecenia (środek ekranu, telefon, wysyłanie formularza, zamykanie). `tests/staff_panel_usuwanie_e2e.py` sprawdza usuwanie w panelu pracowniczym (API, karta, zaznaczanie). `tests/produkcja_teczki_e2e.py` sprawdza teczki (API, uprawnienia, historia i cofanie, archiwum, tablica, karta zlecenia, telefon). Używają atrapy z `tests/wizualki_stub/`.
 
 ## Czego nie sprawdzono
 
 Aplikacja była testowana na atrapie WordPressa z bazą SQLite, nie na prawdziwym WordPressie i MySQL.
-Dopisanie kolumny `cover` sprawdzono na SQLite, nie na prawdziwym dbDelta w MySQL.
+Dopisanie kolumny `cover` oraz kolumny `folder_id` i tabeli teczek sprawdzono na SQLite, nie na prawdziwym dbDelta w MySQL.
 Czytanie zdjęć sprawdzono z atrapą usługi, nie z prawdziwym API ani na prawdziwym odczycie pisma.

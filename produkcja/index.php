@@ -96,6 +96,7 @@ $calculators_version = is_file($calculators) ? (string) filemtime($calculators) 
   <div class="axis-scroll" id="axisScroll"><div class="axis" id="axis"></div></div>
 </section>
 
+<section class="folders" id="folders" aria-label="Teczki" hidden></section>
 <nav class="tabs" id="tabs" aria-label="Etapy"></nav>
 <main class="board" id="board"><p class="empty">Wczytuję zlecenia…</p></main>
 <div class="under">
@@ -109,6 +110,18 @@ $calculators_version = is_file($calculators) ? (string) filemtime($calculators) 
     <button type="button" id="selNone">Odznacz</button>
     <button type="button" class="danger" id="selDelete" disabled>Usuń zaznaczone…</button>
     <button type="button" class="primary" id="selDone">Gotowe</button>
+  </span>
+</div>
+
+<div class="selbar foldsel" id="foldbar" role="region" aria-label="Łączenie zleceń w teczkę" hidden>
+  <span id="foldCount" aria-live="polite"></span>
+  <span class="row">
+    <select id="foldTarget" aria-label="Do której teczki"></select>
+    <input id="foldName" type="text" maxlength="60" placeholder="Nazwa teczki, np. nazwa klienta" aria-label="Nazwa nowej teczki" autocomplete="off">
+    <button type="button" id="foldAll">Zaznacz widoczne</button>
+    <button type="button" id="foldNone">Odznacz</button>
+    <button type="button" class="primary" id="foldGo" disabled>Utwórz teczkę</button>
+    <button type="button" id="foldDone">Anuluj</button>
   </span>
 </div>
 

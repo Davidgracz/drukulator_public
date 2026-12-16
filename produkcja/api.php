@@ -149,6 +149,18 @@ try {
         $result = d24_jobs_save_hours($data['week'] ?? null, $data['closed'] ?? array());
     } elseif ($action === 'alerts') {
         $result = d24_jobs_save_alerts($data['pickup_minutes'] ?? null, $data['rules'] ?? null, $user);
+    } elseif ($action === 'folder_create') {
+        $result = d24_jobs_folder_create($data['name'] ?? '', $data['order_ids'] ?? null, $user);
+    } elseif ($action === 'folder_add') {
+        $result = d24_jobs_folder_add($data['folder_id'] ?? 0, $data['order_ids'] ?? null, $user);
+    } elseif ($action === 'folder_remove') {
+        $result = d24_jobs_folder_remove($data['order_ids'] ?? null, $user);
+    } elseif ($action === 'folder_rename') {
+        $result = d24_jobs_folder_rename($data['folder_id'] ?? 0, $data['name'] ?? '', $user);
+    } elseif ($action === 'folder_dissolve') {
+        $result = d24_jobs_folder_dissolve($data['folder_id'] ?? 0, $user);
+    } elseif ($action === 'folder_move') {
+        $result = d24_jobs_folder_move($data['folder_id'] ?? 0, $text('stage'), $user);
     } elseif ($action === 'purge_many') {
         $result = d24_jobs_purge_many(is_array($data['order_ids'] ?? null) ? $data['order_ids'] : array(), $user);
     } elseif ($action === 'file_remove') {

@@ -33,7 +33,8 @@ let query = '', openId = null, detail = null, view = null, dragging = false;
 let pending = 0, version = 0, chain = Promise.resolve(), sessionOver = false;
 let uploading = 0, uploadText = {}, newDirty = false, archiveQuery = '';
 let pressing = false, paintLater = false, pressTimer = null;
-let pickMode = false, archiveRows = [];
+let pickMode = false, pickKind = 'delete', archiveRows = [];
+let openFolder = 0, renamingFolder = false, dissolveAsk = false;   // teczka otwarta na tablicy (filtr) i tryb zmiany jej nazwy
 const picked = new Set(), archivePicked = new Set();
 const box = $('#drawer');
 
@@ -330,7 +331,8 @@ function visible(){
   const q = query.trim().toLowerCase();
   return S.jobs
     .filter(j => ui.filter === 'mine' ? j.mine : ui.filter === 'free' ? j.assignee_id === null : true)
-    .filter(j => !q || [j.number, j.id, j.display_title, j.customer_name, j.customer_phone, j.customer_email, j.assignee_name].join(' ').toLowerCase().includes(q));
+    .filter(j => !openFolder || j.folder === openFolder)
+    .filter(j => !q || [j.number, j.id, j.display_title, j.customer_name, j.customer_phone, j.customer_email, j.assignee_name, j.folder_name].join(' ').toLowerCase().includes(q));
 }
 function detailValue(j, name){
   const item = j.items[0];
@@ -353,6 +355,7 @@ function ticket(j){
     j.hold ? '<span class="tag hold">' + esc(j.hold) + '</span>' : '',
     j.work_started ? '<span class="tag run">Licznik czasu działa</span>' : '',
     j.files_count ? '<span class="tag">Pliki: ' + j.files_count + '</span>' : '',
+    j.folder ? '<button type="button" class="tag folder" data-act="folder" aria-label="Pokaż teczkę ' + esc(j.folder_name) + '">' + FOLDER_ICON + esc(j.folder_name) + '</button>' : '',
     j.proof ? '<span class="tag proof ' + esc(j.proof.status) + '">' + esc(PROOF_TAG[j.proof.status] || 'Wizualka') + (j.proof.count > 1 ? ' (' + j.proof.count + ')' : '') + '</span>' : ''
   ].join('');
   const person = j.assignee_id !== null
@@ -360,12 +363,61 @@ function ticket(j){
     : j.can_take ? '<button data-act="take">Biorę to</button>' : '<span class="meta">Nikt</span>';
   const action = !canMove(j) ? '' : next ? '<button data-act="next" aria-label="Przesuń do etapu ' + esc(STAGE_NAME[next]) + '">' + NEXT_LABEL[next] + '</button>' : '<button data-act="done">Wydane</button>';
   const chosen = pickMode && picked.has(j.id);
-  return '<article class="ticket ' + u.cls + (canMove(j) ? '' : ' fixed') + (pickMode ? ' selectable' : '') + (chosen ? ' picked' : '') + '" data-id="' + esc(j.id) + '">' +
+  return '<article class="ticket ' + u.cls + (canMove(j) ? '' : ' fixed') + (pickMode ? ' selectable' : '') + (chosen ? ' picked' : '') + (j.folder ? ' in-folder' : '') + '" data-id="' + esc(j.id) + '"' + (j.folder ? ' data-folder-id="' + j.folder + '" style="--fh:' + folderHue(j.folder) + '"' : '') + '>' +
     (pickMode ? '<input type="checkbox" class="pick" aria-label="Zaznacz zlecenie ' + esc(j.number || j.display_title) + '"' + (chosen ? ' checked' : '') + '>' : '') +
     '<div class="clock"><b>' + esc(u.big) + '</b><small>' + esc(u.small) + '</small></div>' +
     '<div class="body"><div class="top"><div class="txt"><button class="name" data-act="open">' + (j.number ? '<span class="no">' + esc(j.number) + '</span> ' : '') + esc(j.display_title) + '</button>' +
     '<div class="meta">' + meta + '</div></div>' + thumbHtml(j.cover_id, 'cover') + '</div>' + (tags ? '<div class="flags">' + tags + '</div>' : '') +
     '<div class="foot">' + person + action + '</div></div></article>';
+}
+/* ---------- teczki: zlecenia połączone w grupę (0.26.51) ---------- */
+const FOLDER_ICON = '<svg class="ficon" viewBox="0 0 20 16" width="15" height="12" aria-hidden="true" focusable="false"><path d="M1 2.5A1.5 1.5 0 0 1 2.5 1H7l2 2h8.5A1.5 1.5 0 0 1 19 4.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 1 13.5z" fill="currentColor"/></svg>';
+const folderHue = id => (Number(id) * 67) % 360;
+const orderWord = n => n === 1 ? 'zlecenie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'zlecenia' : 'zleceń';
+function folders(){
+  const map = new Map();
+  S.jobs.forEach(j => {
+    if (!j.folder) return;
+    if (!map.has(j.folder)) map.set(j.folder, {id:j.folder, name:j.folder_name, jobs:[]});
+    map.get(j.folder).jobs.push(j);
+  });
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+}
+function setFolder(id){
+  openFolder = openFolder === id ? 0 : id;
+  renamingFolder = dissolveAsk = false;
+  render();
+}
+function folderBar(f){
+  const total = f.jobs.reduce((sum, j) => sum + (Number(j.total) || 0), 0);
+  const stages = STAGES.map(([id, name]) => [name, f.jobs.filter(j => j.stage === id).length]).filter(x => x[1]).map(x => x[0] + ' ' + x[1]).join(', ');
+  const title = renamingFolder
+    ? '<form class="fo-rename" data-fo-form><input type="text" maxlength="60" value="' + esc(f.name) + '" aria-label="Nowa nazwa teczki" data-fo-name><button type="submit" class="primary">Zapisz</button><button type="button" data-fo-cancel>Anuluj</button></form>'
+    : '<strong class="fo-name">' + FOLDER_ICON + esc(f.name) + '</strong>';
+  const can = S.me.can_act;
+  return '<div class="fo-open" style="--fh:' + folderHue(f.id) + '" data-folder-open-bar="' + f.id + '"><div class="fo-head">' + title +
+    '<span class="meta">' + f.jobs.length + ' ' + orderWord(f.jobs.length) + ' na tablicy' + (stages ? ' (' + esc(stages) + ')' : '') + ', razem ' + money(total) + '</span></div>' +
+    '<div class="fo-actions">' + (can && !renamingFolder ? '<button type="button" data-fo-rename>Zmień nazwę</button>' : '') +
+    (can ? '<label class="fo-move">Przesuń wszystkie na etap <select data-fo-stage aria-label="Etap dla całej teczki"><option value="">wybierz…</option>' + STAGES.map(([id, name]) => '<option value="' + id + '">' + esc(name) + '</option>').join('') + '<option value="done">Wydane</option></select></label>' +
+      '<button type="button" data-fo-move disabled>Przesuń</button><button type="button" class="danger" data-fo-dissolve>' + (dissolveAsk ? 'Na pewno rozwiązać? Zlecenia zostają.' : 'Rozwiąż teczkę') + '</button>' : '') +
+    '<button type="button" data-fo-close>Zamknij teczkę</button></div></div>';
+}
+function renderFolders(){
+  const el = $('#folders');
+  if (!el || !S.me) return;
+  const list = folders();
+  if (openFolder && !list.some(f => f.id === openFolder)){ openFolder = 0; renamingFolder = false; }
+  const can = S.me.can_act;
+  el.hidden = !list.length && !can;
+  $('#folderBtn') && ($('#folderBtn').setAttribute('aria-pressed', String(pickMode && pickKind === 'folder')));
+  const active = document.activeElement;
+  if (active && el.contains(active) && /^(INPUT|SELECT)$/.test(active.tagName)) return;   // ktoś właśnie pisze albo wybiera: nie przerysowujemy
+  const chips = list.map(f => '<button type="button" class="fchip" data-folder="' + f.id + '" style="--fh:' + folderHue(f.id) + '" aria-pressed="' + (openFolder === f.id) + '">' + FOLDER_ICON + '<span>' + esc(f.name) + '</span><b>' + f.jobs.length + '</b></button>').join('');
+  const hint = list.length ? '' : '<span class="meta">Teczka łączy zlecenia jednego klienta albo jednej sprawy. Zlecenia zostają osobne i dalej idą po etapach.</span>';
+  const current = list.find(f => f.id === openFolder);
+  el.innerHTML = '<div class="f-row"><span class="f-label">Teczki</span>' + chips + hint +
+    (can ? '<button type="button" class="plain" id="folderBtn" aria-pressed="' + (pickMode && pickKind === 'folder') + '">+ Połącz zlecenia w teczkę</button>' : '') + '</div>' + (current ? folderBar(current) : '');
+  if (renamingFolder){ const input = $('[data-fo-name]', el); if (input){ input.focus(); input.select(); } }
 }
 function renderBoard(){
   const rows = visible();
@@ -442,7 +494,7 @@ function render(){
   $('#newBtn').hidden = $('#importBtn').hidden = !S.me.can_act;
   $('#settingsBtn').hidden = !(S.me.is_admin || S.me.can_all);
   $('#selectBtn').hidden = !S.me.can_all;
-  if (pickMode && !S.me.can_all) setPickMode(false);
+  if (pickMode && !(pickKind === 'folder' ? S.me.can_act : S.me.can_all)) setPickMode(false);
   if (pickMode){ let gone = false; picked.forEach(id => { if (!byId(id)){ picked.delete(id); gone = true; } }); if (gone) pickBar(); }
   $$('#filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === ui.filter));
   if (dragging) return;
@@ -451,7 +503,8 @@ function render(){
   let again = '';
   if (f && f.closest && f.closest('#axis') && f.dataset.id) again = '.flag[data-id="' + f.dataset.id + '"]';
   else if (f && f.closest && f.closest('.ticket') && f.dataset.act) again = '.ticket[data-id="' + f.closest('.ticket').dataset.id + '"] [data-act="' + f.dataset.act + '"]';
-  renderBanner(); renderTally(); renderAxis(); renderBoard();
+  renderBanner(); renderTally(); renderFolders(); renderAxis(); renderBoard();
+  if (pickMode && pickKind === 'folder') foldBar();
   if (again){ const el = $(again); if (el) el.focus({preventScroll:true}); }
 }
 
@@ -578,6 +631,24 @@ function zoneNotice(j){
   if (j.status === 'received' && (j.can_edit || j.can_take)) html += '<div class="notice"><span>Zamówienie ze sklepu online czeka na potwierdzenie z klientem.</span><button type="button" data-confirm data-k="confirm">Potwierdzone</button></div>';
   return html;
 }
+function zoneFolder(j){
+  const can = S.me.can_act;
+  if (j.folder){
+    const f = folders().find(x => x.id === j.folder);
+    const n = f ? f.jobs.length : 1;
+    return '<h4>Teczka</h4><p class="meta"><span class="fchip static" style="--fh:' + folderHue(j.folder) + '">' + FOLDER_ICON + '<span>' + esc(j.folder_name) + '</span></span> ' + n + ' ' + orderWord(n) + ' w tej teczce.</p>' +
+      '<div class="row"><button type="button" data-folder-show="' + j.folder + '" data-k="folder-show">Pokaż teczkę na tablicy</button>' + (can ? '<button type="button" data-folder-leave data-k="folder-leave">Wyjmij z teczki</button>' : '') + '</div>';
+  }
+  if (!can) return '<h4>Teczka</h4><p class="meta">To zlecenie nie jest w żadnej teczce.</p>';
+  const list = folders();
+  return '<h4>Teczka</h4><p class="meta">Połącz to zlecenie z innymi, np. tego samego klienta. Zlecenia zostają osobne.</p>' +
+    (list.length ? '<div class="row"><select data-folder-pick aria-label="Dodaj do istniejącej teczki"><option value="">Dodaj do teczki…</option>' + list.map(f => '<option value="' + f.id + '">' + esc(f.name) + ' (' + f.jobs.length + ')</option>').join('') + '</select><button type="button" data-folder-add data-k="folder-add">Dodaj</button></div>' : '') +
+    '<div class="row"><input type="text" data-folder-new maxlength="60" value="' + esc(j.customer_name) + '" placeholder="Nazwa nowej teczki" aria-label="Nazwa nowej teczki"><button type="button" data-folder-create data-k="folder-create">Nowa teczka</button></div>';
+}
+function blurFolderZone(){   // patchDrawer() nie rusza pola, w którym ktoś jest — przed zmianą oddajemy fokus
+  const a = document.activeElement;
+  if (a && a.closest && a.closest('#zFolder')) a.blur();
+}
 function jobHtml(j){
   const closed = j.stage === 'done' || j.stage === 'cancelled';
   const edit = off(j.can_edit);
@@ -593,6 +664,7 @@ function jobHtml(j){
       '<div class="meta" id="zHoursNote">' + esc(hoursNote(j.due)) + '</div>' +
       '<div class="meta" id="zFirstDue">' + esc(zoneFirstDue(j)) + '</div></div></div>' +
     '<div class="card"><h4>Etap' + (closed ? ': ' + STAGE_NAME[j.stage].toLowerCase() : '') + '</h4><div class="stages" id="zStages">' + zoneStages(j) + '</div></div>' +
+    '<div class="card" id="zFolder">' + zoneFolder(j) + '</div>' +
     '<div class="card"><h4>Kto robi</h4><div class="grid2">' +
       '<label class="f">Osoba<select' + orig(j, 'assignee_id') + off(j.can_edit || S.me.can_assign) + '>' + staffOptions(j) + '</select></label>' +
       '<label class="f">Wstrzymane<select' + orig(j, 'hold') + edit + '>' + options(HOLDS.map(h => [h, h || 'Nie']), j.hold) + '</select></label></div>' +
@@ -657,6 +729,8 @@ function patchDrawer(){
   $('#zStages', box).innerHTML = zoneStages(j);
   $('#zNotice', box).innerHTML = zoneNotice(j);
   $('#zWork', box).textContent = worked(j);
+  const folderBox = $('#zFolder', box);
+  if (folderBox && !folderBox.contains(document.activeElement)) folderBox.innerHTML = zoneFolder(j);
   $('#zFiles', box).innerHTML = zoneFiles(j);
   const proofs = $('#zProofs', box);
   if (proofs) proofs.innerHTML = zoneProofs(j);
@@ -923,7 +997,7 @@ function renderNew(){
 /* ---------- archiwum i ustawienia ---------- */
 let archiveTimer = null;
 function archiveRow(j){
-  const text = '<b>' + (j.number ? '<span class="no">' + esc(j.number) + '</span> ' : '') + esc(j.display_title) + '</b><div class="meta">' + esc([j.customer_name, STAGE_NAME[j.stage].toLowerCase(), j.id].filter(Boolean).join(', ')) + '</div>';
+  const text = '<b>' + (j.number ? '<span class="no">' + esc(j.number) + '</span> ' : '') + esc(j.display_title) + '</b><div class="meta">' + esc([j.customer_name, j.folder_name ? 'teczka ' + j.folder_name : '', STAGE_NAME[j.stage].toLowerCase(), j.id].filter(Boolean).join(', ')) + '</div>';
   const left = S.me.can_all
     ? '<label class="apick"><input type="checkbox" data-apick="' + esc(j.id) + '"' + (archivePicked.has(j.id) ? ' checked' : '') + ' aria-label="Zaznacz zlecenie ' + esc(j.number || j.display_title) + '"><div>' + text + '</div></label>'
     : '<div>' + text + '</div>';
@@ -1136,6 +1210,20 @@ box.addEventListener('click', e => {
     act('purge', {order_id:id}).then(data => { if (data) toast(data.message, [], 10000); });
   }
   else if (b.dataset.undo) undo(id, Number(b.dataset.undo)).then(repaintAfter);
+  else if (b.dataset.folderShow){ const folder = Number(b.dataset.folderShow); closeDrawer(true); openFolder = folder; renamingFolder = false; render(); }
+  else if (b.hasAttribute('data-folder-leave')) { blurFolderZone(); act('folder_remove', {order_ids:[id]}).then(data => { if (data) toast(data.message); repaintAfter(); }); }
+  else if (b.hasAttribute('data-folder-add')){
+    const pick = $('[data-folder-pick]', box);
+    if (!pick || !pick.value) return toast('Wybierz teczkę z listy.');
+    blurFolderZone();
+    act('folder_add', {folder_id:Number(pick.value), order_ids:[id]}).then(data => { if (data) toast(data.message); repaintAfter(); });
+  }
+  else if (b.hasAttribute('data-folder-create')){
+    const name = $('[data-folder-new]', box).value.trim();
+    if (!name) return toast('Wpisz nazwę teczki.');
+    blurFolderZone();
+    act('folder_create', {name, order_ids:[id]}).then(data => { if (data) toast(data.message); repaintAfter(); });
+  }
   else if (b.hasAttribute('data-file-add')){ pickTarget = id; $('#filePicker').click(); }
   else if (b.dataset.cover !== undefined) act('cover', {order_id:id, value:b.dataset.cover}).then(data => { if (data) toast(data.message, undoAction(id, data)); repaintAfter(); });
   else if (b.dataset.fileRemove){
@@ -1182,7 +1270,87 @@ box.addEventListener('input', e => {
   archiveQuery = e.target.value.trim();
   clearTimeout(archiveTimer); archiveTimer = setTimeout(loadArchive, 300);
 });
-box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.closest('#items, .card, .title-input') && !e.target.closest('form')) e.target.blur(); });
+box.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-folder-new]')){ e.preventDefault(); const create = $('[data-folder-create]', box); if (create) create.click(); return; }
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.closest('#items, .card, .title-input') && !e.target.closest('form')) e.target.blur(); });
+
+/* ---------- teczki: łączenie zleceń i pasek teczki ---------- */
+function foldBar(){
+  const list = folders();
+  const target = $('#foldTarget'), name = $('#foldName'), go = $('#foldGo');
+  const keep = target.value;
+  const options = '<option value="0">Nowa teczka</option>' + list.map(f => '<option value="' + f.id + '">' + esc(f.name) + ' (' + f.jobs.length + ')</option>').join('');
+  if (target.dataset.sig !== options){ target.innerHTML = options; target.dataset.sig = options; target.value = list.some(f => String(f.id) === keep) ? keep : '0'; }
+  const fresh = target.value === '0';
+  name.hidden = !fresh;
+  if (fresh && name.dataset.touched !== '1'){
+    const first = [...picked].map(byId).find(Boolean);
+    name.value = first ? (first.customer_name || '') : '';   // podpowiedź: klient pierwszego zaznaczonego zlecenia
+  }
+  $('#foldCount').textContent = picked.size ? 'Zaznaczono: ' + picked.size : 'Kliknij zlecenia, które mają trafić do teczki';
+  go.textContent = fresh ? 'Utwórz teczkę' : 'Dodaj do teczki';
+  go.disabled = !picked.size || (fresh && !name.value.trim());
+}
+$('#foldTarget').addEventListener('change', foldBar);
+$('#foldName').addEventListener('input', e => { e.target.dataset.touched = '1'; foldBar(); });
+$('#foldName').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('#foldGo').disabled) $('#foldGo').click(); });
+$('#foldDone').addEventListener('click', () => setPickMode(false));
+$('#foldNone').addEventListener('click', () => { picked.clear(); pickBar(); $$('#board .ticket.picked').forEach(t => { t.classList.remove('picked'); $('.pick', t).checked = false; }); });
+$('#foldAll').addEventListener('click', () => { $$('#board .ticket').filter(t => t.offsetParent).forEach(t => togglePick(t.dataset.id, t, true)); });
+$('#foldGo').addEventListener('click', async e => {
+  const ids = [...picked];
+  if (!ids.length || e.currentTarget.disabled) return;
+  const target = Number($('#foldTarget').value);
+  e.currentTarget.disabled = true;
+  const data = target ? await act('folder_add', {folder_id:target, order_ids:ids}) : await act('folder_create', {name:$('#foldName').value, order_ids:ids});
+  if (!data) return foldBar();
+  setPickMode(false);
+  toast(data.message, data.folder_id ? [['Otwórz teczkę', () => { openFolder = data.folder_id; renamingFolder = false; render(); }]] : [], 10000);
+});
+$('#folders').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'folderBtn') return setPickMode(!(pickMode && pickKind === 'folder'), 'folder');
+  if (b.dataset.folder) return setFolder(Number(b.dataset.folder));
+  if (!openFolder) return;
+  if (b.hasAttribute('data-fo-close')) return setFolder(openFolder);
+  if (b.hasAttribute('data-fo-rename')){ renamingFolder = true; return renderFolders(); }
+  if (b.hasAttribute('data-fo-cancel')){ renamingFolder = false; return renderFolders(); }
+  if (b.hasAttribute('data-fo-move')){
+    const stage = $('[data-fo-stage]', $('#folders')).value;
+    if (!stage) return;
+    b.disabled = true;
+    act('folder_move', {folder_id:openFolder, stage}).then(data => { if (data) toast(data.message, [], 9000); renderFolders(); });
+    return;
+  }
+  if (b.hasAttribute('data-fo-dissolve')){
+    if (!dissolveAsk){ dissolveAsk = true; renderFolders(); setTimeout(() => { if (dissolveAsk){ dissolveAsk = false; renderFolders(); } }, 8000); return; }
+    const id = openFolder;
+    b.disabled = true;
+    dissolveAsk = false;
+    act('folder_dissolve', {folder_id:id}).then(data => { if (data){ openFolder = 0; renamingFolder = false; toast(data.message, [], 9000); } render(); });
+  }
+});
+$('#folders').addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !e.target.matches('[data-fo-name]')) return;
+  e.target.blur(); renamingFolder = false; renderFolders();
+});
+$('#folders').addEventListener('change', e => {
+  if (!e.target.matches('[data-fo-stage]')) return;
+  const go = $('[data-fo-move]', $('#folders'));
+  if (go) go.disabled = !e.target.value;
+});
+$('#folders').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = $('[data-fo-name]', $('#folders'));
+  if (!input || !openFolder) return;
+  input.blur();   // inaczej renderFolders() pomija przerysowanie, bo w polu „ktoś pisze”
+  const name = input.value, id = openFolder;
+  renamingFolder = false;
+  act('folder_rename', {folder_id:id, name}).then(data => {
+    if (data) return toast(data.message);
+    renamingFolder = true; renderFolders();   // odmowa (np. nazwa zajęta): zostajemy w polu, komunikat jest w toaście
+  });
+});
 
 /* ---------- przeciąganie kart ---------- */
 let drag = null, suppressClick = false;
@@ -1254,6 +1422,7 @@ board.addEventListener('click', e => {
   const action = button ? button.dataset.act : 'open';
   if (action === 'open') return openDrawer(id);
   if (action === 'take') return take(id);
+  if (action === 'folder') return setFolder(Number(el.dataset.folderId));
   if (action === 'done') return move(id, 'done');
   const j = byId(id);
   const next = STAGES[STAGES.findIndex(s => s[0] === j.stage) + 1];
@@ -1265,19 +1434,25 @@ function purgeMany(ids){
   return act('purge_many', {order_ids:ids}).then(data => { if (data) toast(data.message, [], 12000); return data; });
 }
 function pickBar(){
-  $('#selbar').hidden = !pickMode;
+  const deleting = pickMode && pickKind === 'delete', grouping = pickMode && pickKind === 'folder';
+  $('#selbar').hidden = !deleting;
+  $('#foldbar').hidden = !grouping;
   document.body.classList.toggle('selecting', pickMode);
-  $('#selectBtn').setAttribute('aria-pressed', String(pickMode));
+  $('#selectBtn').setAttribute('aria-pressed', String(deleting));
+  const folderButton = $('#folderBtn'); if (folderButton) folderButton.setAttribute('aria-pressed', String(grouping));
+  if (grouping) foldBar();
   $('#selCount').textContent = picked.size ? 'Zaznaczono: ' + picked.size : 'Kliknij zlecenia, które chcesz usunąć';
   const del = $('#selDelete');
   del.disabled = !picked.size;
   del.textContent = 'Usuń zaznaczone…';
   delete del.dataset.sure;
 }
-function setPickMode(on){
-  pickMode = !!(on && S.me && S.me.can_all);
+function setPickMode(on, kind = 'delete'){
+  pickKind = kind;
+  pickMode = !!(on && S.me && (kind === 'folder' ? S.me.can_act : S.me.can_all));
   if (!pickMode) picked.clear();
-  pickBar(); renderBoard();
+  if (pickMode && kind === 'folder'){ const name = $('#foldName'); name.dataset.touched = ''; name.value = ''; }
+  pickBar(); renderBoard(); renderFolders();
 }
 function togglePick(id, el, state){
   const on = state === undefined ? !picked.has(id) : state;
@@ -1285,7 +1460,7 @@ function togglePick(id, el, state){
   if (el){ el.classList.toggle('picked', on); const c = $('.pick', el); if (c) c.checked = on; }
   pickBar();
 }
-$('#selectBtn').addEventListener('click', () => setPickMode(!pickMode));
+$('#selectBtn').addEventListener('click', () => setPickMode(!(pickMode && pickKind === 'delete'), 'delete'));
 $('#selDone').addEventListener('click', () => setPickMode(false));
 $('#selNone').addEventListener('click', () => { picked.clear(); pickBar(); $$('#board .ticket.picked').forEach(t => { t.classList.remove('picked'); $('.pick', t).checked = false; }); });
 $('#selAll').addEventListener('click', () => {

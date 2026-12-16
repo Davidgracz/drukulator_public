@@ -90,7 +90,7 @@ def run(base):
 
         board = {j['id']: j for j in full.request.get(jobs_api).json()['jobs']}
         cols = [r[1] for r in w.db().execute('PRAGMA table_info(wp_drukulator_jobs)')]
-        check('cover' in cols and w.php_cli("echo get_option('d24_jobs_db_version');") == '1.2', 'baza 1.1 → 1.2: dopisana kolumna cover, zlecenia zostały')
+        check('cover' in cols and 'folder_id' in cols and w.php_cli("echo get_option('d24_jobs_db_version');") == w.php_cli("echo D24_JOBS_DB_VERSION;"), 'baza 1.1 → bieżąca: dopisane kolumny cover i folder_id, zlecenia zostały')
         check(len(board) == 5 and all(j['cover'] == '' for j in board.values()), 'istniejące zlecenia mają miniaturę automatyczną (pusta wartość)')
 
         # --- automat: pierwszy obraz z plików ---

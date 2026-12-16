@@ -1,6 +1,6 @@
 <?php
 // Atrapa logowania pracowników: ciasteczko „staff” = off (wylogowany) | noperm (tylko podgląd zleceń, bez wizualizacji)
-// | full (wizualizacje + zlecenia z pełnym dostępem) | brak (pracownik tylko z uprawnieniem proofs_manage).
+// | worker (zlecenia: podgląd i statusy, bez pełnego dostępu) | full (wizualizacje + zlecenia z pełnym dostępem) | brak (pracownik tylko z uprawnieniem proofs_manage).
 if (!defined('ABSPATH')) { exit; }
 function d24_staff_install(): bool { return true; }
 function d24_staff_gate_is_open(): bool { return true; }
@@ -8,7 +8,10 @@ function d24_staff_current_user(bool $fresh = false): ?array
 {
     $mode = $_COOKIE['staff'] ?? '';
     if ($mode === 'off') { return null; }
-    $permissions = array('noperm' => array('orders_view'), 'full' => array('proofs_manage', 'orders_view', 'orders_production'))[$mode] ?? array('proofs_manage');
+    $permissions = array('noperm' => array('orders_view'), 'worker' => array('orders_view', 'orders_status'), 'full' => array('proofs_manage', 'orders_view', 'orders_production'))[$mode] ?? array('proofs_manage');
+    if ($mode === 'worker') { // pracownik od zleceń, bez pełnego dostępu (obsługuje zlecenia, ale cudzych nie przesuwa)
+        return array('id' => 8, 'username' => 'ola', 'display_name' => 'Ola Pracownik', 'permissions' => $permissions, 'is_admin' => false);
+    }
     return array('id' => 7, 'username' => 'dawid', 'display_name' => 'Dawid Gracz', 'permissions' => $permissions, 'is_admin' => false);
 }
 function d24_staff_csrf_token(): string { return 'tok-test'; }

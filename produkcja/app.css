@@ -2,15 +2,15 @@
 :root{
   --ground:#e6eaed;--lane:#dce1e5;--sheet:#fff;--ink:#12171c;--muted:#53606b;--rule:#c6ced5;
   --cyan:#00709f;--on-cyan:#fff;--magenta:#c20d62;--on-magenta:#fff;--yellow:#ffcb1f;--on-yellow:#221a00;--green:#14704a;--on-green:#fff;
-  --shade:rgba(18,23,28,.45);color-scheme:light;
+  --shade:rgba(18,23,28,.45);--fl:38%;color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --ground:#1c2024;--lane:#252a2f;--sheet:#30363c;--ink:#eef1f3;--muted:#aab4bd;--rule:#454d55;
-  --cyan:#47bdee;--on-cyan:#04212e;--magenta:#ff62a8;--on-magenta:#2b0014;--yellow:#ffd23f;--on-yellow:#221a00;--green:#55cc92;--on-green:#04241a;--shade:rgba(0,0,0,.6);color-scheme:dark;
+  --cyan:#47bdee;--on-cyan:#04212e;--magenta:#ff62a8;--on-magenta:#2b0014;--yellow:#ffd23f;--on-yellow:#221a00;--green:#55cc92;--on-green:#04241a;--shade:rgba(0,0,0,.6);--fl:64%;color-scheme:dark;
 }}
 :root[data-theme=dark]{
   --ground:#1c2024;--lane:#252a2f;--sheet:#30363c;--ink:#eef1f3;--muted:#aab4bd;--rule:#454d55;
-  --cyan:#47bdee;--on-cyan:#04212e;--magenta:#ff62a8;--on-magenta:#2b0014;--yellow:#ffd23f;--on-yellow:#221a00;--green:#55cc92;--on-green:#04241a;--shade:rgba(0,0,0,.6);color-scheme:dark;
+  --cyan:#47bdee;--on-cyan:#04212e;--magenta:#ff62a8;--on-magenta:#2b0014;--yellow:#ffd23f;--on-yellow:#221a00;--green:#55cc92;--on-green:#04241a;--shade:rgba(0,0,0,.6);--fl:64%;color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -340,3 +340,45 @@ button.big{padding:10px 22px;font-size:16px}
   .modal-foot .row .big{flex:1}
 }
 @media (prefers-reduced-motion:reduce){.drawer.modal{animation:none}}
+
+/* ---------- teczki (0.26.51): zlecenia połączone w grupę ---------- */
+.folders{padding:2px 20px 8px}
+.f-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.f-label{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.fchip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1.5px solid hsl(var(--fh) 55% var(--fl));background:var(--sheet);font-weight:700;max-width:100%}
+.fchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.fchip b{font-size:12px;background:hsl(var(--fh) 55% var(--fl));color:var(--sheet);border-radius:999px;padding:0 7px;line-height:18px}
+.fchip .ficon,.tag.folder .ficon{color:hsl(var(--fh) 55% var(--fl));flex:none}
+.fchip[aria-pressed=true]{background:hsl(var(--fh) 55% var(--fl));color:var(--sheet)}
+.fchip[aria-pressed=true] .ficon{color:var(--sheet)}
+.fchip[aria-pressed=true] b{background:var(--sheet);color:hsl(var(--fh) 55% var(--fl))}
+.fchip.static{cursor:default;padding:2px 9px}
+.ticket.in-folder{border-left:6px solid hsl(var(--fh) 55% var(--fl))}
+.tag.folder{display:inline-flex;align-items:center;gap:5px;max-width:100%;border-color:hsl(var(--fh) 55% var(--fl));background:transparent;padding:1px 7px;cursor:pointer}
+.tag.folder:hover{background:hsl(var(--fh) 55% var(--fl));color:var(--sheet)}
+.tag.folder:hover .ficon{color:var(--sheet)}
+.ticket.selectable .tag.folder{pointer-events:none}
+.fo-open{margin-top:8px;padding:10px 12px;border-radius:7px;border:1.5px solid hsl(var(--fh) 55% var(--fl));border-left-width:6px;background:var(--sheet);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px}
+.fo-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;min-width:0}
+.fo-name{display:inline-flex;align-items:center;gap:7px;font-size:17px;font-stretch:108%}
+.fo-name .ficon{color:hsl(var(--fh) 55% var(--fl))}
+.fo-rename{display:flex;gap:6px;align-items:center}
+.fo-rename input{width:240px;max-width:100%}
+.fo-actions{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.fo-move{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.fo-move select{width:auto;padding:6px 8px}
+
+.foldsel select{width:auto;min-width:150px;max-width:240px}
+.foldsel input{width:auto;min-width:190px}
+#zFolder .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#zFolder .row select,#zFolder .row input{flex:1 1 180px;width:auto}
+@media (max-width:760px){
+  .folders{padding:2px 12px 8px}
+  .fchip span{max-width:150px}
+  .fo-actions{width:100%}
+  .fo-rename{width:100%}
+  .fo-rename input{flex:1;width:auto}
+  .foldsel select,.foldsel input{flex:1 1 100%;max-width:none;width:100%}
+  .fo-move{width:100%}
+  .fo-move select{flex:1}
+}

@@ -17,7 +17,7 @@ require_once dirname(__DIR__) . '/order-status-lib.php';
 require_once dirname(__DIR__) . '/production-lib.php';
 require_once __DIR__ . '/thumb-lib.php';
 
-const D24_JOBS_DB_VERSION = '1.2';
+const D24_JOBS_DB_VERSION = '1.3';
 const D24_JOBS_DEFAULT_TIME = '17:00:00';          // termin z panelu bez godziny
 const D24_JOBS_FILE_KEEP_DAYS = 30;                // po wydaniu / anulowaniu
 const D24_JOBS_MAX_FILE_BYTES = 524288000;         // 500 MB na plik dodawany przez zespół
@@ -72,11 +72,13 @@ function d24_jobs_install(): bool
         source varchar(40) NOT NULL DEFAULT 'Drukulator',
         file_path varchar(500) NOT NULL DEFAULT '',
         cover varchar(16) NOT NULL DEFAULT '',
+        folder_id bigint(20) unsigned NOT NULL DEFAULT 0,
         released_at datetime NULL DEFAULT NULL,
         updated_at datetime NOT NULL,
         PRIMARY KEY  (id),
         UNIQUE KEY order_id (order_id),
-        KEY stage (stage)
+        KEY stage (stage),
+        KEY folder_id (folder_id)
     ) {$charset};");
 
     dbDelta("CREATE TABLE {$files} (
@@ -119,7 +121,17 @@ function d24_jobs_install(): bool
         UNIQUE KEY period_seq (period, seq)
     ) {$charset};");
 
-    foreach (array($jobs, $files, $log, $numbers) as $table) {
+    // Teczki (0.26.51): zlecenia połączone w grupę. Zlecenie zna swoją teczkę przez jobs.folder_id (0 = bez teczki).
+    $folders = d24_jobs_table('_folders');
+    dbDelta("CREATE TABLE {$folders} (
+        id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+        name varchar(80) NOT NULL,
+        created_by varchar(190) NOT NULL DEFAULT '',
+        created_at datetime NOT NULL,
+        PRIMARY KEY  (id)
+    ) {$charset};");
+
+    foreach (array($jobs, $files, $log, $numbers, $folders) as $table) {
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
             return false;
         }
@@ -668,6 +680,7 @@ function d24_jobs_values(array $order, ?array $job, ?string $number = null): arr
         'internal_note' => (string) ($order['internal_note'] ?? ''),
         'file_path' => $job ? (string) $job['file_path'] : '',
         'cover' => $job ? d24_jobs_cover_mode((string) ($job['cover'] ?? '')) : '',
+        'folder' => $job ? (int) ($job['folder_id'] ?? 0) : 0,
     );
 }
 
@@ -700,6 +713,8 @@ function d24_jobs_public(array $order, ?array $job, array $user, int $file_count
         'work_started' => d24_jobs_ms($work_started),
         'mailed' => !empty($order['ready_notified_at']),
         'files_count' => $file_count,
+        'folder' => isset(d24_jobs_folders()[$values['folder']]) ? $values['folder'] : 0,
+        'folder_name' => (string) (d24_jobs_folders()[$values['folder']]['name'] ?? ''),
     ));
 }
 
@@ -842,6 +857,8 @@ function d24_jobs_archive(array $user, string $query = ''): array
     if ($query !== '') {
         $like = '%' . $wpdb->esc_like($query) . '%';
         $match = $wpdb->prepare('order_id LIKE %s OR order_name LIKE %s OR customer_name LIKE %s OR customer_phone LIKE %s OR customer_email LIKE %s', $like, $like, $like, $like, $like);
+        $by_folder = $wpdb->prepare('SELECT j.order_id FROM ' . d24_jobs_table('s') . ' j INNER JOIN ' . d24_jobs_table('_folders') . ' f ON f.id = j.folder_id WHERE f.name LIKE %s', $like);
+        $match .= " OR order_id IN ({$by_folder})";
         if (preg_match('/^(\d{2})\.(\d{1,2})(?:_(\d{1,4}))?$/', $query, $m)) {
             d24_jobs_number_all();
             $by_number = $wpdb->prepare('SELECT order_id FROM ' . d24_jobs_table('_numbers') . ' WHERE period = %s', sprintf('20%02d-%02d-01', (int) $m[1], (int) $m[2]));
@@ -1009,6 +1026,10 @@ function d24_jobs_write(string $order_id, array $values, array $actor): bool
             $job_data[$key] = $values[$key];
             $job_formats[] = $format;
         }
+    }
+    if (array_key_exists('folder', $values)) {
+        $job_data['folder_id'] = max(0, (int) $values['folder']);
+        $job_formats[] = '%d';
     }
     if (array_key_exists('stage', $values)) {
         $job_data['stage'] = $values['stage'];
@@ -1502,6 +1523,253 @@ function d24_jobs_notify_ready(array $order, array $user): array
     }
     d24_jobs_log((string) $order['order_id'], $user, 'Wysłany e-mail „gotowe do odbioru”');
     return d24_jobs_ok('Wiadomość przekazana do wysłania.');
+}
+
+/* ---------- teczki (0.26.51): zlecenia połączone w grupę ---------- */
+
+/** Wszystkie teczki: id => wiersz. W obrębie jednego żądania odczyt jest podręczny; $fresh = true wczytuje na nowo. */
+function d24_jobs_folders(bool $fresh = false): array
+{
+    static $cache = null;
+    if ($cache === null || $fresh) {
+        global $wpdb;
+        $cache = array();
+        foreach ((array) $wpdb->get_results('SELECT * FROM ' . d24_jobs_table('_folders') . ' ORDER BY id ASC', ARRAY_A) as $row) {
+            $cache[(int) $row['id']] = $row;
+        }
+    }
+    return $cache;
+}
+
+/** Teczki bez żadnego zlecenia (np. po usunięciu zleceń) znikają. */
+function d24_jobs_folders_prune(): void
+{
+    global $wpdb;
+    $wpdb->query('DELETE FROM ' . d24_jobs_table('_folders') . ' WHERE id NOT IN (SELECT folder_id FROM ' . d24_jobs_table('s') . ' WHERE folder_id > 0)');
+    d24_jobs_folders(true);
+}
+
+function d24_jobs_word_orders(int $n): string
+{
+    $last = $n % 10;
+    $tens = $n % 100;
+    return $n === 1 ? 'zlecenie' : (($last >= 2 && $last <= 4 && ($tens < 12 || $tens > 14)) ? 'zlecenia' : 'zleceń');
+}
+
+function d24_jobs_folder_ids($raw): array
+{
+    $ids = array();
+    foreach (is_array($raw) ? $raw : array() as $id) {
+        if (is_string($id) && $id !== '' && strlen($id) <= 64 && !in_array($id, $ids, true)) {
+            $ids[] = $id;
+        }
+    }
+    return array_slice($ids, 0, 100);
+}
+
+function d24_jobs_folder_lower(string $text): string
+{
+    return function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
+}
+
+/** Id teczki o tej nazwie (bez względu na wielkość liter), pomijając $except; 0 = brak. */
+function d24_jobs_folder_named(string $name, int $except = 0): int
+{
+    foreach (d24_jobs_folders() as $id => $row) {
+        if ($id !== $except && d24_jobs_folder_lower((string) $row['name']) === d24_jobs_folder_lower($name)) {
+            return (int) $id;
+        }
+    }
+    return 0;
+}
+
+/** Zmienia teczkę kilku zleceń ($folder_id 0 = wyjęcie z teczki). Zwraca [zmienione, pominięte]. Każde zlecenie dostaje wpis w historii z możliwością cofnięcia. */
+function d24_jobs_folder_assign(array $order_ids, int $folder_id, array $user): array
+{
+    $changed = 0;
+    $skipped = 0;
+    $folders = d24_jobs_folders();
+    foreach ($order_ids as $order_id) {
+        $order = drukulator_orders_get($order_id);
+        if (!$order) {
+            $skipped++;
+            continue;
+        }
+        $before = (int) d24_jobs_values($order, d24_jobs_row($order_id))['folder'];
+        if ($before === $folder_id) {
+            $skipped++;
+            continue;
+        }
+        $message = $folder_id > 0
+            ? 'Dodano do teczki „' . ($folders[$folder_id]['name'] ?? '') . '”'
+            : 'Wyjęto z teczki „' . ($folders[$before]['name'] ?? '') . '”';
+        d24_jobs_apply($order_id, array('folder' => $folder_id), $user, $message) < 0 ? $skipped++ : $changed++;
+    }
+    return array($changed, $skipped);
+}
+
+function d24_jobs_folder_guard(array $user): ?array
+{
+    return d24_jobs_perms($user)['act'] ? null : d24_jobs_fail('Teczkami zajmuje się osoba, która obsługuje zlecenia.', 403);
+}
+
+function d24_jobs_folder_create($name_raw, $raw_ids, array $user): array
+{
+    if ($denied = d24_jobs_folder_guard($user)) {
+        return $denied;
+    }
+    $name = trim(d24_jobs_clean_text($name_raw, 60));
+    $ids = d24_jobs_folder_ids($raw_ids);
+    if ($name === '') {
+        return d24_jobs_fail('Wpisz nazwę teczki.');
+    }
+    if (!$ids) {
+        return d24_jobs_fail('Zaznacz zlecenia, które mają trafić do teczki.');
+    }
+    d24_jobs_folders_prune();
+    if (d24_jobs_folder_named($name)) {
+        return d24_jobs_fail('Teczka „' . $name . '” już jest. Wybierz ją z listy albo wpisz inną nazwę.', 409);
+    }
+    global $wpdb;
+    if (!$wpdb->insert(d24_jobs_table('_folders'), array('name' => $name, 'created_by' => d24_jobs_clean_text($user['display_name'] ?? '', 190), 'created_at' => d24_jobs_now()), array('%s', '%s', '%s'))) {
+        return d24_jobs_fail('Nie udało się założyć teczki.', 500);
+    }
+    $folder_id = (int) $wpdb->insert_id;
+    d24_jobs_folders(true);
+    [$changed] = d24_jobs_folder_assign($ids, $folder_id, $user);
+    if (!$changed) {
+        d24_jobs_folders_prune();
+        return d24_jobs_fail('Nie znaleziono zleceń do teczki.', 404);
+    }
+    return d24_jobs_ok('Teczka „' . $name . '”: ' . $changed . ' ' . d24_jobs_word_orders($changed) . '.', array('folder_id' => $folder_id, 'changed' => $changed));
+}
+
+function d24_jobs_folder_add($folder_id, $raw_ids, array $user): array
+{
+    if ($denied = d24_jobs_folder_guard($user)) {
+        return $denied;
+    }
+    $folder_id = (int) $folder_id;
+    $folder = d24_jobs_folders()[$folder_id] ?? null;
+    $ids = d24_jobs_folder_ids($raw_ids);
+    if (!$folder) {
+        return d24_jobs_fail('Nie znaleziono teczki.', 404);
+    }
+    if (!$ids) {
+        return d24_jobs_fail('Zaznacz zlecenia, które mają trafić do teczki.');
+    }
+    [$changed, $skipped] = d24_jobs_folder_assign($ids, $folder_id, $user);
+    if (!$changed) {
+        return d24_jobs_fail($skipped > 0 ? 'Te zlecenia już są w teczce „' . $folder['name'] . '”.' : 'Nie znaleziono zleceń.', $skipped > 0 ? 409 : 404);
+    }
+    return d24_jobs_ok('Dodano do teczki „' . $folder['name'] . '”: ' . $changed . ' ' . d24_jobs_word_orders($changed) . '.', array('folder_id' => $folder_id, 'changed' => $changed));
+}
+
+function d24_jobs_folder_remove($raw_ids, array $user): array
+{
+    if ($denied = d24_jobs_folder_guard($user)) {
+        return $denied;
+    }
+    $ids = d24_jobs_folder_ids($raw_ids);
+    if (!$ids) {
+        return d24_jobs_fail('Wskaż zlecenia do wyjęcia z teczki.');
+    }
+    [$changed] = d24_jobs_folder_assign($ids, 0, $user);
+    if (!$changed) {
+        return d24_jobs_fail('Te zlecenia nie są w żadnej teczce.', 409);
+    }
+    d24_jobs_folders_prune();
+    return d24_jobs_ok('Wyjęto z teczki: ' . $changed . ' ' . d24_jobs_word_orders($changed) . '.', array('changed' => $changed));
+}
+
+function d24_jobs_folder_rename($folder_id, $name_raw, array $user): array
+{
+    if ($denied = d24_jobs_folder_guard($user)) {
+        return $denied;
+    }
+    $folder_id = (int) $folder_id;
+    $folder = d24_jobs_folders()[$folder_id] ?? null;
+    $name = trim(d24_jobs_clean_text($name_raw, 60));
+    if (!$folder) {
+        return d24_jobs_fail('Nie znaleziono teczki.', 404);
+    }
+    if ($name === '') {
+        return d24_jobs_fail('Wpisz nazwę teczki.');
+    }
+    if (d24_jobs_folder_named($name, $folder_id)) {
+        return d24_jobs_fail('Teczka „' . $name . '” już jest. Wpisz inną nazwę.', 409);
+    }
+    global $wpdb;
+    if ($wpdb->update(d24_jobs_table('_folders'), array('name' => $name), array('id' => $folder_id), array('%s'), array('%d')) === false) {
+        return d24_jobs_fail('Nie udało się zmienić nazwy.', 500);
+    }
+    d24_jobs_folders(true);
+    return d24_jobs_ok('Teczka nazywa się teraz „' . $name . '”.', array('folder_id' => $folder_id));
+}
+
+/** Rozwiązanie teczki: zlecenia zostają, jak były, znika tylko grupa. */
+function d24_jobs_folder_dissolve($folder_id, array $user): array
+{
+    if ($denied = d24_jobs_folder_guard($user)) {
+        return $denied;
+    }
+    global $wpdb;
+    $folder_id = (int) $folder_id;
+    $folder = d24_jobs_folders()[$folder_id] ?? null;
+    if (!$folder) {
+        return d24_jobs_fail('Nie znaleziono teczki.', 404);
+    }
+    $members = (array) $wpdb->get_results($wpdb->prepare('SELECT order_id FROM ' . d24_jobs_table('s') . ' WHERE folder_id = %d', $folder_id), ARRAY_A);
+    $count = 0;
+    foreach ($members as $member) {
+        $order_id = (string) $member['order_id'];
+        if (d24_jobs_write($order_id, array('folder' => 0), $user)) {
+            d24_jobs_log($order_id, $user, 'Rozwiązano teczkę „' . $folder['name'] . '”');
+            $count++;
+        }
+    }
+    $wpdb->delete(d24_jobs_table('_folders'), array('id' => $folder_id), array('%d'));
+    d24_jobs_folders(true);
+    return d24_jobs_ok('Teczka „' . $folder['name'] . '” rozwiązana. ' . ucfirst(d24_jobs_word_orders($count)) . ' zostają na tablicy: ' . $count . '.', array('changed' => $count));
+}
+
+/** Przesuwa wszystkie zlecenia z teczki, które są na tablicy, na wskazany etap (każde według swoich uprawnień, na koniec kolumny). */
+function d24_jobs_folder_move($folder_id, string $stage, array $user): array
+{
+    if ($denied = d24_jobs_folder_guard($user)) {
+        return $denied;
+    }
+    $folder_id = (int) $folder_id;
+    $folder = d24_jobs_folders()[$folder_id] ?? null;
+    $stages = d24_jobs_stages();
+    if (!$folder) {
+        return d24_jobs_fail('Nie znaleziono teczki.', 404);
+    }
+    if (!isset($stages[$stage]) || $stage === 'cancelled') {
+        return d24_jobs_fail('Nieznany etap.');
+    }
+    $members = array_values(array_filter(d24_jobs_board($user), static fn($j) => (int) $j['folder'] === $folder_id && $j['stage'] !== $stage));
+    if (!$members) {
+        return d24_jobs_fail('Wszystkie zlecenia z teczki są już na etapie „' . $stages[$stage] . '” (albo zostały wydane).', 409);
+    }
+    $moved = 0;
+    $refused = 0;
+    foreach ($members as $job) {
+        $order = drukulator_orders_get((string) $job['id']);
+        if ($order && d24_jobs_move($order, $stage, '', $user)[0]) {
+            $moved++;
+        } else {
+            $refused++;
+        }
+    }
+    if (!$moved) {
+        return d24_jobs_fail('Nie możesz przesunąć tych zleceń: prowadzi je ktoś inny.', 403);
+    }
+    $message = 'Teczka „' . $folder['name'] . '”: ' . $moved . ' ' . d24_jobs_word_orders($moved) . ' → ' . $stages[$stage] . '.';
+    if ($refused) {
+        $message .= ' Pominięto ' . $refused . ', bo prowadzi je ktoś inny.';
+    }
+    return d24_jobs_ok($message, array('changed' => $moved, 'skipped' => $refused));
 }
 
 function d24_jobs_undo(array $order, int $log_id, array $user): array
@@ -2134,6 +2402,7 @@ function d24_jobs_cleanup(): void
     global $wpdb;
     // Dziennik zmian zawiera dane klientów — trzymamy go tak długo jak same zlecenia.
     $wpdb->query($wpdb->prepare('DELETE FROM ' . d24_jobs_table('_log') . ' WHERE created_at < %s', d24_jobs_days_ago(DRUKULATOR_ORDERS_RETENTION_MONTHS * 30)));
+    d24_jobs_folders_prune();
     // Numery skasowanych zleceń.
     $wpdb->query('DELETE FROM ' . d24_jobs_table('_numbers') . ' WHERE order_id NOT IN (SELECT order_id FROM ' . drukulator_orders_table_name() . ')');
     $limit = d24_jobs_days_ago(D24_JOBS_FILE_KEEP_DAYS);
