@@ -1,6 +1,7 @@
 <?php
 // 0.26.12v: wysyłka zamówienia (send-order.php) na atrapie WordPressa — treść maila z potwierdzeniem dla klienta i maila do drukarni.
-// Użycie: php order_mail_02612_harness.php <katalog-projektu> <scenariusz: plain|promo|disabled>
+// Użycie: php order_mail_02612_harness.php <katalog-projektu> <scenariusz: plain|promo|disabled|files>
+// 0.26.53: scenariusz „files” podstawia dołączone pliki (bez nich zamówienie jest „plik doślę później”); wynik zawiera też zapisane uwagi zamówienia ('stored').
 declare(strict_types=1);
 $root = rtrim($argv[1] ?? dirname(__DIR__), '/');
 $scenario = $argv[2] ?? 'plain';
@@ -12,6 +13,12 @@ if ($scenario === 'disabled') {
     $count = 0;
     $order_src = str_replace("const DRUKULATOR_NEXT_ORDER_PROMO_CODE = 'DRUK10';", "const DRUKULATOR_NEXT_ORDER_PROMO_CODE = '';", $order_src, $count);
     if ($count !== 1) { fwrite(STDERR, "brak stałej kodu w send-order.php\n"); exit(2); }
+}
+if ($scenario === 'files') {
+    $fake = $tmp . '/projekt.pdf'; file_put_contents($fake, '%PDF-1.4 test');
+    $count = 0;
+    $order_src = str_replace('$attachment_data = drukulator_collect_attachments($order_id, $upload_token);', "\$attachment_data = array('paths' => array(" . var_export($fake, true) . "), 'names' => array('projekt.pdf'), 'directory' => '');", $order_src, $count);
+    if ($count !== 1) { fwrite(STDERR, "brak wywołania drukulator_collect_attachments w send-order.php\n"); exit(2); }
 }
 file_put_contents($tmp . '/drukulator/send-order.php', $order_src);
 copy($root . '/upload-staging-lib.php', $tmp . '/drukulator/upload-staging-lib.php');
@@ -38,7 +45,7 @@ function get_temp_dir() { return sys_get_temp_dir() . '/'; }
 function wp_mkdir_p($d) { return is_dir($d) || mkdir($d, 0777, true); }
 PHP);
 $mails = $tmp . '/mails.json';
-file_put_contents($tmp . '/drukulator/order-status-lib.php', "<?php\nfunction drukulator_orders_store(array \$o, string \$t) { return true; }\nfunction drukulator_orders_delete(string \$id) { return true; }\n");
+file_put_contents($tmp . '/drukulator/order-status-lib.php', "<?php\nfunction drukulator_orders_store(array \$o, string \$t) { file_put_contents(__DIR__ . '/../stored.json', json_encode(\$o, JSON_UNESCAPED_UNICODE)); return true; }\nfunction drukulator_orders_delete(string \$id) { return true; }\n");
 file_put_contents($tmp . '/drukulator/monitoring-lib.php', "<?php\nfunction d24_monitor_log(\$a = '', \$b = '', \$c = '', \$d = '', \$e = array(), \$f = 0) { return true; }\n");
 file_put_contents($tmp . '/drukulator/analytics-v2-lib.php', "<?php\nfunction d24_analytics_verified_order(\$id, \$total, \$cart, \$session) { return true; }\n");
 file_put_contents($tmp . '/drukulator/mail-audit-lib.php', "<?php\nfunction d24_mail_send(string \$cat, string \$order_id, \$to, string \$subject, string \$message, \$headers = array(), \$attachments = array()): bool {\n    \$all = is_file(" . var_export($mails, true) . ") ? json_decode(file_get_contents(" . var_export($mails, true) . "), true) : array();\n    \$all[] = array('category' => \$cat, 'to' => \$to, 'subject' => \$subject, 'message' => \$message);\n    file_put_contents(" . var_export($mails, true) . ", json_encode(\$all, JSON_UNESCAPED_UNICODE));\n    return true;\n}\n");
@@ -74,4 +81,5 @@ PHP);
 $out = shell_exec('php ' . escapeshellarg($tmp . '/run.php') . ' 2>&1');
 $response = json_decode((string) $out, true);
 $all = is_file($mails) ? json_decode(file_get_contents($mails), true) : array();
-echo json_encode(array('response' => $response, 'raw' => $response ? null : $out, 'mails' => $all), JSON_UNESCAPED_UNICODE);
+$stored = is_file($tmp . '/stored.json') ? json_decode(file_get_contents($tmp . '/stored.json'), true) : null;
+echo json_encode(array('response' => $response, 'raw' => $response ? null : $out, 'mails' => $all, 'stored' => $stored), JSON_UNESCAPED_UNICODE);

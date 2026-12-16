@@ -620,6 +620,13 @@ if ($upload_token !== '') {
     });
 }
 
+// 0.26.53: klient mógł zamówić bez pliku („doślę później”). Notatka trafia do zlecenia, maila dla drukarni i tablicy produkcji
+// (znacznik „Czeka na plik” szuka dokładnie tego początku zdania — zmieniając go, zmień też produkcja/app.js).
+$files_attached = count($attachment_names) > 0;
+$file_note = $files_attached
+    ? 'Plik: dołączono ' . count($attachment_names) . ' — do bezpłatnej weryfikacji przed drukiem.'
+    : 'Plik: klient dośle plik później — bezpłatna weryfikacja przed drukiem po otrzymaniu pliku.';
+
 if ($promo_id > 0) {
     // Jedno użycie rezerwujemy atomowo tuż przed zapisem zamówienia; przy błędzie poczty jest zwracane.
     if (!d24_promo_reserve($promo_id, $promo_discount)) {
@@ -639,13 +646,17 @@ $status_saved = drukulator_orders_store(array(
     'customer_email' => $email,
     'customer_phone' => $phone,
     'pickup' => $pickup,
-    'notes' => trim($production_note . "\n" . $delivery_note . ($delivery_address !== '' ? "\nAdres: " . $delivery_address . ', Szczecin' : '') . ($notes !== '' ? "\n" . $notes : '')),
+    'notes' => trim($production_note . "\n" . $delivery_note . ($delivery_address !== '' ? "\nAdres: " . $delivery_address . ', Szczecin' : '') . "\n" . $file_note . ($notes !== '' ? "\n" . $notes : '')),
 ), $status_token);
 
 $message_lines = array(
     'Nowe zamówienie ze sklepu Druk24 online',
     'Numer zgłoszenia: ' . $order_id,
     'Data: ' . wp_date('d.m.Y H:i:s'),
+    '',
+    $files_attached
+        ? 'PLIKI: ' . count($attachment_names) . ' w załączniku — sprawdź je przed drukiem (weryfikacja jest bezpłatna).'
+        : 'BRAK PLIKU: klient dośle plik później (odpowiedzią na mail z potwierdzeniem). Nie rozpoczynaj produkcji bez pliku.',
     '',
     'Zamawiane produkty:',
     '',
@@ -669,6 +680,7 @@ $message_lines[] = 'Telefon: ' . ($phone !== '' ? $phone : '—');
 $message_lines[] = 'Sposób odbioru: ' . $pickup;
 if ($delivery_address !== '') $message_lines[] = 'Adres dostawy: ' . $delivery_address . ', Szczecin';
 $message_lines[] = $production_note;
+$message_lines[] = $file_note;
 
 if ($notes !== '') {
     $message_lines[] = '';
@@ -687,7 +699,7 @@ $message_lines[] = '';
 $message_lines[] = 'Zamówienie oczekuje na potwierdzenie Druk24, wraz z ustaleniem faktycznego terminu realizacji. Nie rozpoczynaj produkcji przed akceptacją.';
 
 $recipient = DRUKULATOR_CONTACT_EMAIL;
-$subject = '[Druk24 online] Nowe zamówienie ' . $order_id . ' – ' . $name;
+$subject = '[Druk24 online] Nowe zamówienie ' . $order_id . ' – ' . $name . ($files_attached ? '' : ' (plik później)');
 $headers = array(
     'Content-Type: text/plain; charset=UTF-8',
     'From: Druk24 online <' . DRUKULATOR_CONTACT_EMAIL . '>',
@@ -767,6 +779,13 @@ $customer_message .= '<div style="margin:24px 0;padding:18px 20px;border:2px sol
 $customer_message .= '<div style="font-size:22px;line-height:1.35;font-weight:800;color:#0f172a;">ZAMÓWIENIE OCZEKUJE NA POTWIERDZENIE DRUKARNI</div>';
 $customer_message .= '<div style="margin-top:8px;font-size:15px;line-height:1.5;color:#334155;">Drukarnia skontaktuje się w sprawie ostatecznej ceny i terminu. To jeszcze nie jest zakup ani potwierdzenie rozpoczęcia produkcji.</div>';
 $customer_message .= '</div>';
+if (!$files_attached) {
+    $customer_message .= '<div style="margin:0 0 22px;padding:16px 18px;border:1px solid #088fca;border-left:5px solid #088fca;border-radius:10px;background:#ffffff;line-height:1.65;">'
+        . '<strong style="font-size:16px;">Plik do druku możesz dosłać później</strong><br>'
+        . 'Odpowiedz na tę wiadomość, dołączając plik, i podaj numer zgłoszenia <strong>' . esc_html($order_id) . '</strong>. '
+        . 'Plik sprawdzimy <strong>bezpłatnie przed drukiem</strong> i damy znać, jeśli coś wymaga poprawki. Produkcję zaczniemy po otrzymaniu pliku.'
+        . '</div>';
+}
 $customer_message .= '<p style="margin:0 0 12px;line-height:1.65;"><strong>Dostawa:</strong> ' . esc_html($delivery_note) . '.</p>';
 if ($delivery_address !== '') $customer_message .= '<p style="margin:0 0 12px;line-height:1.65;"><strong>Adres:</strong> ' . esc_html($delivery_address) . ', Szczecin</p>';
 $customer_message .= '<h2 style="margin:26px 0 14px;font-size:21px;color:#111827;">Podsumowanie zamówienia</h2>';
@@ -782,7 +801,7 @@ if ($attachment_names) {
     foreach ($attachment_names as $file_name) {
         $customer_message .= '<li>' . esc_html($file_name) . '</li>';
     }
-    $customer_message .= '</ul></div>';
+    $customer_message .= '</ul><p style="margin:10px 0 0;color:#475569;line-height:1.6;">Pliki sprawdzimy <strong>bezpłatnie przed drukiem</strong> i odezwiemy się, jeśli coś wymaga poprawki.</p></div>';
 }
 if (DRUKULATOR_NEXT_ORDER_PROMO_CODE !== '') {
     $customer_message .= '<div style="margin:26px 0 0;padding:20px;border:2px dashed #088fca;border-radius:12px;background:#eff7fd;text-align:center;">';

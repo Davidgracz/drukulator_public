@@ -342,6 +342,11 @@ function detailValue(j, name){
 function thumbHtml(id, cls){
   return id && !badThumbs.has(Number(id)) ? '<img class="' + cls + '" src="thumb.php?id=' + Number(id) + '" data-thumb="' + Number(id) + '" alt="" loading="lazy" draggable="false">' : '';
 }
+// 0.26.53: klient zamówił „plik doślę później” (send-order.php dopisuje tę linię do uwag). Znacznik gaśnie, gdy przy zleceniu są już pliki.
+const FILE_LATER_NOTE = /^Plik: klient dośle plik później/m;
+function waitsForFile(j){
+  return FILE_LATER_NOTE.test(j.customer_notes || '') && !j.files_count && !j.file_path && j.stage !== 'done' && j.stage !== 'cancelled';
+}
 function ticket(j){
   const u = urgency(j);
   const index = STAGES.findIndex(s => s[0] === j.stage);
@@ -355,6 +360,7 @@ function ticket(j){
     j.hold ? '<span class="tag hold">' + esc(j.hold) + '</span>' : '',
     j.work_started ? '<span class="tag run">Licznik czasu działa</span>' : '',
     j.files_count ? '<span class="tag">Pliki: ' + j.files_count + '</span>' : '',
+    waitsForFile(j) ? '<span class="tag file-wait">Czeka na plik</span>' : '',
     j.folder ? '<button type="button" class="tag folder" data-act="folder" aria-label="Pokaż teczkę ' + esc(j.folder_name) + '">' + FOLDER_ICON + esc(j.folder_name) + '</button>' : '',
     j.proof ? '<span class="tag proof ' + esc(j.proof.status) + '">' + esc(PROOF_TAG[j.proof.status] || 'Wizualka') + (j.proof.count > 1 ? ' (' + j.proof.count + ')' : '') + '</span>' : ''
   ].join('');

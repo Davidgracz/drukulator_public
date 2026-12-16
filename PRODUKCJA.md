@@ -187,6 +187,14 @@ Usunięcie wymaga drugiego kliknięcia, naraz najwyżej 200 zleceń.
 Karta zlecenia ma na dole sekcję „Usuń zlecenie”, a lista przycisk „Zaznacz kilka zleceń” (zaznaczanie, „Zaznacz widoczne”, „Odznacz”,
 „Usuń zaznaczone…”, „Gotowe”). Panel woła `staff-api.php` (akcje `order_purge` i `order_purge_many`), a ta korzysta z `produkcja/lib.php`.
 
+## Znacznik „Czeka na plik” (od 0.26.53)
+
+W koszyku klient wybiera „Dodam plik teraz” albo „Zamów teraz, plik doślę później”. Przy zamówieniu bez pliku `send-order.php` dopisuje do uwag zlecenia
+linię „Plik: klient dośle plik później …” (przy dołączonych plikach: „Plik: dołączono N …”). Zlecenie z tą pierwszą linią dostaje na tablicy znacznik
+**„Czeka na plik”**; znika, gdy przy zleceniu są już pliki klienta albo wpisana ścieżka do pliku, oraz po wydaniu i anulowaniu. Treść linii widać w karcie zlecenia
+w „Uwagach z zamówienia”. Początek tej linii jest wpisany w `send-order.php` i w `produkcja/app.js` (`FILE_LATER_NOTE`), więc zmieniając go, zmień oba miejsca.
+Klient dosyła plik odpowiedzią na e-mail z potwierdzeniem (trafia na adres biura), a plik dodaje się do zlecenia jak każdy inny.
+
 ## Teczki (łączenie zleceń w grupy, od 0.26.51)
 
 Teczka to nazwana grupa zleceń, np. wszystko jednego klienta albo jedna sprawa. **Zlecenia zostają osobne**: każde ma własny numer,

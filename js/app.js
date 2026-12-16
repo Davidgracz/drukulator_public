@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.52v";
+  const VERSION = "0.26.53v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -85,7 +85,7 @@
     adminUnlocked: loadSessionFlag(ADMIN_SESSION_KEY),
     cart: upgradeLegacyCart(loadJson("drukulator_cart", [])),
     order: loadJson("drukulator_order", {
-      name: "", email: "", phone: "", pickup: "Odbiór osobisty", notes: ""
+      name: "", email: "", phone: "", pickup: "Odbiór osobisty", notes: "", fileMode: "now"
     }),
     promo: normalizePromo(loadJson("drukulator_promo", null)),
     caseConfig: sanitizeCaseConfig(DEFAULT_CASE_CONFIG),
@@ -3387,6 +3387,7 @@
         try {
           validateOrderFiles([...orderFiles, ...newFiles]);
           orderFiles = [...orderFiles, ...newFiles];
+          if (newFiles.length && state.order.fileMode === "later") state.order.fileMode = "now";   // 0.26.53: plik z generatora ma pojechać z zamówieniem
         } catch (error) {
           window.alert(error.message || String(error));
           return;
@@ -7278,6 +7279,7 @@
           <div class="cart-total"><span id="cartFinalTotalLabel">${orderTotalLabel()}</span><strong id="cartFinalTotal">${money(totals.total)} zł</strong></div>
           ${state.cart.some(item => item.meta?.requiresManualPrice) ? `<p class="d24-manual-cart-note">Niektóre produkty wymagają osobnego ustalenia ceny. Powyższa kwota nie obejmuje ich kosztu.</p>` : ""}
           <div class="d24-cart-total-hint">To nie jest zakup. Realizacja rozpocznie się dopiero po potwierdzeniu ceny i terminu przez drukarnię oraz Twojej akceptacji.</div>
+          <div class="d24-cart-total-hint d24-cart-file-hint">Nie musisz dodawać pliku teraz. Każdy plik bezpłatnie sprawdzimy przed drukiem.</div>
           <section class="quote-share-card">
             <div class="quote-share-card__head"><div><span class="cart-kicker">Zapisz na później</span><h3>Udostępnij to zamówienie</h3></div><span class="quote-share-card__icon" aria-hidden="true">↗</span></div>
             <p>Utwórz prywatny link do tej konfiguracji. Link nie zawiera danych kontaktowych ani załączników.</p>
@@ -7289,8 +7291,8 @@
       </div>
       ${totals.limitTotal > MAX_ORDER_TOTAL ? alertBox(`Maksymalna wartość zamówienia przez kalkulator to ${money(MAX_ORDER_TOTAL)} zł brutto. ${LIMIT_CONTACT_TEXT}`, "warning") : ""}
       <div class="cart-order-zone">
-        <div class="cart-order-zone__intro"><span class="cart-kicker">OSTATNI KROK</span><h3>Wyślij zamówienie</h3><p>Podaj dane kontaktowe, opcjonalnie dodaj pliki i prześlij zamówienie do Druk24.</p>
-          <div class="d24-checkout-steps" aria-label="Etapy przesyłania zamówienia"><span><b>1</b> Kontakt i dostawa</span><span><b>2</b> Pliki i szczegóły (nieobowiązkowe)</span><span><b>3</b> Wyślij zamówienie</span></div>
+        <div class="cart-order-zone__intro"><span class="cart-kicker">OSTATNI KROK</span><h3>Wyślij zamówienie</h3><p>Podaj dane kontaktowe i prześlij zamówienie do Druk24. Plik możesz dodać teraz albo dosłać później, a każdy plik bezpłatnie sprawdzimy przed drukiem.</p>
+          <div class="d24-checkout-steps" aria-label="Etapy przesyłania zamówienia"><span><b>1</b> Kontakt i dostawa</span><span><b>2</b> Plik do druku (teraz lub później)</span><span><b>3</b> Wyślij zamówienie</span></div>
         </div>
         ${renderOrderFormHtml(totals)}
       </div>
@@ -7308,6 +7310,7 @@
     });
     ["orderName","orderEmail","orderPhone","orderNotes","orderDeliveryAddress"].forEach(id => document.getElementById(id).addEventListener("input", updateOrderText));
     document.getElementById("orderPickup").addEventListener("change", updateOrderText);
+    cartPanel.querySelectorAll('input[name="orderFileMode"]').forEach(radio => radio.addEventListener("change", () => { updateOrderText(); if (currentFileMode() === "now") renderOrderFileList(); }));
     document.getElementById("copySubject").addEventListener("click", () => copyText(document.getElementById("orderSubject").value));
     document.getElementById("copyOrder").addEventListener("click", () => copyText(document.getElementById("orderText").value));
     document.getElementById("sendOrder").addEventListener("click", sendOrderEmail);
@@ -7635,6 +7638,7 @@
   }
 
   function renderOrderFormHtml(totals) {
+    const fileMode = state.order.fileMode === "later" ? "later" : "now";
     return `<section class="order-card">
       <div class="order-card__head"><span class="order-step-badge">1</span><div><h3>Kontakt i dostawa</h3><p>Podaj kontakt, żebyśmy mogli potwierdzić termin, dostępność i realizację.</p></div></div>
       <div class="order-form-grid">
@@ -7645,22 +7649,40 @@
         <div class="field d24-shipping-address" id="orderDeliveryAddressField" ${state.order.pickup === "Dostawa na terenie Szczecina" ? "" : "hidden"}><label>Adres dostawy w Szczecinie *</label><input id="orderDeliveryAddress" maxlength="220" value="${esc(state.order.deliveryAddress || "")}" placeholder="Ulica, numer budynku/lokalu, Szczecin" autocomplete="street-address"></div>
       </div>
       <div class="d24-delivery-note" role="note"><strong id="orderDeliveryCost">${esc(orderDeliveryLabel(totals.afterDiscount))}</strong><small>Dostawa na terenie Szczecina: 20 zł, bezpłatnie przy wartości produktów od 300 zł. Wysyłka kurierska możliwa po uzgodnieniu kosztów z drukarnią.</small></div>
-      <div class="order-section">
-        <div class="order-section__title"><span class="order-step-badge">2</span><div><strong>Pliki i szczegóły (nieobowiązkowe)</strong><small>Możesz dodać projekt, ale nie jest to wymagane do przesłania zamówienia.</small></div></div>
-        <div class="field"><label>Uwagi</label><textarea id="orderNotes" maxlength="3000" placeholder="Termin, sposób pakowania, dodatkowe informacje...">${esc(state.order.notes)}</textarea></div>
-        <div class="field"><label>Załączniki</label>
-          <div class="d24-file-dropzone" id="orderFileDropZone">
-            <label class="order-files-input"><input id="orderFiles" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,.svg,.ai,.eps,.psd,.cdr,.zip">
-              <span class="order-files-input__icon" aria-hidden="true">↑</span><strong>Wybierz pliki lub przeciągnij je tutaj</strong><small>PDF, JPG, PNG, WebP, TIFF, AI, CDR, PSD, EPS, SVG lub ZIP. Możesz wybrać kilka plików jednocześnie.</small>
-            </label>
+      <div class="order-section" id="orderFileSection">
+        <div class="order-section__title"><span class="order-step-badge">2</span><div><strong>Plik do druku</strong><small>Plik nie jest potrzebny do złożenia zamówienia. Możesz dodać go teraz albo dosłać później.</small></div></div>
+        <div class="d24-verify-note" role="note"><span class="d24-verify-note__icon" aria-hidden="true">✓</span><div><strong>Bezpłatnie sprawdzimy Twój plik przed drukiem</strong><p>Sprawdzimy go pod kątem druku (m.in. format, rozdzielczość i spady) i damy znać, jeśli coś wymaga poprawki, zanim zaczniemy drukować.</p></div></div>
+        <fieldset class="d24-file-modes">
+          <legend>Kiedy przekażesz plik?</legend>
+          <label class="d24-file-mode${fileMode === "now" ? " is-selected" : ""}"><input type="radio" name="orderFileMode" value="now"${fileMode === "now" ? " checked" : ""}><span class="d24-file-mode__body"><strong>Dodam plik teraz</strong><small>Wybierz plik poniżej. Sprawdzimy go bezpłatnie przed drukiem.</small></span></label>
+          <label class="d24-file-mode${fileMode === "later" ? " is-selected" : ""}"><input type="radio" name="orderFileMode" value="later"${fileMode === "later" ? " checked" : ""}><span class="d24-file-mode__body"><strong>Zamów teraz, plik doślę później</strong><small>Wyślij zamówienie bez pliku, a plik prześlij później e-mailem.</small></span></label>
+        </fieldset>
+        <div id="orderFileNow"${fileMode === "now" ? "" : " hidden"}>
+          <div class="field"><label>Załączniki</label>
+            <div class="d24-file-dropzone" id="orderFileDropZone">
+              <label class="order-files-input"><input id="orderFiles" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,.svg,.ai,.eps,.psd,.cdr,.zip">
+                <span class="order-files-input__icon" aria-hidden="true">↑</span><strong>Wybierz pliki lub przeciągnij je tutaj</strong><small>PDF, JPG, PNG, WebP, TIFF, AI, CDR, PSD, EPS, SVG lub ZIP. Możesz wybrać kilka plików jednocześnie.</small>
+              </label>
+            </div>
+            <p class="d24-file-disclaimer">Limit: 5 plików, łącznie do 50 MB. Miniatury i kontrola zdjęć działają lokalnie — wysyłka nastąpi dopiero po kliknięciu „Wyślij zamówienie”.</p>
+            <div class="d24-file-meter" id="d24FileMeter" aria-label="Wykorzystanie limitu załączników">
+              <div class="d24-file-meter-text"><strong data-file-count>0 / 5 plików</strong><span data-file-usage>0 KB / 50 MB</span></div>
+              <div class="d24-file-meter-track"><span data-file-bar></span></div>
+            </div>
+            <div id="orderFileList" class="order-file-list" aria-live="polite"></div>
           </div>
-          <p class="d24-file-disclaimer">Limit: 5 plików, łącznie do 50 MB. Miniatury i kontrola zdjęć działają lokalnie — wysyłka nastąpi dopiero po kliknięciu „Wyślij zamówienie”.</p>
-          <div class="d24-file-meter" id="d24FileMeter" aria-label="Wykorzystanie limitu załączników">
-            <div class="d24-file-meter-text"><strong data-file-count>0 / 5 plików</strong><span data-file-usage>0 KB / 50 MB</span></div>
-            <div class="d24-file-meter-track"><span data-file-bar></span></div>
-          </div>
-          <div id="orderFileList" class="order-file-list" aria-live="polite"></div>
         </div>
+        <div id="orderFileLater" class="d24-file-later" role="note"${fileMode === "later" ? "" : " hidden"}>
+          <strong>Jak dosłać plik?</strong>
+          <ol>
+            <li>Po wysłaniu zamówienia dostaniesz e-mail z numerem zgłoszenia.</li>
+            <li>Odpowiedz na ten e-mail, dołączając plik, i podaj numer zamówienia.</li>
+            <li>Sprawdzimy plik bezpłatnie i damy znać, czy jest gotowy do druku. Produkcję zaczniemy po otrzymaniu pliku.</li>
+          </ol>
+          <p>Plik możesz też wysłać na adres: <a href="mailto:${CONTACT_EMAIL}" data-no-translate>${CONTACT_EMAIL}</a></p>
+          <p class="d24-file-later__unsent" id="orderFileUnsent" hidden>Dodane wcześniej pliki nie zostaną wysłane z tym zamówieniem. Wybierz „Dodam plik teraz”, jeśli chcesz je wysłać.</p>
+        </div>
+        <div class="field"><label>Uwagi</label><textarea id="orderNotes" maxlength="3000" placeholder="Termin, sposób pakowania, dodatkowe informacje...">${esc(state.order.notes)}</textarea></div>
       </div>
       <div class="order-honeypot" aria-hidden="true"><label>Strona internetowa<input id="orderWebsite" type="text" tabindex="-1" autocomplete="off"></label></div>
       <div class="order-section order-section--submit">
@@ -7678,8 +7700,28 @@
     </section>`;
   }
 
+  // 0.26.53: „Dodam plik teraz” / „Zamów teraz, plik doślę później”. Wybór „później” oznacza, że zamówienie jedzie bez plików.
+  function currentFileMode() {
+    const checked = document.querySelector('input[name="orderFileMode"]:checked');
+    if (checked) return checked.value === "later" ? "later" : "now";
+    return state.order.fileMode === "later" ? "later" : "now";
+  }
+  function filesToSend() {
+    return currentFileMode() === "later" ? [] : orderFiles;
+  }
+  function applyFileModeUi() {
+    const later = currentFileMode() === "later";
+    const now = document.getElementById("orderFileNow");
+    const info = document.getElementById("orderFileLater");
+    const unsent = document.getElementById("orderFileUnsent");
+    if (now) now.hidden = later;
+    if (info) info.hidden = !later;
+    if (unsent) unsent.hidden = !(later && orderFiles.length);
+    document.querySelectorAll(".d24-file-mode").forEach(label => label.classList.toggle("is-selected", Boolean(label.querySelector("input")?.checked)));
+  }
+
   function updateOrderText() {
-    state.order = { name: value("orderName"), email: value("orderEmail"), phone: value("orderPhone"), pickup: value("orderPickup"), deliveryAddress: value("orderDeliveryAddress"), notes: value("orderNotes") };
+    state.order = { name: value("orderName"), email: value("orderEmail"), phone: value("orderPhone"), pickup: value("orderPickup"), deliveryAddress: value("orderDeliveryAddress"), notes: value("orderNotes"), fileMode: currentFileMode() };
     saveState();
     document.getElementById("orderSubject").value = "Zamówienie do potwierdzenia — Druk24";
     const totals = cartTotals();
@@ -7693,10 +7735,13 @@
     if (state.order.pickup === "Dostawa na terenie Szczecina") lines.push(`Adres dostawy: ${state.order.deliveryAddress}, Szczecin`);
     lines.push("Termin realizacji do potwierdzenia przez drukarnię.");
     if (state.order.notes.trim()) lines.push("", "Uwagi do zamówienia:", state.order.notes.trim());
-    if (orderFiles.length) lines.push("", "Załączniki:", ...orderFiles.map(file => `- ${file.name} (${formatFileSize(file.size)})`));
-    lines.push("", "Proszę o potwierdzenie ceny, terminu realizacji oraz sposobu przekazania plików.", "", "Pozdrawiam,", state.order.name || "");
+    const sendFiles = filesToSend();
+    if (sendFiles.length) lines.push("", "Załączniki:", ...sendFiles.map(file => `- ${file.name} (${formatFileSize(file.size)})`));
+    else lines.push("", "Plik do druku: dośle później.");
+    lines.push("", sendFiles.length ? "Proszę o potwierdzenie ceny i terminu realizacji oraz o bezpłatne sprawdzenie plików przed drukiem." : "Proszę o potwierdzenie ceny i terminu realizacji. Plik prześlę później, proszę o bezpłatne sprawdzenie go przed drukiem.", "", "Pozdrawiam,", state.order.name || "");
     document.getElementById("orderText").value = lines.join("\n").trimEnd();
     refreshCheckoutTotals();
+    applyFileModeUi();
     window.DrukulatorI18n?.refresh?.();
   }
 
@@ -7968,8 +8013,14 @@
       return;
     }
 
+    // 0.26.53: wybrano „dodam plik teraz”, ale nic nie dodano — to zamówienie bez pliku („doślę później”), pokazujemy to klientowi.
+    if (currentFileMode() === "now" && !orderFiles.length) {
+      const later = document.querySelector('input[name="orderFileMode"][value="later"]');
+      if (later) { later.checked = true; updateOrderText(); }
+    }
+    const sendFiles = filesToSend();
     try {
-      validateOrderFiles(orderFiles);
+      validateOrderFiles(sendFiles);
     } catch (error) {
       status.innerHTML = alertBox(error.message || String(error), "error");
       trackOrderError("files");
@@ -7979,7 +8030,7 @@
     const originalText = button.textContent;
     button.disabled = true;
     button.textContent = "Wysyłanie…";
-    status.innerHTML = alertBox(orderFiles.length ? "Przygotowanie załączników do wysyłki…" : "Wysyłanie zamówienia do drukarni…", "info");
+    status.innerHTML = alertBox(sendFiles.length ? "Przygotowanie załączników do wysyłki…" : "Wysyłanie zamówienia do drukarni…", "info");
 
     try {
       const payload = {
@@ -8004,10 +8055,10 @@
       };
       // 0.26.0: kod wysyłamy tylko wtedy, gdy realnie daje zniżkę; serwer i tak sprawdza go od nowa.
       if (sendTotals.discount > 0 && state.promo) payload.promoCode = state.promo.code;
-      if (orderFiles.length) {
+      if (sendFiles.length) {
         try {
           lastOrderUploadStats = null;
-          payload.uploadToken = await uploadOrderFilesInChunks(orderFiles, status);
+          payload.uploadToken = await uploadOrderFilesInChunks(sendFiles, status);
           if (lastOrderUploadStats) payload.uploadStats = lastOrderUploadStats;
         } catch (uploadError) {
           if (uploadError && typeof uploadError === "object") uploadError.orderErrorReason = "files";
@@ -8026,7 +8077,7 @@
       const confirmationText = result.confirmationSent
         ? " Potwierdzenie zostało wysłane również na podany adres e-mail."
         : " Zgłoszenie dotarło do Druk24, ale automatyczne potwierdzenie dla klienta nie zostało wysłane. Sprawdź poprawność adresu lub skontaktuj się z nami.";
-      status.innerHTML = `<div class="order-success-card ${result.confirmationSent ? "is-success" : "is-warning"}"><div class="order-success-card__icon">✓</div><div><strong>Zamówienie przesłano do potwierdzenia</strong><p>Numer zgłoszenia: <b>${esc(result.orderId)}</b>.</p><p>Drukarnia sprawdzi zgłoszenie i poda termin realizacji. Produkcja nie rozpoczęła się automatycznie.${esc(confirmationText)}</p>${result.promoCode ? `<p>Zastosowano kod rabatowy <b>${esc(result.promoCode)}</b>: −${money(result.promoDiscount)} zł.</p>` : ""}</div></div>`;
+      status.innerHTML = `<div class="order-success-card ${result.confirmationSent ? "is-success" : "is-warning"}"><div class="order-success-card__icon">✓</div><div><strong>Zamówienie przesłano do potwierdzenia</strong><p>Numer zgłoszenia: <b>${esc(result.orderId)}</b>.</p><p>Drukarnia sprawdzi zgłoszenie i poda termin realizacji. Produkcja nie rozpoczęła się automatycznie.${esc(confirmationText)}</p>${sendFiles.length ? "<p>Przesłane pliki bezpłatnie sprawdzimy przed drukiem.</p>" : "<p>Plik prześlij później: odpowiedz na e-mail z potwierdzeniem i podaj numer zgłoszenia. Bezpłatnie sprawdzimy go przed drukiem.</p>"}${result.promoCode ? `<p>Zastosowano kod rabatowy <b>${esc(result.promoCode)}</b>: −${money(result.promoDiscount)} zł.</p>` : ""}</div></div>`;
       showToast("Wysłano zamówienie do potwierdzenia");
     } catch (error) {
       if (error?.promoInvalid) {

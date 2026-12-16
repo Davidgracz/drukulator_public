@@ -40,5 +40,24 @@ assert html.index('Kod rabatowy')<html.index('Przy następnym zamówieniu')
 # --- 4) pusta stała wyłącza ramkę
 resp,mails=run('disabled'); html=mails['customer_confirmation']['message']
 assert 'DRUK10' not in html and 'Przy następnym zamówieniu' not in html and 'Zespół Druk24' in html
+# --- 5) 0.26.53: plik — bez pliku („doślę później”) i z plikiem
+resp,mails=run('plain')
+data=json.loads(subprocess.run(['php',str(root/'tests/order_mail_02612_harness.php'),str(root),'plain'],capture_output=True,text=True).stdout)
+office=mails['office_order']; cust=mails['customer_confirmation']; ctext=plain(cust['message'])
+assert office['subject'].endswith('(plik później)'),office['subject']
+assert 'BRAK PLIKU: klient dośle plik później' in office['message'] and 'Plik: klient dośle plik później' in office['message'],office['message'][:600]
+assert office['message'].index('BRAK PLIKU')<office['message'].index('Zamawiane produkty')
+assert 'Plik do druku możesz dosłać później' in ctext and 'bezpłatnie przed drukiem' in ctext and resp['orderId'] in ctext
+assert cust['message'].index('Plik do druku możesz dosłać później')<cust['message'].index('Dostawa:'),'ramka o pliku jest zaraz po statusie zamówienia'
+assert 'Dołączone pliki' not in cust['message']
+assert 'Plik: klient dośle plik później' in data['stored']['notes'] and 'Termin realizacji i technologia do potwierdzenia przez drukarnię.' in data['stored']['notes'],data['stored']['notes']
+resp,mails=run('files')
+data=json.loads(subprocess.run(['php',str(root/'tests/order_mail_02612_harness.php'),str(root),'files'],capture_output=True,text=True).stdout)
+office=mails['office_order']; cust=mails['customer_confirmation']; ctext=plain(cust['message'])
+assert not office['subject'].endswith('(plik później)') and 'BRAK PLIKU' not in office['message'] and 'PLIKI: 1 w załączniku' in office['message'],office['message'][:500]
+assert 'Załączone pliki:\n- projekt.pdf' in office['message']
+assert 'Plik do druku możesz dosłać później' not in ctext and 'Dołączone pliki' in ctext and 'projekt.pdf' in ctext and 'Pliki sprawdzimy bezpłatnie przed drukiem' in ctext,ctext[-800:]
+assert 'dośle plik później' not in data['stored']['notes'] and 'Plik: dołączono 1' in data['stored']['notes'],data['stored']['notes']
+assert cust['message'].count('<div')==cust['message'].count('</div>')
 lint=subprocess.run(['php','-l',str(root/'send-order.php')],capture_output=True,text=True); assert lint.returncode==0,lint.stdout+lint.stderr
 print('PASS order_mail_02612',flush=True)

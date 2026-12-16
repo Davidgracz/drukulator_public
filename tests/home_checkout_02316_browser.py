@@ -65,7 +65,7 @@ with sync_playwright() as p:
                 assert page.locator('#quoteDockTotalLabel').inner_text() == 'Razem brutto'
                 steps = page.locator('.d24-checkout-steps span').all_inner_texts()
                 assert [' '.join(x.split()) for x in steps] == [
-                    '1 Kontakt i dostawa', '2 Pliki i szczegóły (nieobowiązkowe)', '3 Wyślij zamówienie'], steps
+                    '1 Kontakt i dostawa', '2 Plik do druku (teraz lub później)', '3 Wyślij zamówienie'], steps
                 assert page.locator('.order-step-badge').all_inner_texts() == ['1','2','3']
                 assert page.locator('.cart-review-summary__note').count()==0
                 assert page.locator('#orderFinalTotalLabel').inner_text()=='Razem — brutto'
