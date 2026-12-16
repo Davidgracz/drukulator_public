@@ -7,7 +7,7 @@ if (!defined('ABSPATH')) { exit; }
 // 0.26.9: wersja 2.2 dodaje do tabeli sesji kolumny device (klasa urządzenia) i lang (język strony) — tylko ogólne kategorie, bez User-Agenta i IP.
 const D24_ANALYTICS_DB_VERSION = '2.3';
 const D24_ANALYTICS_PERIODS = array(1, 7, 14, 30, 90);
-const D24_ANALYTICS_SESSION_RETENTION_DAYS = 45;
+const D24_ANALYTICS_SESSION_RETENTION_DAYS = 90;   // 0.26.52: było 45; tyle, ile najdłuższy okres raportu
 const D24_ANALYTICS_TOTAL_RETENTION_DAYS = 180;
 
 function d24_analytics_session_table(): string {
@@ -346,7 +346,7 @@ function d24_analytics_dashboard(int $days = 7): array {
         'sources' => array(), 'pages' => array(), 'price_products' => array(), 'cart_products' => array(), 'ordered_products' => array(),
         'ordered_value_cents' => array(), 'devices' => array(), 'langs' => array(),
         'hours' => array_fill(0, 24, 0), 'weekday_hours' => array_fill(0, 7, array_fill(0, 24, 0)),
-        'segments' => array('source' => array(), 'device' => array(), 'lang' => array()), 'segment_window_days' => 0,
+        'segments' => array('source' => array(), 'device' => array(), 'lang' => array()), 'segment_window_days' => 0, 'session_retention_days' => D24_ANALYTICS_SESSION_RETENTION_DAYS,
         'previous' => array('totals' => array(), 'series' => array(), 'hours' => array_fill(0, 24, 0), 'start' => '', 'end' => ''),
         'search' => array('since' => '', 'terms' => array(), 'misses' => array()),
         'order_errors' => array(),
@@ -424,7 +424,7 @@ function d24_analytics_dashboard(int $days = 7): array {
         "SELECT COUNT(*) FROM {$sessionTable} WHERE cart_seen=1 AND order_seen=0 AND started_at >= %s AND started_at < %s AND last_seen < %s",
         $fromUtc, $toUtc, gmdate('Y-m-d H:i:s', time() - DAY_IN_SECONDS)
     ));
-    // 0.26.9: lejek sesji w podziale na źródło, urządzenie i język. Sesje są trzymane 45 dni, więc dla okresów dłuższych okno to 45 dni.
+    // 0.26.9: lejek sesji w podziale na źródło, urządzenie i język. Sesje są trzymane D24_ANALYTICS_SESSION_RETENTION_DAYS dni (od 0.26.52 równo z najdłuższym okresem raportu); gdyby okres był dłuższy, okno się skraca.
     $segmentWindow = min($days, D24_ANALYTICS_SESSION_RETENTION_DAYS);
     $segFromUtc = $today->modify('-' . ($segmentWindow - 1) . ' days')->setTimezone($utcZone)->format('Y-m-d H:i:s');
     $segments = array('source' => array(), 'device' => array(), 'lang' => array());
@@ -446,7 +446,7 @@ function d24_analytics_dashboard(int $days = 7): array {
         'price_products'=>$grouped['product_price'], 'order_errors'=>$grouped['order_error'],
         'cart_products'=>$grouped['product_cart'], 'ordered_products'=>$grouped['product_order'],
         'ordered_value_cents'=>$grouped['product_order_value'], 'devices'=>$grouped['device'], 'langs'=>$grouped['lang'],
-        'hours'=>$hours, 'weekday_hours'=>$weekdayHours, 'segments'=>$segments, 'segment_window_days'=>$segmentWindow,
+        'hours'=>$hours, 'weekday_hours'=>$weekdayHours, 'segments'=>$segments, 'segment_window_days'=>$segmentWindow, 'session_retention_days'=>D24_ANALYTICS_SESSION_RETENTION_DAYS,
         'previous'=>array('totals'=>$prevTotals, 'series'=>array_values($prevSeries), 'hours'=>$prevHours, 'start'=>$prevStart, 'end'=>$prevEnd),
         'search'=>d24_analytics_search_terms(),
         'abandoned'=>$abandoned, 'data_start'=>$start,'data_end'=>$end, 'generated_at'=>wp_date('c')));

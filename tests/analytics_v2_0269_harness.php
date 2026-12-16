@@ -127,7 +127,8 @@ eq($d['segments']['device']['unknown']['sessions'], 1, 'sesja z niedozwolonym ur
 eq($d['segments']['source']['search']['orders'], 1, 'lejek sesji: wyszukiwarka → zapytanie');
 eq($d['segments']['lang']['en']['cart'], 1, 'lejek sesji: angielski');
 eq($d['segment_window_days'], 7, 'okno lejka segmentów = okres');
-eq(d24_analytics_dashboard(90)['segment_window_days'], 45, 'sesje trzymane 45 dni → okno 45 dla okresu 90 dni');
+eq(d24_analytics_dashboard(90)['segment_window_days'], 90, 'sesje trzymane 90 dni → okno 90 dla okresu 90 dni');
+eq(D24_ANALYTICS_SESSION_RETENTION_DAYS, 90, 'sesje trzymane 90 dni'); eq($d['session_retention_days'], 90, 'raport podaje czas przechowywania sesji');
 // okresy
 foreach (array(1, 7, 14, 30, 90) as $p) { $x = d24_analytics_dashboard($p); eq($x['period_days'], $p, "okres $p dni dozwolony"); eq(count($x['series']), $p, "seria $p dni"); eq(count($x['previous']['series']), $p, "seria poprzedniego okresu $p dni"); }
 eq(d24_analytics_dashboard(5)['period_days'], 7, 'nieznany okres → 7 dni'); eq(d24_analytics_dashboard(365)['period_days'], 7, '365 dni nie jest dozwolone');
@@ -155,4 +156,14 @@ update_option('drukulator_analytics_v1', array('started_at' => '2026-01-02T10:00
 $s = d24_analytics_dashboard(7)['search'];
 eq($s['since'], '2026-01-02', 'od kiedy zbierane hasła'); eq($s['terms'], array('wizytówki' => 12, 'ulotki a5' => 7), 'hasła: bez e-maili i numerów, malejąco');
 eq($s['misses'], array('kubki' => 6, 'pocztówki' => 4), 'hasła bez wyników');
+
+// czyszczenie sesji: starsze niż 90 dni znikają, 60-dniowa zostaje (od 0.26.52; wcześniej granica wynosiła 45 dni)
+foreach (array('p60' => 60, 'p89' => 89, 'p100' => 100) as $k => $age) {
+    $wpdb->pdo->exec("INSERT INTO wp_drukulator_analytics_sessions (session_hash,started_at,last_seen,source,cart_seen) VALUES ('" . d24_h($k) . "','" . gmdate('Y-m-d H:i:s', time() - $age * 86400) . "','" . gmdate('Y-m-d H:i:s', time() - $age * 86400) . "','direct',0)");
+}
+unset($GLOBALS['d24_transients']['d24_analytics_prune_lock']);
+d24_analytics_prune();
+$left = array_map('strval', array_column($wpdb->pdo->query("SELECT session_hash FROM wp_drukulator_analytics_sessions")->fetchAll(PDO::FETCH_ASSOC), 'session_hash'));
+ok(in_array(d24_h('p60'), $left, true) && in_array(d24_h('p89'), $left, true), 'sesje 60 i 89 dni zostają po czyszczeniu');
+ok(!in_array(d24_h('p100'), $left, true), 'sesja 100-dniowa jest usuwana');
 echo "OK fresh\n";
