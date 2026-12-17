@@ -4,7 +4,7 @@ Kalkulator cen druku online dla Druk24 Szczecin: wizytówki, ulotki, plakaty, ba
 obrazy na płótnie, odzież z nadrukiem i inne. Aplikacja działa w przeglądarce (czysty HTML/CSS/JS; jedyny krok budowania to podstrony produktów, niżej)
 i jest osadzona w WordPressie pod adresem `/online/`; zamówienia, wgrywanie plików i panel pracowników obsługują pliki PHP.
 
-**Bieżąca wersja: 0.26.53v** — zobacz `CHANGELOG_0.26.53v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
+**Bieżąca wersja: 0.26.54v** — zobacz `CHANGELOG_0.26.54v.md` (każde wydanie ma własny plik `CHANGELOG_*.md`).
 
 ## Struktura
 
@@ -19,6 +19,7 @@ i jest osadzona w WordPressie pod adresem `/online/`; zamówienia, wgrywanie pli
 | `js/*.js` | Nakładki: formularze, podgląd produktu, podgląd 3D wizytówek (`card-3d-preview.js`), generator banerów (`banner-gen-*.js`, `banner-generator.js`), odzież Malfini, konfigurator, tłumaczenia (`i18n.js`) |
 | `data/prices.json` | **Cennik** — źródło wszystkich cen i progów rabatowych |
 | `data/search-terms.json`, `data/case-items.json` | Słownik wyszukiwarki, przykłady |
+| `data/home-promos.json` | **Banery promocyjne na stronie głównej** (kody DRUK10 i drugi baner „W tym tygodniu”) — co tydzień podmieniasz tylko drugi baner; opis w `CHANGELOG_0.26.54v.md`. Plik leży na serwerze w `data/` i nie jest nadpisywany przez kolejne paczki |
 | `assets/` | Style, grafiki, instrukcje zdjęć produktów |
 | `produkcja/` | **Druk24 Produkcja** — tablica zleceń drukarni (numery, alarmy, godziny otwarcia i dni wolne w terminach, import z kartki, miniatury zleceń); opis w `PRODUKCJA.md` |
 | `wizualki/`, `wizualka.php`, `wizualki-lib.php` | **Druk24 Wizualki** — wizualizacje koszulek dla klientów z wysyłką mailem i akceptacją online, powiązane ze zleceniami z Produkcji (grafiki ze zlecenia, przejścia w obie strony), z możliwością wysłania kilku obrazów jednym mailem i jedną odpowiedzią klienta; opis w `WIZUALKI.md` |

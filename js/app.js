@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.53v";
+  const VERSION = "0.26.54v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -2441,10 +2441,11 @@
 
   async function boot() {
     try {
-      const [priceResponse, searchResponse, caseResponse] = await Promise.all([
+      const [priceResponse, searchResponse, caseResponse, promoResponse] = await Promise.all([
         fetch("data/prices.json", { cache: "no-store" }),
         fetch("data/search-terms.json", { cache: "no-store" }).catch(() => null),
-        fetch("data/case-items.json", { cache: "no-store" }).catch(() => null)
+        fetch("data/case-items.json", { cache: "no-store" }).catch(() => null),
+        fetch("data/home-promos.json", { cache: "no-store" }).catch(() => null)
       ]);
 
       if (!priceResponse.ok) throw new Error(`Błąd pobierania cennika: HTTP ${priceResponse.status}`);
@@ -2466,6 +2467,12 @@
         } catch (error) {
           console.warn("Nie udało się wczytać data/case-items.json. Używam konfiguracji domyślnej.", error);
         }
+      }
+
+      // 0.26.54v: banery promocyjne na stronie głównej (data/home-promos.json); brak pliku = ustawienia domyślne.
+      if (promoResponse && promoResponse.ok) {
+        try { homePromoConfig = normalizeHomePromos(await promoResponse.json()); }
+        catch (error) { console.warn("Nie udało się wczytać data/home-promos.json. Używam banerów domyślnych.", error); }
       }
 
       const sharedQuoteLoaded = await loadSharedQuoteFromUrl();
@@ -4021,6 +4028,92 @@
     if (state.page === "Oferta") renderOffer();
   });
 
+  // 0.26.54v: banery promocyjne po prawej stronie strony głównej. Treść bierzemy z data/home-promos.json
+  // (zmiana drugiego banera co tydzień = podmiana tego pliku); bez pliku działają ustawienia domyślne poniżej.
+  const HOME_PROMO_DEFAULTS = {
+    note: "* Promocje nie łączą się ze sobą — w koszyku działa jeden kod rabatowy.",
+    banners: [
+      { id: "online", kicker: "Online zawsze taniej", offer: "10% rabatu", scope: "na wszystko", code: "DRUK10" },
+      { id: "week", kicker: "W tym tygodniu", offer: "20% rabatu", scope: "na wizytówki", code: "WIZYT20" }
+    ]
+  };
+  let homePromoConfig = normalizeHomePromos(HOME_PROMO_DEFAULTS);
+
+  function normalizeHomePromos(raw) {
+    const text = (value, max) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+    const day = value => (/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? "").trim()) ? String(value).trim() : "");
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const source = raw && typeof raw === "object" ? raw : {};
+    // brak listy „banners” w pliku = ustawienia domyślne; pusta lista [] = świadomie bez banerów
+    const banners = (Array.isArray(source.banners) ? source.banners : HOME_PROMO_DEFAULTS.banners).slice(0, 3).map((item, index) => {
+      const code = text(item?.code, 32).toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      return {
+        id: text(item?.id, 40).replace(/[^a-z0-9_-]/gi, "") || `promo${index + 1}`,
+        kicker: text(item?.kicker, 60),
+        offer: text(item?.offer, 40),
+        scope: text(item?.scope, 60),
+        code,
+        from: day(item?.from),
+        until: day(item?.until)
+      };
+    }).filter(item => item.offer && item.code && (!item.from || item.from <= today) && (!item.until || item.until >= today));
+    const note = text(source.note, 160);
+    return { note: banners.length ? (note || HOME_PROMO_DEFAULTS.note) : "", banners };
+  }
+
+  function homePromosHtml() {
+    const { banners, note } = homePromoConfig;
+    if (!banners.length) return "";
+    return `<aside class="home-promos" aria-label="Promocje i kody rabatowe">
+          ${banners.map((banner, index) => {
+            const [value, ...rest] = banner.offer.split(" ");
+            return `<article class="home-promo home-promo--${index === 0 ? "primary" : "secondary"}" data-promo-id="${esc(banner.id)}">
+            ${banner.kicker ? `<span class="home-promo__kicker">${esc(banner.kicker)}</span>` : ""}
+            <p class="home-promo__offer"><strong>${esc(value)}</strong>${rest.length ? ` <span>${esc(rest.join(" "))}</span>` : ""}</p>
+            ${banner.scope ? `<p class="home-promo__scope">${esc(banner.scope)}</p>` : ""}
+            <div class="home-promo__code-row">
+              <span class="home-promo__only">Tylko z kodem*</span>
+              <button type="button" class="home-promo__code" data-copy-promo="${esc(banner.code)}"><span class="home-promo__code-text">${esc(banner.code)}</span><span class="home-promo__code-action">Kopiuj kod</span></button>
+            </div>
+          </article>`;
+          }).join("")}
+          <p class="home-promos__note">${esc(note)}</p>
+          <span class="visually-hidden" role="status" aria-live="polite" data-promo-status></span>
+        </aside>`;
+  }
+
+  async function copyPromoCode(button) {
+    const code = button.dataset.copyPromo || "";
+    if (!code) return;
+    let copied = false;
+    try { await navigator.clipboard.writeText(code); copied = true; } catch { /* używamy kopiowania awaryjnego */ }
+    if (!copied) {
+      const temp = document.createElement("textarea");
+      temp.value = code; temp.setAttribute("readonly", ""); temp.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(temp); temp.select();
+      try { copied = document.execCommand("copy"); } catch { copied = false; }
+      temp.remove();
+    }
+    const action = button.querySelector(".home-promo__code-action");
+    const status = button.closest(".home-promos")?.querySelector("[data-promo-status]");
+    if (!action) return;
+    // Teksty zostają po polsku — tłumaczenie na EN robi obserwator w i18n.js.
+    clearTimeout(button.copyTimer);
+    action.textContent = copied ? "✓ Skopiowano" : "Zaznacz i skopiuj kod";
+    button.classList.toggle("is-copied", copied);
+    if (status) status.textContent = copied ? `Skopiowano kod ${code}` : "";
+    button.copyTimer = setTimeout(() => {
+      action.textContent = "Kopiuj kod";
+      button.classList.remove("is-copied");
+      if (status) status.textContent = "";
+    }, 2200);
+  }
+  document.addEventListener("click", event => {
+    const button = event.target instanceof Element ? event.target.closest("[data-copy-promo]") : null;
+    if (button) copyPromoCode(button);
+  });
+
   function renderHome() {
     const iconSvg = body => `<svg viewBox="0 0 24 24" class="home-product-tile__icon-svg" aria-hidden="true" focusable="false">${body}</svg>`;
     const tileIcons = {
@@ -4102,7 +4195,7 @@
       </div>`;
 
     content.innerHTML = `
-      <section class="home-conversion-hero">
+      <section class="home-conversion-hero${homePromoConfig.banners.length ? "" : " home-conversion-hero--solo"}">
         <div class="home-conversion-hero__main">
           <span class="home-hero__badge">ZAMÓWIENIA ONLINE</span>
           <h1>Zamów druk<br><em>szybko i wygodnie</em></h1>
@@ -4115,15 +4208,7 @@
           <p class="home-search-hint">Wyszukaj produkt po nazwie. Jeśli nie znasz parametrów, skorzystaj z asystenta na dole strony.</p>
           ${contactLinks("home-contact--hero")}
         </div>
-        <aside class="home-simple-steps">
-          <span class="home-simple-steps__label">To naprawdę proste</span>
-          <ol>
-            <li><b>1</b><div><strong>Wybierz produkt</strong><span>albo wpisz go w wyszukiwarkę</span></div></li>
-            <li><b>2</b><div><strong>Albo wpisz wszystko jednym zdaniem</strong><span>np. „200 ulotek A5”</span></div></li>
-            <li><b>3</b><div><strong>Zobacz cenę</strong><span>i dopiero wtedy zdecyduj, co dalej</span></div></li>
-          </ol>
-          <div class="home-no-risk"><strong>Wymaga potwierdzenia drukarni.</strong><span>Przesłanie zamówienia nie jest zakupem ani rozpoczęciem produkcji. Drukarnia potwierdzi cenę i termin realizacji.</span></div>
-        </aside>
+        ${homePromosHtml()}
       </section>
 
       ${contactLinks("home-contact--mobile")}
@@ -7651,11 +7736,10 @@
       <div class="d24-delivery-note" role="note"><strong id="orderDeliveryCost">${esc(orderDeliveryLabel(totals.afterDiscount))}</strong><small>Dostawa na terenie Szczecina: 20 zł, bezpłatnie przy wartości produktów od 300 zł. Wysyłka kurierska możliwa po uzgodnieniu kosztów z drukarnią.</small></div>
       <div class="order-section" id="orderFileSection">
         <div class="order-section__title"><span class="order-step-badge">2</span><div><strong>Plik do druku</strong><small>Plik nie jest potrzebny do złożenia zamówienia. Możesz dodać go teraz albo dosłać później.</small></div></div>
-        <div class="d24-verify-note" role="note"><span class="d24-verify-note__icon" aria-hidden="true">✓</span><div><strong>Bezpłatnie sprawdzimy Twój plik przed drukiem</strong><p>Sprawdzimy go pod kątem druku (m.in. format, rozdzielczość i spady) i damy znać, jeśli coś wymaga poprawki, zanim zaczniemy drukować.</p></div></div>
         <fieldset class="d24-file-modes">
-          <legend>Kiedy przekażesz plik?</legend>
-          <label class="d24-file-mode${fileMode === "now" ? " is-selected" : ""}"><input type="radio" name="orderFileMode" value="now"${fileMode === "now" ? " checked" : ""}><span class="d24-file-mode__body"><strong>Dodam plik teraz</strong><small>Wybierz plik poniżej. Sprawdzimy go bezpłatnie przed drukiem.</small></span></label>
-          <label class="d24-file-mode${fileMode === "later" ? " is-selected" : ""}"><input type="radio" name="orderFileMode" value="later"${fileMode === "later" ? " checked" : ""}><span class="d24-file-mode__body"><strong>Zamów teraz, plik doślę później</strong><small>Wyślij zamówienie bez pliku, a plik prześlij później e-mailem.</small></span></label>
+          <legend class="visually-hidden">Kiedy przekażesz plik?</legend>
+          <label class="d24-file-mode${fileMode === "now" ? " is-selected" : ""}"><input type="radio" name="orderFileMode" value="now"${fileMode === "now" ? " checked" : ""}><span class="d24-file-mode__body"><strong>Dodaj plik teraz</strong><small>Sprawdzimy go bezpłatnie przed drukiem.</small></span></label>
+          <label class="d24-file-mode${fileMode === "later" ? " is-selected" : ""}"><input type="radio" name="orderFileMode" value="later"${fileMode === "later" ? " checked" : ""}><span class="d24-file-mode__body"><strong>Zamów teraz, pliki doślesz później</strong><small>Plik wyślesz e-mailem po złożeniu zamówienia.</small></span></label>
         </fieldset>
         <div id="orderFileNow"${fileMode === "now" ? "" : " hidden"}>
           <div class="field"><label>Załączniki</label>
@@ -7672,16 +7756,7 @@
             <div id="orderFileList" class="order-file-list" aria-live="polite"></div>
           </div>
         </div>
-        <div id="orderFileLater" class="d24-file-later" role="note"${fileMode === "later" ? "" : " hidden"}>
-          <strong>Jak dosłać plik?</strong>
-          <ol>
-            <li>Po wysłaniu zamówienia dostaniesz e-mail z numerem zgłoszenia.</li>
-            <li>Odpowiedz na ten e-mail, dołączając plik, i podaj numer zamówienia.</li>
-            <li>Sprawdzimy plik bezpłatnie i damy znać, czy jest gotowy do druku. Produkcję zaczniemy po otrzymaniu pliku.</li>
-          </ol>
-          <p>Plik możesz też wysłać na adres: <a href="mailto:${CONTACT_EMAIL}" data-no-translate>${CONTACT_EMAIL}</a></p>
-          <p class="d24-file-later__unsent" id="orderFileUnsent" hidden>Dodane wcześniej pliki nie zostaną wysłane z tym zamówieniem. Wybierz „Dodam plik teraz”, jeśli chcesz je wysłać.</p>
-        </div>
+        <p class="d24-file-later__unsent" id="orderFileUnsent" hidden>Dodane wcześniej pliki nie zostaną wysłane z tym zamówieniem. Wybierz „Dodaj plik teraz”, jeśli chcesz je wysłać.</p>
         <div class="field"><label>Uwagi</label><textarea id="orderNotes" maxlength="3000" placeholder="Termin, sposób pakowania, dodatkowe informacje...">${esc(state.order.notes)}</textarea></div>
       </div>
       <div class="order-honeypot" aria-hidden="true"><label>Strona internetowa<input id="orderWebsite" type="text" tabindex="-1" autocomplete="off"></label></div>
@@ -7700,7 +7775,7 @@
     </section>`;
   }
 
-  // 0.26.53: „Dodam plik teraz” / „Zamów teraz, plik doślę później”. Wybór „później” oznacza, że zamówienie jedzie bez plików.
+  // 0.26.53/54: „Dodaj plik teraz” / „Zamów teraz, pliki doślesz później”. Wybór „później” oznacza, że zamówienie jedzie bez plików.
   function currentFileMode() {
     const checked = document.querySelector('input[name="orderFileMode"]:checked');
     if (checked) return checked.value === "later" ? "later" : "now";
@@ -7712,10 +7787,8 @@
   function applyFileModeUi() {
     const later = currentFileMode() === "later";
     const now = document.getElementById("orderFileNow");
-    const info = document.getElementById("orderFileLater");
     const unsent = document.getElementById("orderFileUnsent");
     if (now) now.hidden = later;
-    if (info) info.hidden = !later;
     if (unsent) unsent.hidden = !(later && orderFiles.length);
     document.querySelectorAll(".d24-file-mode").forEach(label => label.classList.toggle("is-selected", Boolean(label.querySelector("input")?.checked)));
   }
@@ -8013,7 +8086,7 @@
       return;
     }
 
-    // 0.26.53: wybrano „dodam plik teraz”, ale nic nie dodano — to zamówienie bez pliku („doślę później”), pokazujemy to klientowi.
+    // 0.26.53: wybrano „Dodaj plik teraz”, ale nic nie dodano — to zamówienie bez pliku („doślę później”), pokazujemy to klientowi.
     if (currentFileMode() === "now" && !orderFiles.length) {
       const later = document.querySelector('input[name="orderFileMode"][value="later"]');
       if (later) { later.checked = true; updateOrderText(); }
@@ -8078,6 +8151,8 @@
         ? " Potwierdzenie zostało wysłane również na podany adres e-mail."
         : " Zgłoszenie dotarło do Druk24, ale automatyczne potwierdzenie dla klienta nie zostało wysłane. Sprawdź poprawność adresu lub skontaktuj się z nami.";
       status.innerHTML = `<div class="order-success-card ${result.confirmationSent ? "is-success" : "is-warning"}"><div class="order-success-card__icon">✓</div><div><strong>Zamówienie przesłano do potwierdzenia</strong><p>Numer zgłoszenia: <b>${esc(result.orderId)}</b>.</p><p>Drukarnia sprawdzi zgłoszenie i poda termin realizacji. Produkcja nie rozpoczęła się automatycznie.${esc(confirmationText)}</p>${sendFiles.length ? "<p>Przesłane pliki bezpłatnie sprawdzimy przed drukiem.</p>" : "<p>Plik prześlij później: odpowiedz na e-mail z potwierdzeniem i podaj numer zgłoszenia. Bezpłatnie sprawdzimy go przed drukiem.</p>"}${result.promoCode ? `<p>Zastosowano kod rabatowy <b>${esc(result.promoCode)}</b>: −${money(result.promoDiscount)} zł.</p>` : ""}</div></div>`;
+      // 0.26.54: po wysłaniu zamówienia znika wybór pliku i dodawanie załączników (instrukcja dosłania jest w karcie poniżej i w e-mailu).
+      document.getElementById("orderFileSection")?.classList.add("is-file-sent");
       showToast("Wysłano zamówienie do potwierdzenia");
     } catch (error) {
       if (error?.promoInvalid) {

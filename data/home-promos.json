@@ -1,0 +1,8 @@
+{
+  "_jak_zmienic": "Banery na stronie głównej. Co tydzień zmieniasz tylko drugi baner: kicker (np. W tym tygodniu), offer (np. 20% rabatu), scope (np. na wizytówki) i code. Kod musi istnieć w panelu pracowniczym (Kody rabatowe). Opcjonalnie: from i until (RRRR-MM-DD) włączają i wyłączają baner automatycznie. Lista banners: [] chowa wszystkie banery.",
+  "note": "* Promocje nie łączą się ze sobą — w koszyku działa jeden kod rabatowy.",
+  "banners": [
+    { "id": "online", "kicker": "Online zawsze taniej", "offer": "10% rabatu", "scope": "na wszystko", "code": "DRUK10" },
+    { "id": "week", "kicker": "W tym tygodniu", "offer": "20% rabatu", "scope": "na wizytówki", "code": "WIZYT20" }
+  ]
+}

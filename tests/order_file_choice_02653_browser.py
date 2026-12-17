@@ -1,5 +1,6 @@
-"""0.26.53: koszyk — informacja o bezpłatnej weryfikacji pliku przed drukiem oraz wybór „dodam plik teraz” / „plik doślę później”.
-Sprawdza treści, przełączanie, zapamiętanie wyboru, to, co jedzie do serwera (bez plików przy „później”), wersję angielską i telefon."""
+"""0.26.53/54: koszyk — wybór „Dodaj plik teraz” / „Zamów teraz, pliki doślesz później” (uproszczony w 0.26.54: bez niebieskiego baneru
+i bez ramki „Jak dosłać plik?”). Sprawdza treści, przełączanie, zapamiętanie wyboru, to, co jedzie do serwera (bez plików przy „później”),
+znikanie załączników po wysłaniu, wersję angielską i telefon."""
 import json
 import os
 import re
@@ -75,9 +76,8 @@ with sync_playwright() as p:
 
     # ---------- komputer: treści i przełączanie ----------
     page, errors = open_cart(browser)
-    note = page.locator('.d24-verify-note')
-    check(note.is_visible() and 'Bezpłatnie sprawdzimy Twój plik przed drukiem' in note.inner_text(), 'ramka o bezpłatnej weryfikacji widoczna w kroku 2')
-    check('damy znać, jeśli coś wymaga poprawki' in note.inner_text(), 'ramka mówi, że damy znać o poprawkach')
+    check(page.locator('.d24-verify-note').count() == 0 and 'Bezpłatnie sprawdzimy Twój plik przed drukiem' not in page.locator('#orderFileSection').inner_text(), 'brak niebieskiego baneru o bezpłatnej weryfikacji w kroku 2')
+    check(page.locator('#orderFileLater').count() == 0 and 'Jak dosłać plik' not in page.locator('#orderFileSection').inner_text(), 'brak ramki „Jak dosłać plik?”')
     hint = page.locator('.d24-cart-file-hint')
     check(hint.is_visible() and 'Nie musisz dodawać pliku teraz' in hint.inner_text() and 'bezpłatnie sprawdzimy przed drukiem' in hint.inner_text(), 'podpowiedź w podsumowaniu koszyka')
     check('Plik nie jest potrzebny do złożenia zamówienia' in page.locator('#orderFileSection .order-section__title').inner_text(), 'nagłówek kroku: plik nie jest potrzebny do złożenia zamówienia')
@@ -85,19 +85,17 @@ with sync_playwright() as p:
     check(steps == ['1 Kontakt i dostawa', '2 Plik do druku (teraz lub później)', '3 Wyślij zamówienie'], f'kroki: {steps}')
     check('każdy plik bezpłatnie sprawdzimy przed drukiem' in page.locator('.cart-order-zone__intro p').inner_text(), 'wstęp do ostatniego kroku')
     radios = page.locator('input[name="orderFileMode"]')
-    check(radios.count() == 2 and page.locator('input[name="orderFileMode"]:checked').get_attribute('value') == 'now', 'dwa wybory, domyślnie „dodam plik teraz”')
+    check(radios.count() == 2 and page.locator('input[name="orderFileMode"]:checked').get_attribute('value') == 'now', 'dwa wybory, domyślnie „Dodaj plik teraz”')
     labels = [' '.join(x.split()) for x in page.locator('.d24-file-mode__body strong').all_inner_texts()]
-    check(labels == ['Dodam plik teraz', 'Zamów teraz, plik doślę później'], f'etykiety: {labels}')
-    check(page.locator('#orderFileNow').is_visible() and page.locator('#orderFileLater').is_hidden(), 'domyślnie widać pole na pliki, bez instrukcji „później”')
+    check(labels == ['Dodaj plik teraz', 'Zamów teraz, pliki doślesz później'], f'etykiety: {labels}')
+    check(page.locator('#orderFileNow').is_visible() and page.locator('#orderFileUnsent').is_hidden(), 'domyślnie widać pole na pliki, bez ostrzeżenia')
     page.locator('#orderFileSection').screenshot(path=str(SHOTS / 'koszyk-plik-teraz.png'))
 
     page.click('.d24-file-mode:has(input[value="later"])')
-    check(page.locator('#orderFileNow').is_hidden() and page.locator('#orderFileLater').is_visible(), 'po wyborze „doślę później” znika pole na pliki i pojawia się instrukcja')
-    later_text = page.locator('#orderFileLater').inner_text()
-    check('Odpowiedz na ten e-mail, dołączając plik' in later_text and 'bezpłatnie' in later_text and 'Produkcję zaczniemy po otrzymaniu pliku' in later_text, 'instrukcja: jak dosłać plik i że sprawdzimy go bezpłatnie')
-    check(page.locator('#orderFileLater a[href="mailto:biuro@druk24.szczecin.pl"]').count() == 1, 'adres e-mail do wysyłki pliku')
+    check(page.locator('#orderFileNow').is_hidden() and page.locator('#orderFileUnsent').is_hidden(), 'po wyborze „doślesz później” znika pole na pliki i nie pojawia się żadna ramka z instrukcją')
+    check('Odpowiedz na ten e-mail' not in page.locator('#orderFileSection').inner_text(), 'przy „później” w koszyku nie ma instrukcji dosyłania pliku')
     check('Plik do druku: dośle później.' in page.input_value('#orderText') and 'sposobu przekazania plików' not in page.input_value('#orderText'), 'tekst zapytania do skopiowania mówi o pliku „później”')
-    check(page.locator('.d24-file-mode.is-selected').count() == 1 and 'plik doślę później' in page.locator('.d24-file-mode.is-selected').inner_text(), 'zaznaczona karta wyboru')
+    check(page.locator('.d24-file-mode.is-selected').count() == 1 and 'pliki doślesz później' in page.locator('.d24-file-mode.is-selected').inner_text(), 'zaznaczona karta wyboru')
     check(json.loads(page.evaluate("localStorage.getItem('drukulator_order')")).get('fileMode') == 'later', 'wybór zapisany w przeglądarce')
     page.locator('#orderFileSection').screenshot(path=str(SHOTS / 'koszyk-plik-pozniej.png'))
 
@@ -107,7 +105,7 @@ with sync_playwright() as p:
     page.wait_for_selector('.d24-file-card')
     check('Załączniki:' in page.input_value('#orderText') and 'projekt.pdf' in page.input_value('#orderText'), 'przy „teraz” plik jest w tekście zapytania')
     page.click('.d24-file-mode:has(input[value="later"])')
-    check(page.locator('#orderFileUnsent').is_visible(), 'przy „później” i dodanym pliku jest ostrzeżenie, że plik nie pojedzie')
+    check(page.locator('#orderFileUnsent').is_visible() and 'Dodaj plik teraz' in page.locator('#orderFileUnsent').inner_text(), 'przy „później” i dodanym pliku jest ostrzeżenie, że plik nie pojedzie')
     check('Załączniki:' not in page.input_value('#orderText'), 'przy „później” plik nie trafia do tekstu zapytania')
     fill_and_send(page)
     page.wait_for_selector('.order-success-card')
@@ -115,6 +113,7 @@ with sync_playwright() as p:
     sent = calls(page, 'send-order.php')
     check(len(sent) == 1 and 'uploadToken' not in json.loads(sent[0]['body']), 'zamówienie wychodzi bez uploadToken')
     check('Plik prześlij później' in page.locator('.order-success-card').inner_text() and 'bezpłatnie sprawdzimy' in page.locator('.order-success-card').inner_text().lower(), 'potwierdzenie na stronie: plik prześlij później, sprawdzimy bezpłatnie')
+    check(page.locator('#orderFileSection').evaluate('el => el.classList.contains("is-file-sent")') and page.locator('.d24-file-modes').is_hidden() and page.locator('#orderFileNow').is_hidden() and page.locator('#orderFileUnsent').is_hidden(), 'po wysłaniu znika wybór pliku i dodawanie załączników')
     check(not errors, f'błędy JS: {errors}')
     page.close()
 
@@ -139,10 +138,10 @@ with sync_playwright() as p:
 
     # ---------- zapamiętany wybór po odświeżeniu koszyka ----------
     page, errors = open_cart(browser, stored_order={'name': '', 'email': '', 'phone': '', 'pickup': 'Odbiór osobisty', 'notes': '', 'fileMode': 'later'})
-    check(page.locator('input[name="orderFileMode"]:checked').get_attribute('value') == 'later' and page.locator('#orderFileLater').is_visible() and page.locator('#orderFileNow').is_hidden(), 'zapamiętane „doślę później” przy ponownym otwarciu koszyka')
+    check(page.locator('input[name="orderFileMode"]:checked').get_attribute('value') == 'later' and page.locator('#orderFileNow').is_hidden(), 'zapamiętane „doślę później” przy ponownym otwarciu koszyka')
     page.close()
     page, errors = open_cart(browser, stored_order={'name': '', 'email': '', 'phone': '', 'pickup': 'Odbiór osobisty', 'notes': ''})
-    check(page.locator('input[name="orderFileMode"]:checked').get_attribute('value') == 'now', 'stary zapis bez wyboru = „dodam plik teraz”')
+    check(page.locator('input[name="orderFileMode"]:checked').get_attribute('value') == 'now', 'stary zapis bez wyboru = „Dodaj plik teraz”')
     page.close()
 
     # ---------- angielski ----------
@@ -150,11 +149,10 @@ with sync_playwright() as p:
     page.evaluate("window.DrukulatorI18n.setLanguage('en')")
     page.wait_for_timeout(300)
     en = page.locator('#orderFileSection').inner_text()
-    for needle in ('We will check your file for free before printing', 'I will add the file now', 'Order now, I will send the file later', 'When will you send the file?'):
+    for needle in ('Add the file now', 'Order now, send the files later', 'We will check it for free before printing', 'You will email the file after placing the order'):
         check(needle in en, f'EN: {needle}')
     page.click('.d24-file-mode:has(input[value="later"])'); page.wait_for_timeout(200)
-    en = page.locator('#orderFileLater').inner_text()
-    check('How to send the file later?' in en and 'Reply to that email' in en, 'EN: instrukcja „później”')
+    page.set_input_files('#orderFiles', str(pdf)) if page.locator('#orderFileNow').is_visible() else None
     check('Print file (now or later)' in page.locator('.d24-checkout-steps').inner_text() and 'check every file for free' in page.locator('.d24-cart-file-hint').inner_text(), 'EN: kroki i podpowiedź w koszyku')
     page.close()
 

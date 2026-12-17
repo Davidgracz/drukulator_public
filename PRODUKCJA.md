@@ -189,7 +189,7 @@ Karta zlecenia ma na dole sekcję „Usuń zlecenie”, a lista przycisk „Zazn
 
 ## Znacznik „Czeka na plik” (od 0.26.53)
 
-W koszyku klient wybiera „Dodam plik teraz” albo „Zamów teraz, plik doślę później”. Przy zamówieniu bez pliku `send-order.php` dopisuje do uwag zlecenia
+W koszyku klient wybiera „Dodaj plik teraz” albo „Zamów teraz, pliki doślesz później”. Przy zamówieniu bez pliku `send-order.php` dopisuje do uwag zlecenia
 linię „Plik: klient dośle plik później …” (przy dołączonych plikach: „Plik: dołączono N …”). Zlecenie z tą pierwszą linią dostaje na tablicy znacznik
 **„Czeka na plik”**; znika, gdy przy zleceniu są już pliki klienta albo wpisana ścieżka do pliku, oraz po wydaniu i anulowaniu. Treść linii widać w karcie zlecenia
 w „Uwagach z zamówienia”. Początek tej linii jest wpisany w `send-order.php` i w `produkcja/app.js` (`FILE_LATER_NOTE`), więc zmieniając go, zmień oba miejsca.
