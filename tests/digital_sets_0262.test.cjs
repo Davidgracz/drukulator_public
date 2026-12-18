@@ -39,15 +39,18 @@ t('próg cenowy liczony od wszystkich stron: 10 stron × 2 komplety = 20 -> 1-20
 });
 
 t('A3: mnożnik formatu dla druku, papieru i foliowania',()=>{
-  const r=C.calculateDigitalPrint(prices,{...base,colorMode:'Czarno-biały',pages:10,sets:2,formatName:'A3',sideMode:'Jednostronny',paperType:'Papier kredowy 250 g',foilType:'Błysk'});
-  assert.equal(r.printUnits,40); assert.equal(r.tier,'21-50'); near(r.printTotal,32);      // 40 × 0,80 (0.26.12)
-  near(r.paperTotal,0.75*20*2);                                                             // 20 arkuszy × 2
-  near(r.foilTotal,1.5*20*2); near(r.price,32+30+60);
+  // 0.26.55: foliowanie jest od 5 sztuk, więc folię sprawdzamy dla 5 sztuk, a druk i papier także dla 2 sztuk bez folii
+  const w=C.calculateDigitalPrint(prices,{...base,colorMode:'Czarno-biały',pages:10,sets:2,formatName:'A3',sideMode:'Jednostronny',paperType:'Papier kredowy 250 g'});
+  assert.equal(w.printUnits,40); assert.equal(w.tier,'21-50'); near(w.printTotal,32);      // 40 × 0,80 (0.26.12)
+  near(w.paperTotal,0.75*20*2); near(w.price,32+30);                                        // 20 arkuszy × 2
+  const r=C.calculateDigitalPrint(prices,{...base,colorMode:'Czarno-biały',pages:10,sets:5,formatName:'A3',sideMode:'Jednostronny',paperType:'Papier kredowy 250 g',foilType:'Błysk'});
+  assert.equal(r.printUnits,100); near(r.paperTotal,0.75*20*5);                              // 5 × 10 arkuszy A3 = 100 arkuszy A4
+  near(r.foilTotal,1.5*20*5); near(r.price,r.printTotal+r.paperTotal+150);
 });
 
 t('foliowanie liczone od wszystkich arkuszy (wszystkie komplety)',()=>{
-  const r=C.calculateDigitalPrint(prices,{...base,paperType:'Papier kredowy 300 g',sets:3,foilType:'Satyna'});
-  near(r.foilTotal,2*60); // 3 × 20 arkuszy
+  const r=C.calculateDigitalPrint(prices,{...base,paperType:'Papier kredowy 300 g',sets:5,foilType:'Satyna'});
+  near(r.foilTotal,2*100); // 5 × 20 arkuszy
 });
 
 const bindBase={...base,paperType:'Standardowy 80 g'};   // 0.26.7: bindowanie tylko dla papieru 80 g; 40 stron dwustronnie = 20 kartek na komplet
@@ -69,8 +72,8 @@ t('wszystko razem: 3 komplety (druk + papier + oprawa; foliowanie osobno)',()=>{
   const r=C.calculateDigitalPrint(prices,{...bindBase,sets:3,bindingType:'Bindowanie – spirala metalowa'});
   // 120 stron -> 101-500: 2,00 × 120 = 240; papier 80 g bez dopłaty; oprawa 3 × 11 (20 kartek → do 6,4 mm)
   assert.equal(r.tier,'101-500'); near(r.printTotal,240); near(r.paperTotal,0); near(r.bindingTotal,33); near(r.price,273);
-  const f=C.calculateDigitalPrint(prices,{...base,paperType:'Papier kredowy 250 g',sets:3,foilType:'Błysk'});
-  near(f.printTotal,240); near(f.paperTotal,45); near(f.foilTotal,90); near(f.price,375);
+  const f=C.calculateDigitalPrint(prices,{...base,paperType:'Papier kredowy 250 g',sets:3,foilType:'Brak'});
+  near(f.printTotal,240); near(f.paperTotal,45); near(f.foilTotal,0); near(f.price,285);   // 0.26.55: folia dopiero od 5 sztuk
 });
 
 t('walidacja kompletów: 0, ujemne, ułamek',()=>{

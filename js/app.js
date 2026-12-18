@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.54v";
+  const VERSION = "0.26.55v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -3518,7 +3518,8 @@
     return {
       colorMode: value("digColor"), pages: numberValue("digQty"), sets: numberValue("digSets"), formatName: value("digFormat"),
       paperType: value("digPaper"), sideMode: value("digSide"),
-      foilType: value("digFoil") || "Brak",
+      // 0.26.55v: foliowanie od 5 sztuk — przy mniejszej ilości (także w trakcie wpisywania) folia nie jest doliczana.
+      foilType: C.isDigitalFoilQuantity(numberValue("digSets")) ? (value("digFoil") || "Brak") : "Brak",
       bindingType: bindType, bindingVariant: bindType === "Brak" ? "" : value("digBindVariant"),
       ...overrides
     };
@@ -4640,7 +4641,7 @@
       cena_za_m2: "Cena za m²",
       cena_m2_obrazu: "Cena za m² obrazu",
       doplaty_do_papieru: "Dopłaty do papieru",
-      foliowanie: "Foliowanie wydruków [zł za arkusz A4, A3 = 2 × A4; tylko dla papieru od 250 g; Satyna = folia soft skin]",
+      foliowanie: "Foliowanie wydruków [zł za arkusz A4, A3 = 2 × A4; tylko dla papieru od 250 g i od 5 sztuk; Satyna = folia soft skin]",
       oprawy_ceny: "Oprawy w druku cyfrowym — cena [zł za oprawę jednej sztuki; tylko dla papieru 80 g]",
       oprawy_pojemnosc_kartek: "Oprawy w druku cyfrowym — pojemność [do ilu kartek 80 g; rozmiar dobierany automatycznie]",
       mnozniki_formatu: "Mnożniki formatu",
@@ -5052,7 +5053,7 @@
           if (v.digService === "Arkuszowanie 24h") return null;
           if (v.digService === "Druk cyfrowy 24h") {
             // Foliowanie działa tylko na kredzie od 250 g — wybór grubszego papieru zachowuje folię, cieńszego ją zeruje (jak formularz).
-            const foilOn = v.digFoil && v.digFoil !== "Brak" && C.isDigitalFoilPaper(v.digPaper) && C.getDigitalFoilTypes(state.prices).includes(v.digFoil), bindOn = v.digBindType && v.digBindType !== "Brak" && C.isDigitalBindingPaper(v.digPaper);
+            const foilOn = v.digFoil && v.digFoil !== "Brak" && C.isDigitalFoilPaper(v.digPaper) && C.isDigitalFoilQuantity(n("digSets") || 1) && C.getDigitalFoilTypes(state.prices).includes(v.digFoil), bindOn = v.digBindType && v.digBindType !== "Brak" && C.isDigitalBindingPaper(v.digPaper);
             // 0.26.7v: rozmiar oprawy dobiera kalkulator (do liczby kartek); kafelek innego rozmiaru niż dobrany nie ma kwoty.
             if (bindOn && fieldId === "digBindVariant" && candidate !== values.digBindVariant) return null;
             // 0.26.8v: kafelek zadruku pokazuje cenę dla minimalnej liczby stron tego zadruku (wybór dwustronnego podnosi 1 str. do 2).
@@ -6384,9 +6385,9 @@
               <div class="field half" id="digBindVariantField"><label for="digBindVariant">Rozmiar oprawy / spirali</label><select id="digBindVariant"></select><p class="d24-inactive-note" id="digBindNote" aria-live="polite">Najpierw wybierz rodzaj oprawy.</p></div>
             </div></details>
           <details class="d24-extra" id="digFoilBox"><summary><span class="d24-extra__title">Foliowanie</span><span class="d24-extra__state" id="digFoilState"></span></summary>
-            <div class="d24-extra__body"><div class="field" id="digFoilField"><label for="digFoil">Rodzaj folii</label><select id="digFoil">${["Brak", ...foilTypes].map(name => `<option value="${esc(name)}">${esc(C.getDigitalFoilLabel(name))}</option>`).join("")}</select><p class="d24-inactive-note">Foliowanie jest dostępne tylko dla papieru od 250 g.</p></div></div></details>
+            <div class="d24-extra__body"><div class="field" id="digFoilField"><label for="digFoil">Rodzaj folii</label><select id="digFoil">${["Brak", ...foilTypes].map(name => `<option value="${esc(name)}">${esc(C.getDigitalFoilLabel(name))}</option>`).join("")}</select><p class="d24-inactive-note" id="digFoilNote">Foliowanie jest dostępne tylko dla papieru od 250 g.</p></div></div></details>
 `;
-        note = "Sztuka to jeden egzemplarz całego dokumentu. Cena druku liczona jest od łącznej liczby stron (strony × sztuki), druk dwustronny mieści 2 strony na jednym arkuszu. Papier i foliowanie liczone są od liczby arkuszy, a każda sztuka dostaje własną oprawę. Bindowanie i foliowanie rozwijasz poniżej: bindowanie jest dostępne tylko dla papieru 80 g (rozmiar oprawy dobieramy automatycznie do liczby kartek w jednej sztuce), foliowanie tylko dla papieru od 250 g. Format A3 kosztuje 2 razy więcej niż A4.";
+        note = "Sztuka to jeden egzemplarz całego dokumentu. Cena druku liczona jest od łącznej liczby stron (strony × sztuki), druk dwustronny mieści 2 strony na jednym arkuszu. Papier i foliowanie liczone są od liczby arkuszy, a każda sztuka dostaje własną oprawę. Bindowanie i foliowanie rozwijasz poniżej: bindowanie jest dostępne tylko dla papieru 80 g (rozmiar oprawy dobieramy automatycznie do liczby kartek w jednej sztuce), foliowanie tylko dla papieru od 250 g i od 5 sztuk. Format A3 kosztuje 2 razy więcej niż A4.";
       } else if (service.value === "Ksero i druk") {
         html = `<div class="field half"><label>Rodzaj druku</label><select id="digColor">${options(Object.keys(root.ksero_i_druk))}</select></div><div class="field half"><label>Format</label><select id="digFormat">${options(Object.keys(root.mnozniki_formatu))}</select></div><div class="field"><label>Rodzaj papieru</label><select id="digPaper">${options(standardPapers)}</select></div><div class="field"><label>Liczba kopii</label><input id="digQty" type="number" min="1" step="1" value="1"></div>`;
         note = "Format A3 kosztuje 2 razy więcej niż format A4.";
@@ -6423,7 +6424,7 @@
       const qty = document.getElementById("digQty"), sets = document.getElementById("digSets"), side = document.getElementById("digSide"), format = document.getElementById("digFormat");
       const color = document.getElementById("digColor"), paper = document.getElementById("digPaper");
       const sheetsHint = document.getElementById("digSheetsHint"), setsHint = document.getElementById("digSetsHint"), minHint = document.getElementById("digMinHint");
-      const foil = document.getElementById("digFoil"), foilField = document.getElementById("digFoilField"), foilState = document.getElementById("digFoilState");
+      const foil = document.getElementById("digFoil"), foilField = document.getElementById("digFoilField"), foilState = document.getElementById("digFoilState"), foilNote = document.getElementById("digFoilNote");
       const bindType = document.getElementById("digBindType"), bindVariant = document.getElementById("digBindVariant");
       const bindTypeField = document.getElementById("digBindTypeField"), bindVariantField = document.getElementById("digBindVariantField");
       const bindState = document.getElementById("digBindState"), bindNote = document.getElementById("digBindNote");
@@ -6483,19 +6484,23 @@
         let quote = null;
         try { quote = C.calculateDigitalPrint(state.prices, digitalPrintOptionsFromForm()); } catch { quote = null; }
         const plus = amount => ` · +${money(amount)} zł`;
-        const eligible = C.isDigitalFoilPaper(paper.value);
-        foilState.textContent = !eligible ? "Tylko dla papieru od 250 g" : foil.value === "Brak" ? "Brak" : `${C.getDigitalFoilLabel(foil.value)}${quote ? plus(quote.foilTotal) : ""}`;
+        const paperOk = C.isDigitalFoilPaper(paper.value), qtyOk = C.isDigitalFoilQuantity(sets.value), eligible = paperOk && qtyOk;
+        foilState.textContent = !paperOk ? "Tylko dla papieru od 250 g" : !qtyOk ? `Od ${C.DIGITAL_FOIL_MIN_SETS} sztuk` : foil.value === "Brak" ? "Brak" : `${C.getDigitalFoilLabel(foil.value)}${quote ? plus(quote.foilTotal) : ""}`;
         foilState.classList.toggle("d24-extra__state--on", eligible && foil.value !== "Brak");
         const bindEligible = C.isDigitalBindingPaper(paper.value);
         const bound = bindEligible && bindType.value !== "Brak";
         bindState.textContent = !bindEligible ? "Tylko dla papieru 80 g" : !bound ? "Brak" : `${bindType.value}${bindVariant.value ? `, do ${bindVariant.value}` : ", za dużo kartek"}${quote ? plus(quote.bindingTotal) : ""}`;
         bindState.classList.toggle("d24-extra__state--on", bound);
       }
-      function setFoil() {
-        const eligible = C.isDigitalFoilPaper(paper.value);
+      function setFoil(event) {
+        const paperOk = C.isDigitalFoilPaper(paper.value), qtyOk = C.isDigitalFoilQuantity(sets.value);
         // Zmiana papieru na cieńszy niż kreda 250 g zeruje foliowanie (kafelki dostają zwykłe zdarzenie „change”).
-        if (!eligible && foil.value !== "Brak") { foil.value = "Brak"; foil.dispatchEvent(new Event("change", { bubbles: true })); }
-        setInactive(foilField, !eligible);
+        // 0.26.55v: foliowanie od 5 sztuk. Wybór zerujemy dopiero po zatwierdzeniu pola „Ilość sztuk” (change), żeby wpisywanie np. „20”
+        // nad „10” nie gubiło wyboru; do tego czasu folia po prostu nie jest doliczana (patrz digitalPrintOptionsFromForm).
+        const committedQty = Boolean(event) && event.type === "change" && event.target === sets;
+        if ((!paperOk || (!qtyOk && committedQty)) && foil.value !== "Brak") { foil.value = "Brak"; foil.dispatchEvent(new Event("change", { bubbles: true })); }
+        setInactive(foilField, !(paperOk && qtyOk));
+        if (foilNote) foilNote.textContent = paperOk ? `Foliowanie robimy od ${C.DIGITAL_FOIL_MIN_SETS} sztuk. Zwiększ ilość sztuk, żeby wybrać folię.` : "Foliowanie jest dostępne tylko dla papieru od 250 g.";
       }
       // 0.26.7v: kartki w jednym komplecie (kartka = arkusz; druk dwustronny mieści 2 strony na kartce).
       function sheetsPerSetNow() {
@@ -6532,7 +6537,7 @@
           : wanted ? `Kartek w jednej sztuce: ${sheets}. Rozmiar oprawy dobieramy automatycznie.`
           : `Kartek w jednej sztuce (${sheets}) jest więcej niż mieści ta oprawa (maks. ${found.maxSheets}). Wybierz inną oprawę albo skontaktuj się z nami.`;
       }
-      function sync(event) { enforceMinPages(event); setFoil(); setBinding(); sheetsText(); summaries(); }
+      function sync(event) { enforceMinPages(event); setFoil(event); setBinding(); sheetsText(); summaries(); }
       publishAuto();
       [color, format, side, paper, qty, sets, foil, bindType, bindVariant].forEach(control => {
         control.addEventListener("input", sync);

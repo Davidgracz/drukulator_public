@@ -628,6 +628,8 @@
   // 0.26.3v: foliowanie (Satyna / Błysk / Mat, jedna cena za arkusz bez podziału na jedno- i dwustronne)
   // jest dostępne tylko dla papieru kredowego o gramaturze od 250 g wzwyż.
   const DIGITAL_FOIL_MIN_GRAMS = 250;
+  // 0.26.55v: foliowania nie robimy dla pojedynczych sztuk — dostępne od 5 sztuk (pole „Ilość sztuk”), bo klienci zamawiali po jednej.
+  const DIGITAL_FOIL_MIN_SETS = 5;
 
   // 0.26.7v: oprawy w druku cyfrowym mają własny cennik (oprawy_ceny) i pojemność w kartkach (oprawy_pojemnosc_kartek).
   // Rozmiar oprawy dobiera się automatycznie do liczby kartek w jednym komplecie (najmniejszy, który je mieści) — klient go nie wybiera.
@@ -679,6 +681,10 @@
     const name = String(paperType || "");
     const grams = /(\d+)\s*g\b/i.exec(name);
     return /kredow/i.test(name) && Boolean(grams) && Number(grams[1]) >= DIGITAL_FOIL_MIN_GRAMS;
+  }
+
+  function isDigitalFoilQuantity(sets) {
+    return Math.floor(Number(sets)) >= DIGITAL_FOIL_MIN_SETS;
   }
 
   function getDigitalFoilTypes(pricesRoot) {
@@ -733,6 +739,7 @@
     if (foilActive) {
       if (!isDigitalFoilPaper(paperType)) throw new Error(`Foliowanie jest dostępne tylko dla papieru kredowego od ${DIGITAL_FOIL_MIN_GRAMS} g.`);
       if (!getDigitalFoilTypes(pricesRoot).includes(foilType)) throw new Error("Nieprawidłowy rodzaj folii.");
+      if (!isDigitalFoilQuantity(setCount)) throw new Error(`Foliowanie jest dostępne od ${DIGITAL_FOIL_MIN_SETS} sztuk.`);
       foilUnitPrice = Number(prices.foliowanie[foilType]);
       foilTotal = round2(foilUnitPrice * paperUnits);
     }
@@ -1011,7 +1018,7 @@
     NO_PRINT, DIGITAL_FINISH_KEYS, OFFSET_FINISH_KEYS,
     getBannerPricePerM2, calculateManualCutting, calculateOptionalManualCutting, calculateBanner, calculateBusinessCards, calculateFlyers,
     getStickerPricePerLinearMeter, calculateStickers, calculateNotepads, calculateCatalogProduct,
-    getPosterFormatDimensions, findPosterBillingFormat, calculatePosters, calculatePosterCustom, calculateRollup, calculatePvc, getFoamBoardUnitPrice, findFoamBoardBillingFormat, getQuantityUnitPrice, calculateFoamBoardStandard, calculateFoamBoardCustom, calculateDigital, calculateDigitalPrint, getDigitalMinPages, getDigitalBindingTypes, isDigitalFoilPaper, isDigitalBindingPaper, getDigitalBindingSizes, findDigitalBinding, getDigitalFoilTypes, getDigitalFoilLabel, sortDigitalFoilTypes, calculateDigitalImposition, calculateApparel, calculateWorkBinding,
+    getPosterFormatDimensions, findPosterBillingFormat, calculatePosters, calculatePosterCustom, calculateRollup, calculatePvc, getFoamBoardUnitPrice, findFoamBoardBillingFormat, getQuantityUnitPrice, calculateFoamBoardStandard, calculateFoamBoardCustom, calculateDigital, calculateDigitalPrint, getDigitalMinPages, getDigitalBindingTypes, isDigitalFoilPaper, isDigitalFoilQuantity, DIGITAL_FOIL_MIN_SETS, isDigitalBindingPaper, getDigitalBindingSizes, findDigitalBinding, getDigitalFoilTypes, getDigitalFoilLabel, sortDigitalFoilTypes, calculateDigitalImposition, calculateApparel, calculateWorkBinding,
     calculateLamination, getCanvasSuggestions, calculateProportionalCanvasSize, calculateCanvasStandard, calculateCanvasCustom, calculateWedding,
     getQuantityTier, roundUpToStep
   };
