@@ -1052,6 +1052,17 @@ function d24_proofs_copy_email(): string
     return ($email !== '' && is_email($email)) ? $email : '';
 }
 
+/**
+ * Adres nadawcy maili z wizualizacją (From i Reply-To). Klienci odpowiadają na maila zamiast klikać przyciski, więc odpowiedzi
+ * mają trafiać do skrzynki koszulek, a nie do biura. Domyślnie koszulki@druk24.szczecin.pl; można go zmienić stałą
+ * D24_PROOFS_FROM_EMAIL w wp-config.php. Pusta stała ('') albo niepoprawny adres = wraca adres biura ($fallback).
+ */
+function d24_proofs_sender_email(string $fallback): string
+{
+    $email = defined('D24_PROOFS_FROM_EMAIL') ? trim((string) D24_PROOFS_FROM_EMAIL) : 'koszulki@druk24.szczecin.pl';
+    return ($email !== '' && is_email($email)) ? $email : $fallback;
+}
+
 function d24_proofs_default_subject(array $proof): string
 {
     return 'Wizualizacja do akceptacji – ' . (string) $proof['title'];
@@ -1135,10 +1146,11 @@ function d24_proofs_send(int $id, string $subject, string $message, array $user)
     }
     $total = count($extras) + 1;
     $contact = defined('DRUKULATOR_CONTACT_EMAIL') ? (string) DRUKULATOR_CONTACT_EMAIL : 'biuro@druk24.szczecin.pl';
+    $sender = d24_proofs_sender_email($contact);   // 0.26.56v: z koszulki@ — odpowiedzi klientów trafiają do skrzynki koszulek
     $headers = array(
         'Content-Type: text/html; charset=UTF-8',
-        'From: Druk24 <' . $contact . '>',
-        'Reply-To: Druk24 <' . $contact . '>',
+        'From: Druk24 <' . $sender . '>',
+        'Reply-To: Druk24 <' . $sender . '>',
     );
     $copy = d24_proofs_copy_email();
     if ($copy !== '' && strcasecmp($copy, $email) !== 0) {

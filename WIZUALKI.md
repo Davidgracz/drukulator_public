@@ -18,6 +18,9 @@ Strona klienta: `/drukulator/wizualka.php?t=<długi losowy token>`.
    „Dzień dobry, / Przesyłam wizualizację koszulek do akceptacji, proszę o potwierdzenie. / Pozdrawiam, <imię pracownika>”
    (przy kolejnej wersji: „poprawioną wizualizację”). Mail ma obraz w załączniku, podgląd w treści i dwa przyciski:
    „Wszystko OK” i „Mam uwagi”. Przyciski tylko otwierają stronę klienta; **sam odczyt maila niczego nie zatwierdza**.
+   Mail wychodzi z **koszulki@druk24.szczecin.pl** (nadawca i adres do odpowiedzi), bo klienci odpowiadają na maila zamiast
+   klikać przyciski; ich odpowiedzi trafiają więc do skrzynki koszulek, a nie do biura. Adres nadawcy zmienisz stałą
+   `D24_PROOFS_FROM_EMAIL` w `wp-config.php`; pusta stała (`''`) przywraca adres biura (`DRUKULATOR_CONTACT_EMAIL`).
    Ukryta kopia (Bcc, niewidoczna dla klienta) idzie na **koszulki@druk24.szczecin.pl**, nie na skrzynkę biura. Adres
    zmienisz stałą `D24_PROOFS_COPY_EMAIL` w `wp-config.php`; pusta stała (`''`) wyłącza kopię. Ślad wysyłki (wersja, data,
    status) zostaje też w aplikacji, a przy wizualizacji podpiętej do zlecenia w jego historii.

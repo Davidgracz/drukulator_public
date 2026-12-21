@@ -140,6 +140,7 @@ def run(base):
         check(all(f'img=1&amp;x={i}' in body for i in extra_ids) and 'Obraz 4 z 4' in body and 'Czy wizualizacje są w porządku?' in body, 'mail pokazuje wszystkie obrazy z numerami i pytaniem w liczbie mnogiej')
         check('Wszystkie obrazy (4) są też w załącznikach' in body and 'odpowiedź dotyczy wszystkich obrazów razem' in body, 'mail tłumaczy, że odpowiedź dotyczy całości')
         check([h for h in mail['headers'] if h.lower().startswith('bcc:')] == ['Bcc: koszulki@druk24.szczecin.pl'], 'ukryta kopia jak przy pojedynczej wizualizacji')
+        check('From: Druk24 <koszulki@druk24.szczecin.pl>' in mail['headers'] and 'Reply-To: Druk24 <koszulki@druk24.szczecin.pl>' in mail['headers'], 'zestaw: nadawca i adres do odpowiedzi to koszulki@')
 
         # --- strona klienta ---
         client = browser.new_context(viewport={'width': 420, 'height': 900})

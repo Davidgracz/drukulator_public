@@ -235,6 +235,7 @@ def run(base):
         bcc = [h for h in mail['headers'] if h.lower().startswith('bcc:')]
         check(bcc == ['Bcc: koszulki@druk24.szczecin.pl'], 'ukryta kopia tylko na koszulki@ (nie na biuro@): ' + json.dumps(bcc))
         check(not any(h.lower().startswith('cc:') for h in mail['headers']), 'brak widocznej kopii (Cc)')
+        check('From: Druk24 <koszulki@druk24.szczecin.pl>' in mail['headers'] and 'Reply-To: Druk24 <koszulki@druk24.szczecin.pl>' in mail['headers'], 'nadawca i adres do odpowiedzi to koszulki@ (odpowiedzi klientów nie idą do biura): ' + json.dumps([h for h in mail['headers'] if h.lower().startswith(('from:', 'reply-to:'))]))
         check('Dzień dobry' in mail['message'] and 'Pozdrawiam' in mail['message'], 'treść wiadomości w mailu')
         token = row['token']
         check(f'wizualka.php?t={token}&amp;a=ok' in mail['message'] and f'wizualka.php?t={token}&amp;a=changes' in mail['message'], 'przyciski OK i uwagi prowadzą na stronę klienta')
