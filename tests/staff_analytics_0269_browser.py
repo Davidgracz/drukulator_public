@@ -72,7 +72,7 @@ with sync_playwright() as p:
         assert page.locator('button[data-tab="analytics"]').first.inner_text().strip()=='Analityka'
         head=panel(page); assert '12.11.2026 – 18.11.2026' in head and 'porównanie: poprzednie 7 dni' in head and 'zaktualizowano' in head,head[:400]
         assert page.locator('[data-an-days][aria-pressed="true"]').inner_text()=='7 dni'
-        assert page.locator('[data-an-view]').all_inner_texts()==['Przegląd','Lejek','Produkty','Ruch','Dni']
+        assert page.locator('[data-an-view]').all_inner_texts()==['Przegląd','Lejek','Produkty','Ruch','Telefon i komputer','Dni']
         assert page.locator('[data-an-view][aria-selected="true"]').inner_text()=='Przegląd'
         # --- KPI + zmiany względem poprzedniego okresu
         kpi={clean(k.locator('.an9-kpi__top > span').first.inner_text()).strip():clean(k.inner_text()) for k in page.locator('.an9-kpi').all()}

@@ -89,7 +89,7 @@ if ($mode === 'upgrade') {
 }
 
 ok(d24_analytics_install(), 'install');
-eq(get_option('d24_analytics_db_version'), '2.3', 'wersja bazy 2.3 (0.26.42; kolumny price_seen z 2.1 zostają)');
+eq(get_option('d24_analytics_db_version'), '2.4', 'wersja bazy 2.4 (0.26.58; wcześniej 2.3; kolumny price_seen z 2.1 zostają)');
 $A = d24_h('a'); $B = d24_h('b'); $C = d24_h('c');
 // Sesja A: konfiguracja → cena → wycena → koszyk → kasa → błąd wysyłki
 d24_analytics_browser_event('page_view', array('page' => 'Plakaty 24h', 'source' => 'search'), $A);

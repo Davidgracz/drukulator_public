@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.57v";
+  const VERSION = "0.26.58v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -3013,6 +3013,18 @@
       keepalive: true
     }).catch(() => {});
   }
+
+  // 0.26.58: kliknięcia w numer telefonu i adres e-mail (w całym serwisie). Wysyłamy tylko rodzaj („phone” / „email”), nigdy sam numer ani adres —
+  // panel pokazuje dzięki temu, ile sesji z telefonów i z komputerów kończy się kontaktem zamiast zapytania z formularza.
+  document.addEventListener("click", (event) => {
+    try {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!link) return;
+      const href = String(link.getAttribute("href") || "").trim().toLowerCase();
+      if (href.startsWith("tel:")) analyticsTrack("contact_click", { kind: "phone" });
+      else if (href.startsWith("mailto:")) analyticsTrack("contact_click", { kind: "email" });
+    } catch {}
+  }, true);
 
   // 0.25.5: krok lejka „cena po konfiguracji” — liczymy go dopiero po prawdziwej (zaufanej) zmianie parametrów albo kliknięciu „Dodaj do koszyka”.
   // Cena domyślna jest widoczna już po wejściu na stronę, więc samo jej wyświetlenie niczego nie mówi o zaangażowaniu klienta.

@@ -81,8 +81,9 @@ if ($mode === 'upgrade') {
     update_option('d24_analytics_db_version', '2.1');
     d24_analytics_add('sessions'); d24_analytics_add('stage_quote');
     ok(d24_analytics_install(), 'install po aktualizacji');
-    eq(get_option('d24_analytics_db_version'), '2.3', 'wersja bazy podniesiona do 2.3');
+    eq(get_option('d24_analytics_db_version'), '2.4', 'wersja bazy podniesiona do 2.4');
     ok(in_array('device', $cols(), true) && in_array('lang', $cols(), true), 'kolumny device i lang dodane do istniejącej tabeli');
+    ok(in_array('contact_seen', $cols(), true), 'kolumna contact_seen dodana do istniejącej tabeli (0.26.58)');
     d24_analytics_browser_event('page_view', array('page' => 'Plakaty 24h', 'source' => 'direct', 'device' => 'mobile', 'lang' => 'en'), d24_h('f'));
     $d = d24_analytics_dashboard(30);
     eq($d['totals']['stage_quote'], 1, 'stare dane zostały');
@@ -93,7 +94,7 @@ if ($mode === 'upgrade') {
 }
 
 ok(d24_analytics_install(), 'install');
-eq(get_option('d24_analytics_db_version'), '2.3', 'wersja bazy 2.3');
+eq(get_option('d24_analytics_db_version'), '2.4', 'wersja bazy 2.4');
 $A = d24_h('a'); $B = d24_h('b'); $C = d24_h('c'); $D = d24_h('d');
 // Sesja A: komputer, polski, wyszukiwarka — cały lejek do zapytania
 d24_analytics_browser_event('page_view', array('page' => 'Plakaty 24h', 'source' => 'search', 'device' => 'desktop', 'lang' => 'pl'), $A);
@@ -121,7 +122,7 @@ eq(count($d['hours']), 24, '24 godziny'); eq(count($d['weekday_hours']), 7, '7 d
 $ov = $d['ordered_value_cents']; ksort($ov);
 eq($ov, array('Plakaty' => 8000, 'Wizytówki' => 2000 + 500000), 'wartość zapytań wg kategorii (pozycja > 5000 zł ścięta do limitu, nieliczbowa pominięta)');
 eq($d['ordered_products']['Wizytówki'], 3, 'pozycje w zapytaniu liczone jak dotąd');
-eq($d['segments']['device']['desktop'], array('sessions' => 1, 'price' => 1, 'quote' => 1, 'cart' => 1, 'checkout' => 1, 'orders' => 1), 'lejek sesji: komputer');
+eq($d['segments']['device']['desktop'], array('sessions' => 1, 'price' => 1, 'quote' => 1, 'cart' => 1, 'checkout' => 1, 'orders' => 1, 'contact' => 0), 'lejek sesji: komputer');
 eq($d['segments']['device']['mobile']['sessions'], 2, 'lejek sesji: telefon'); eq($d['segments']['device']['mobile']['cart'], 1, 'telefon z koszykiem');
 eq($d['segments']['device']['unknown']['sessions'], 1, 'sesja z niedozwolonym urządzeniem → „unknown”');
 eq($d['segments']['source']['search']['orders'], 1, 'lejek sesji: wyszukiwarka → zapytanie');

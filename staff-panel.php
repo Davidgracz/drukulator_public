@@ -62,6 +62,7 @@ if (!$user) {
     .an9-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}.an9-tile{background:#0b1718;border:1px solid #284448;border-radius:14px;padding:14px}.an9-tile small{display:block;color:#a8c6ca;font-size:12px;font-weight:700}.an9-tile strong{display:block;font-size:19px;margin:6px 0 3px;overflow-wrap:anywhere}.an9-tile em{font-style:normal;font-size:12px;color:#86b0b4}
     .an9-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}.an9-row{display:grid;grid-template-columns:minmax(90px,1.2fr) minmax(50px,1.5fr) 118px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #182f31;font-size:13px}.an9-row:last-child{border-bottom:0}.an9-row__name{overflow-wrap:anywhere;color:#e6f1f2}.an9-row__bar{height:8px;border-radius:999px;background:#13282a;overflow:hidden}.an9-row__bar i{display:block;height:100%;background:#5493d0;border-radius:999px;min-width:2px}.an9-row__val{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;white-space:nowrap}.an9-row__val b{font-weight:850}.an9-row__val small{color:#86b0b4;font-weight:600;font-size:11px}
     .an9-heat-wrap{overflow-x:auto;padding-bottom:4px}.an9-heat{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr));gap:2px;min-width:420px;font-size:10px;color:#86b0b4}.an9-heat b{font-weight:600;text-align:right;padding-right:6px;align-self:center}.an9-heat i{display:block;height:22px;border-radius:4px;background:rgba(30,213,203,var(--v,0));border:1px solid #17302f}.an9-heat i.is-zero{background:#0d1c1e}.an9-heat span{text-align:center;font-size:9px;color:#6f9094}
+    .an9-split__bar{display:flex;height:9px;border-radius:5px;overflow:hidden;background:#0a1a1c;min-width:2px}.an9-split__bar i{display:block;height:100%}.an9-split__bar .is-mobile,.an9-key.is-mobile{background:#f5b942}.an9-split__bar .is-desktop,.an9-key.is-desktop{background:#37b8b0}.an9-split__bar .is-tablet,.an9-key.is-tablet{background:#8f9cf0}.an9-split{min-width:120px;width:30%}.an9-key{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:baseline;margin:0 2px 0 6px}
     .an9-defs{margin-top:16px}.an9-defs summary{cursor:pointer;font-weight:800;color:#cfe0e1;font-size:14px}.an9-defs dl{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:8px 16px;margin:12px 0 0;font-size:13px;line-height:1.55}.an9-defs dt{font-weight:800;color:#e6f1f2}.an9-defs dd{margin:0;color:#a6c0c3}
     @media(max-width:1220px){.an9-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.an9-grid2{grid-template-columns:1fr}.an9-grid3{grid-template-columns:1fr}}
     @media(max-width:760px){.an9-title h2{font-size:21px}.an9-controls{justify-content:flex-start}.an9-kpis{grid-template-columns:1fr 1fr}.an9-kpi strong{font-size:21px}.an9-grid2--even,.an9-tiles{grid-template-columns:1fr}.an9-step{grid-template-columns:1fr auto;grid-template-areas:"label num" "bar bar"}.an9-step__label{grid-area:label}.an9-step__num{grid-area:num}.an9-step__bar{grid-area:bar}.an9-defs dl{grid-template-columns:1fr}.an9-defs dt{margin-top:6px}.an9-row{grid-template-columns:minmax(80px,1fr) minmax(0,1fr) auto}.an9-table th,.an9-table td{padding:8px 9px}.an9-tools input{min-width:0;width:100%}}
@@ -326,9 +327,9 @@ if (!$user) {
     $('#saveInternalNote')?.addEventListener('click',async()=>{try{await api({action:'order_note',order_id:o.order_id,internal_note:$('#internalNote').value});toast('Zapisano notatkę');await load(true)}catch(e){toast(e.message)}});
   }
   /* ===== Analityka 0.26.9v =====
-     Widok analityczny: okres z porównaniem do poprzedniego, zakładki Przegląd / Lejek / Produkty / Ruch / Dni.
+     Widok analityczny: okres z porównaniem do poprzedniego, zakładki Przegląd / Lejek / Produkty / Ruch / Telefon i komputer (0.26.58v) / Dni.
      Dane zbiorcze z staff-api.php?action=analytics (bez IP, nazwisk i adresów e-mail). */
-  const AN_VIEWS=[['overview','Przegląd'],['funnel','Lejek'],['products','Produkty'],['traffic','Ruch'],['days','Dni']];
+  const AN_VIEWS=[['overview','Przegląd'],['funnel','Lejek'],['products','Produkty'],['traffic','Ruch'],['devices','Telefon i komputer'],['days','Dni']];
   const AN_PERIODS=[[1,'Dziś'],[7,'7 dni'],[14,'14 dni'],[30,'30 dni'],[90,'90 dni']];
   const AN_SOURCE={direct:'Wejścia bezpośrednie',search:'Wyszukiwarki',social:'Social media',referral:'Inne strony',unknown:'Brak danych (starsze sesje)'};
   const AN_DEVICE={mobile:'Telefon',tablet:'Tablet',desktop:'Komputer',unknown:'Nieznane (starsze sesje)'};
@@ -337,7 +338,7 @@ if (!$user) {
   const AN_WEEKDAYS=['Pon','Wt','Śr','Czw','Pt','Sob','Nd'];
   const AN_WEEKDAYS_LONG=['poniedziałek','wtorek','środa','czwartek','piątek','sobota','niedziela'];
   const AN_METRICS=[['sessions','Sesje',false],['prices','Cena po konfiguracji',false],['quotes','Wyceny',false],['carts','Koszyki',false],['orders','Przyjęte zapytania',false],['value_cents','Wartość zapytań',true]];
-  const an={view:'overview',metric:'sessions',compare:true,error:'',key:'',loadingDays:0,hourSpec:null,prodSort:['value','desc'],daySort:['day','desc'],prodFilter:''};
+  const an={view:'overview',metric:'sessions',compare:true,error:'',key:'',loadingDays:0,hourSpec:null,devHourSpecs:null,prodSort:['value','desc'],daySort:['day','desc'],prodFilter:''};
   try{ const v=sessionStorage.getItem('d24_an_view'); if(AN_VIEWS.some(x=>x[0]===v)) an.view=v; const d=Number(localStorage.getItem('d24_an_days')); if(AN_PERIODS.some(x=>x[0]===d)) analyticsDays=d; if(localStorage.getItem('d24_an_compare')==='0') an.compare=false; }catch{}
 
   const anN=v=>Number(v||0).toLocaleString('pl-PL');
@@ -596,6 +597,62 @@ if (!$user) {
       <div class="an9-grid2 an9-grid2--even"><section class="card an9-card"><h3>Oglądane kategorie</h3><p class="an9-card__sub">Liczba wyświetleń kategorii (strona główna osobno).</p>${anShareList(a.pages,{},anSum(Object.values(a.pages||{})))}</section>
       <section class="card an9-card"><h3>Wyszukiwanie w kalkulatorze</h3><p class="an9-card__sub">W tym okresie: <b>${anN(t.search)}</b> wyszukiwań, w tym <b>${anN(t.search_miss)}</b> bez wyników${(+t.search>0)?` (${esc(anP((+t.search_miss||0)/(+t.search),0))})`:''}.</p><h3 style="font-size:14px;margin-top:14px">Najczęstsze hasła</h3>${termList(terms.slice(0,8),'Brak zapisanych haseł.')}<h3 style="font-size:14px;margin-top:14px">Hasła bez wyników</h3>${termList(misses.slice(0,8),'Brak haseł bez wyników.')}<p class="an9-note">Listy haseł pochodzą ze starszego licznika i sumują wyszukiwania ${search.since?'od '+esc(anDayFull(search.since)):'od początku zbierania'} (nie zależą od wybranego okresu). Hasła z adresami e-mail i numerami telefonu nie są zapisywane.</p></section></div>`;
   }
+  // --- 0.26.58v: telefon i komputer osobno (lejek główny zostaje w zakładce Lejek)
+  const AN_DEV_ORDER=['mobile','desktop','tablet'];
+  function anDevices(a){
+    const dv=a.device_view||{},seg=(a.segments||{}).device||{},win=+a.segment_window_days||0,keep=+a.session_retention_days||90;
+    const clicks=dv.contact_clicks||{phone:{},email:{}};
+    const sessionsOf=k=>+(seg[k]?.sessions)||0;
+    const cols=AN_DEV_ORDER.filter(k=>k!=='tablet'||sessionsOf('tablet')>0);
+    const known=anSum(AN_DEV_ORDER.map(sessionsOf));
+    if(!known) return `<div class="card an9-card an9-empty">Brak sesji ze znanym urządzeniem w wybranym okresie. Urządzenie zbieramy od wersji 0.26.9v.</div>`;
+    const cell=(k,field)=>{const s=seg[k]||{},n=+s[field]||0,base=+s.sessions||0;return `<td>${anN(n)}${field==='sessions'?'':`<small class="dim"> ${esc(anP(base?n/base:NaN,0))}</small>`}</td>`;};
+    const stepRows=[['sessions','Sesje'],['price','Cena po konfiguracji'],['quote','Wycena'],['cart','Dodane do koszyka'],['checkout','Formularz zapytania'],['orders','Przyjęte zapytania'],['contact','Kliknięcie w telefon lub e-mail']];
+    const head=cols.map(k=>`<th scope="col">${esc(AN_DEVICE[k])}</th>`).join('');
+    const body=stepRows.map(([f,l])=>`<tr><th scope="row">${esc(l)}</th>${cols.map(k=>cell(k,f)).join('')}</tr>`).join('');
+    const sessRow=`<tr><th scope="row">Zmiana sesji vs ${esc(anPrevLabel())}</th>${cols.map(k=>`<td>${anHasPrev(a)?anDelta(a,sessionsOf(k),+(dv.previous_sessions||{})[k]||0)||'—':'—'}</td>`).join('')}</tr>`;
+    const convRow=`<tr><th scope="row">Zapytania na 100 sesji</th>${cols.map(k=>{const s=seg[k]||{};return `<td>${s.sessions?esc((100*(+s.orders||0)/s.sessions).toLocaleString('pl-PL',{maximumFractionDigits:1})):'—'}</td>`;}).join('')}</tr>`;
+    const contactRow=`<tr><th scope="row">Kontakt na 100 sesji</th>${cols.map(k=>{const s=seg[k]||{};return `<td>${s.sessions?esc((100*(+s.contact||0)/s.sessions).toLocaleString('pl-PL',{maximumFractionDigits:1})):'—'}</td>`;}).join('')}</tr>`;
+    const table=`<section class="card an9-card an9-card--flush"><h3>Telefon, komputer i tablet: ścieżka klienta</h3><p class="an9-card__sub">Ilu sesji z danego urządzenia doszło do kolejnych etapów (procent = udział sesji tego urządzenia). Dane sesji z ostatnich ${win} dni (sesje są przechowywane ${keep} dni).</p><div class="an9-table-wrap"><table class="an9-table"><caption class="an9-sr">Porównanie urządzeń</caption><thead><tr><th scope="col">Etap</th>${head}</tr></thead><tbody>${body}${sessRow}${convRow}${contactRow}</tbody></table></div></section>`;
+    // wnioski
+    const pct=(k,f)=>{const s=seg[k]||{};return s.sessions?(+s[f]||0)/s.sessions:NaN;};
+    const notes=[];
+    const share=k=>known?sessionsOf(k)/known:NaN;
+    notes.push(`Telefony to <b>${esc(anP(share('mobile'),0))}</b> sesji ze znanym urządzeniem, komputery <b>${esc(anP(share('desktop'),0))}</b>${sessionsOf('tablet')?`, tablety <b>${esc(anP(share('tablet'),0))}</b>`:''}.`);
+    if(sessionsOf('mobile')&&sessionsOf('desktop')){
+      notes.push(`Kontakt (telefon lub e-mail) klika <b>${esc(anP(pct('mobile','contact'),1))}</b> sesji z telefonów i <b>${esc(anP(pct('desktop','contact'),1))}</b> z komputerów.`);
+      notes.push(`Zapytanie z formularza wysyła <b>${esc(anP(pct('mobile','orders'),1))}</b> sesji z telefonów i <b>${esc(anP(pct('desktop','orders'),1))}</b> z komputerów.`);
+    }
+    if(known<50) notes.push('To jeszcze mało sesji, więc wnioski są orientacyjne.');
+    const insights=`<section class="card an9-card"><h3>Najważniejsze różnice</h3><ul class="an9-insights">${notes.map(t=>`<li><span>${t}</span></li>`).join('')}</ul></section>`;
+    // kontakt
+    const kindRow=(label,map)=>`<tr><th scope="row">${esc(label)}</th>${cols.map(k=>`<td>${anN((map||{})[k])}</td>`).join('')}</tr>`;
+    const unknownClicks=(+(clicks.phone||{}).unknown||0)+(+(clicks.email||{}).unknown||0);
+    const contact=`<section class="card an9-card an9-card--flush"><h3>Kontakt: telefon i e-mail</h3><p class="an9-card__sub">Kliknięcia w numer telefonu i adres e-mail na stronie (liczymy każde kliknięcie; sesje z kontaktem — w tabeli wyżej, każda sesja najwyżej raz).</p><div class="an9-table-wrap"><table class="an9-table"><caption class="an9-sr">Kliknięcia w kontakt wg urządzenia</caption><thead><tr><th scope="col">Rodzaj</th>${head}</tr></thead><tbody>${kindRow('Kliknięcia w numer telefonu',clicks.phone)}${kindRow('Kliknięcia w adres e-mail',clicks.email)}</tbody></table></div>${unknownClicks?`<p class="an9-note" style="padding:0 18px 14px">Dodatkowo kliknięcia z nieznanego urządzenia: ${anN(unknownClicks)}.</p>`:''}</section>`;
+    // godziny
+    const mkHour=k=>{const hours=((dv.hours||{})[k]||[]).map(Number);return {bar:true,cur:hours,prev:null,money:false,xlabel:i=>String(i).padStart(2,'0'),ariaLabel:'Sesje według godziny wejścia: '+AN_DEVICE[k],tip:i=>`<b>${String(i).padStart(2,'0')}:00–${String(i).padStart(2,'0')}:59</b>${anN(hours[i])} sesji`};};
+    an.devHourSpecs={mobile:mkHour('mobile'),desktop:mkHour('desktop')};
+    const hourSum=k=>anSum((dv.hours||{})[k]);
+    const hourCard=(k,id)=>`<section class="card an9-card"><h3>Wejścia wg godziny: ${esc(AN_DEVICE[k].toLowerCase())}</h3><p class="an9-card__sub">${hourSum(k)?'Godzina rozpoczęcia sesji (czas strony).':'Brak danych godzinowych w tym okresie — zbieramy je od wersji 0.26.58v.'}</p><div id="${id}"></div></section>`;
+    // kategorie
+    const catCard=k=>{const pages=(dv.pages||{})[k]||{},cart=(dv.cart_products||{})[k]||{},tot=anSum(Object.values(pages));return `<section class="card an9-card"><h3>Kategorie: ${esc(AN_DEVICE[k].toLowerCase())}</h3><p class="an9-card__sub">Oglądane (liczba wyświetleń)</p>${anShareList(pages,{},tot)}<p class="an9-card__sub" style="margin-top:14px">Dodane do koszyka</p>${anShareList(cart,{},anSum(Object.values(cart)))}</section>`;};
+    // wyszukiwarka
+    const sr=dv.search||{};
+    const searchLine=AN_DEV_ORDER.filter(k=>cols.includes(k)).map(k=>{const s=sr[k]||{total:0,miss:0};return `${esc(AN_DEVICE[k])}: <b>${anN(s.total)}</b>${s.total?` (bez wyników ${anN(s.miss)}, ${esc(anP(s.miss/s.total,0))})`:''}`;}).join(' · ');
+    const searchCard=`<section class="card an9-card"><h3>Wyszukiwanie w sklepie</h3><p class="an9-card__sub">Liczba wyszukiwań wg urządzenia.</p><p class="an9-note" style="margin-top:0">${searchLine}</p></section>`;
+    // dzień po dniu
+    const series=dv.series||[],maxDay=Math.max(1,...series.map(r=>(+r.mobile||0)+(+r.desktop||0)+(+r.tablet||0)));
+    const dayRows=series.slice().reverse().map(r=>{const m=+r.mobile||0,d=+r.desktop||0,t=+r.tablet||0,sum=m+d+t;return `<tr><th scope="row">${esc(anWd(r.day))} ${esc(anDay(r.day))}</th><td>${anN(m)}</td><td>${anN(d)}</td>${cols.includes('tablet')?`<td>${anN(t)}</td>`:''}<td>${sum?esc(anP(m/sum,0)):'—'}</td><td class="an9-split" aria-hidden="true"><span class="an9-split__bar" style="width:${(sum/maxDay*100).toFixed(1)}%"><i class="is-mobile" style="width:${sum?(m/sum*100).toFixed(1):0}%"></i><i class="is-desktop" style="width:${sum?(d/sum*100).toFixed(1):0}%"></i><i class="is-tablet" style="width:${sum?(t/sum*100).toFixed(1):0}%"></i></span></td></tr>`;}).join('');
+    const days=`<section class="card an9-card an9-card--flush"><h3>Sesje dzień po dniu</h3><p class="an9-card__sub">Najnowsze dni na górze. Pasek: <span class="an9-key is-mobile"></span> telefon, <span class="an9-key is-desktop"></span> komputer${cols.includes('tablet')?', <span class="an9-key is-tablet"></span> tablet':''}.</p><div class="an9-table-wrap"><table class="an9-table"><caption class="an9-sr">Sesje wg urządzenia dzień po dniu</caption><thead><tr><th scope="col">Dzień</th><th scope="col">Telefon</th><th scope="col">Komputer</th>${cols.includes('tablet')?'<th scope="col">Tablet</th>':''}<th scope="col">Udział telefonów</th><th scope="col"><span class="an9-sr">Wykres</span></th></tr></thead><tbody>${dayRows}</tbody></table></div></section>`;
+    const since=dv.since?`Godziny, kategorie, wyszukiwania i kliknięcia w kontakt zbieramy od wersji 0.26.58v (pierwsze dane: ${esc(anDayFull(dv.since))}); sesje i lejek wg urządzenia są od 0.26.9v.`:'Godziny, kategorie, wyszukiwania i kliknięcia w kontakt zbieramy od wersji 0.26.58v; na razie nie ma jeszcze takich danych.';
+    return `<p class="an9-warn" style="background:#0d2426;border-color:#1f4347;color:#a8cdd0">${since}</p>
+      <div class="an9-stack">${table}</div>
+      <div class="an9-grid2 an9-grid2--even" style="margin-top:14px">${insights}${contact}</div>
+      <div class="an9-grid2 an9-grid2--even">${hourCard('mobile','an9HourMobile')}${hourCard('desktop','an9HourDesktop')}</div>
+      <div class="an9-grid2 an9-grid2--even">${catCard('mobile')}${catCard('desktop')}</div>
+      <div style="margin-bottom:14px">${searchCard}</div>
+      ${days}`;
+  }
   function anDaysTable(a){
     const series=a.series||[];
     const rows=series.map(x=>({day:x.day,wd:anWd(x.day),sessions:+x.sessions||0,prices:+x.prices||0,quotes:+x.quotes||0,carts:+x.carts||0,checkouts:+x.checkouts||0,orders:+x.orders||0,conv:anRatio(x.orders,x.sessions),value:(+x.value_cents||0)/100,errors:+x.order_errors||0}));
@@ -620,6 +677,7 @@ if (!$user) {
       <dt>Wartość zapytań</dt><dd>Suma brutto z kalkulatora dla przyjętych zapytań (pojedyncza pozycja do 5 000 zł). Nie jest to sprzedaż zrealizowana.</dd>
       <dt>Koszyk porzucony</dt><dd>${esc(a.abandoned_definition||'')}</dd>
       <dt>Porównanie</dt><dd>Zmiana względem poprzedniego okresu o tej samej długości (${esc(anDayFull(a.previous?.start||''))} – ${esc(anDayFull(a.previous?.end||''))}). „nowe” = w poprzednim okresie było 0. Dla współczynników podajemy różnicę w punktach procentowych.</dd>
+      <dt>Kontakt (telefon, e-mail)</dt><dd>Kliknięcie w numer telefonu albo adres e-mail na stronie (od wersji 0.26.58v). Zapisujemy tylko rodzaj kliknięcia i klasę urządzenia, nigdy sam numer ani adres. Sesja z kontaktem liczy się raz. Kliknięcie nie znaczy, że rozmowa lub wiadomość doszła do skutku.</dd>
       <dt>Urządzenie, język, godzina</dt><dd>Ogólna klasa urządzenia (telefon / tablet / komputer), język strony i godzina wejścia — zbierane od wersji 0.26.9v, bez User-Agenta i adresów IP.</dd>
       <dt>Ograniczenia</dt><dd>Przeglądarka może blokować telemetrię, więc wartości są orientacyjne. Raport: ${esc(anDayFull(a.data_start))} – ${esc(anDayFull(a.data_end))}.</dd></dl></details>`;
   }
@@ -679,6 +737,12 @@ if (!$user) {
     add('Kategoria — w przyjętych zapytaniach',a.ordered_products); add('Źródło ruchu — sesje',a.sources,AN_SOURCE); add('Błąd wysyłki — liczba',a.order_errors,AN_ERROR);
     Object.entries(a.ordered_value_cents||{}).forEach(([name,c])=>rows.push(['Kategoria — wartość zapytań PLN',name,anCents(c)]));
     add('Urządzenie — sesje',a.devices,AN_DEVICE); add('Język — sesje',a.langs,AN_LANG);
+    const dv=a.device_view||{};   // 0.26.58v: telefon / komputer / tablet osobno
+    Object.entries((a.segments||{}).device||{}).forEach(([k,sg])=>{const n=AN_DEVICE[k]||k;rows.push(['Urządzenie — sesje z kontaktem (telefon lub e-mail)',n,sg.contact||0],['Urządzenie — przyjęte zapytania (sesje)',n,sg.orders||0]);});
+    ['phone','email'].forEach(kind=>Object.entries((dv.contact_clicks||{})[kind]||{}).forEach(([k,n])=>rows.push(['Kliknięcia — '+(kind==='phone'?'telefon':'e-mail'),AN_DEVICE[k]||k,n])));
+    Object.entries(dv.hours||{}).forEach(([k,list])=>(list||[]).forEach((n,h)=>rows.push(['Godzina wejścia — '+(AN_DEVICE[k]||k),String(h).padStart(2,'0')+':00',n])));
+    Object.entries(dv.pages||{}).forEach(([k,map])=>Object.entries(map||{}).forEach(([name,n])=>rows.push(['Kategoria oglądana — '+(AN_DEVICE[k]||k),name,n])));
+    Object.entries(dv.cart_products||{}).forEach(([k,map])=>Object.entries(map||{}).forEach(([name,n])=>rows.push(['Kategoria w koszyku — '+(AN_DEVICE[k]||k),name,n])));
     (a.hours||[]).forEach((n,h)=>rows.push(['Godzina wejścia — sesje',String(h).padStart(2,'0')+':00',n]));
     const t=a.totals||{};
     rows.push(['Podsumowanie','Sesje',t.sessions||0],['Podsumowanie','Cena po konfiguracji (sesje)',t.stage_price||0],['Podsumowanie','Wyceny (sesje)',t.stage_quote||0],['Podsumowanie','Koszyki (sesje)',t.stage_cart||0],['Podsumowanie','Formularz (sesje)',t.stage_checkout||0],['Podsumowanie','Przyjęte zapytania',t.orders_verified||0],['Podsumowanie','Pozycje w koszykach (z poprawną kwotą)',t.cart_items||0],['Podsumowanie','Wartość pozycji w koszykach PLN',anCents(t.cart_value_cents)],['Podsumowanie','Błędy wysyłki',t.order_error||0]);
@@ -704,6 +768,7 @@ if (!$user) {
     if(!analyticsV2?.ready) return;
     if(an.view==='overview') anRenderChart();
     if(an.view==='traffic'&&an.hourSpec) anMountChart($('#an9HourBox'),an.hourSpec);
+    if(an.view==='devices'&&an.devHourSpecs){ anMountChart($('#an9HourMobile'),an.devHourSpecs.mobile); anMountChart($('#an9HourDesktop'),an.devHourSpecs.desktop); }
   }
   let anResizeTimer=0,anResizeWidth=0;
   window.addEventListener('resize',()=>{ clearTimeout(anResizeTimer); anResizeTimer=setTimeout(()=>{ const w=$('#analyticsPanel')?.clientWidth||0; if(currentTab==='analytics'&&w&&Math.abs(w-anResizeWidth)>8){anResizeWidth=w;anMountAll();} },150); });
@@ -714,7 +779,7 @@ if (!$user) {
     let body;
     if(!a?.ready&&an.error&&!an.loadingDays) body=`<div class="card an9-card"><p class="an9-warn">Nie udało się wczytać statystyk: ${esc(an.error)}</p><button type="button" class="btn secondary" id="an9Retry">Spróbuj ponownie</button></div>`;
     else if(!a?.ready) body='<div class="card an9-card an9-empty" role="status">Ładowanie danych lub oczekiwanie na utworzenie tabel statystyk…</div>';
-    else body={overview:anOverview,funnel:anFunnel,products:anProducts,traffic:anTraffic,days:anDays}[an.view](a);
+    else body={overview:anOverview,funnel:anFunnel,products:anProducts,traffic:anTraffic,devices:anDevices,days:anDays}[an.view](a);
     box.innerHTML=anHeader(a)+`<div id="an9Panel" role="tabpanel" aria-labelledby="an9Tab-${an.view}" tabindex="-1">${body}</div>`+(a?.ready?anFoot(a):'');
     anBind(box);
     anResizeWidth=box.clientWidth; anMountAll();

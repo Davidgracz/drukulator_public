@@ -5,7 +5,9 @@ if (!defined('ABSPATH')) { exit; }
 
 // 0.25.5: wersja 2.1 dodaje do tabeli sesji kolumnę price_seen (dbDelta uzupełnia ją w istniejącej tabeli).
 // 0.26.9: wersja 2.2 dodaje do tabeli sesji kolumny device (klasa urządzenia) i lang (język strony) — tylko ogólne kategorie, bez User-Agenta i IP.
-const D24_ANALYTICS_DB_VERSION = '2.3';
+// 0.26.58: wersja 2.4 dodaje kolumnę contact_seen (sesja kliknęła numer telefonu albo adres e-mail); liczniki wg urządzenia (dev_*) nie wymagają zmian w tabelach.
+const D24_ANALYTICS_DB_VERSION = '2.4';
+const D24_ANALYTICS_DEVICES = array('mobile', 'tablet', 'desktop');
 const D24_ANALYTICS_PERIODS = array(1, 7, 14, 30, 90);
 const D24_ANALYTICS_SESSION_RETENTION_DAYS = 90;   // 0.26.52: było 45; tyle, ile najdłuższy okres raportu
 const D24_ANALYTICS_TOTAL_RETENTION_DAYS = 180;
@@ -42,6 +44,7 @@ function d24_analytics_install(): bool {
         cart_seen tinyint(1) NOT NULL DEFAULT 0,
         checkout_seen tinyint(1) NOT NULL DEFAULT 0,
         order_seen tinyint(1) NOT NULL DEFAULT 0,
+        contact_seen tinyint(1) NOT NULL DEFAULT 0,
         PRIMARY KEY  (session_hash),
         KEY started_at (started_at),
         KEY last_seen (last_seen)
@@ -152,7 +155,10 @@ function d24_analytics_touch($token, $source = 'direct', $device = '', $lang = '
         d24_analytics_add('source', $source);
         // 0.26.9: godzina wejścia (czas strony), urządzenie i język — tylko liczniki zbiorcze.
         d24_analytics_add('hour', wp_date('H'));
-        if ($device !== '') d24_analytics_add('device', $device);
+        if ($device !== '') {
+            d24_analytics_add('device', $device);
+            d24_analytics_add('dev_hour', $device . '|' . wp_date('H'));   // 0.26.58: godzina wejścia osobno dla telefonu, tabletu i komputera
+        }
         if ($lang !== '') d24_analytics_add('lang', $lang);
     } else {
         $wpdb->query($wpdb->prepare("UPDATE {$table} SET last_seen=%s WHERE session_hash=%s", $now, $hash));
@@ -161,7 +167,7 @@ function d24_analytics_touch($token, $source = 'direct', $device = '', $lang = '
 }
 /** First occurrence of funnel stage per visit. Atomic database update prevents double counting. */
 function d24_analytics_stage(string $hash, string $stage): void {
-    $fields = array('price' => 'price_seen', 'quote' => 'quote_seen', 'cart' => 'cart_seen', 'checkout' => 'checkout_seen', 'order' => 'order_seen');
+    $fields = array('price' => 'price_seen', 'quote' => 'quote_seen', 'cart' => 'cart_seen', 'checkout' => 'checkout_seen', 'order' => 'order_seen', 'contact' => 'contact_seen');
     if ($hash === '' || !isset($fields[$stage])) return;
     global $wpdb;
     $table = d24_analytics_session_table();
@@ -176,17 +182,29 @@ function d24_analytics_browser_event(string $event, array $data, $session): void
     try {
         $hash = d24_analytics_touch($session, $data['source'] ?? 'direct', $data['device'] ?? '', $data['lang'] ?? '');
         if ($hash === '') return;
+        $device = d24_analytics_device($data['device'] ?? '');   // 0.26.58: liczniki wg urządzenia (puste = nie liczymy)
         if ($event === 'quote_view') d24_analytics_stage($hash, 'quote');
+        // 0.26.58: kliknięcie numeru telefonu albo adresu e-mail (tylko rodzaj, nigdy sam numer czy adres).
+        if ($event === 'contact_click') {
+            $kind = (string) ($data['kind'] ?? '');
+            if (in_array($kind, array('phone', 'email'), true)) {
+                d24_analytics_stage($hash, 'contact');
+                d24_analytics_add('contact_click', $kind . '|' . ($device !== '' ? $device : 'unknown'));
+            }
+        }
         // 0.25.5: klient zmienił parametry i zobaczył cenę (sama cena domyślna po wejściu na stronę się nie liczy).
         if ($event === 'price_seen') {
             d24_analytics_stage($hash, 'price');
-            d24_analytics_add('product_price', d24_analytics_product_bucket($data['page'] ?? ''));
+            $priceBucket = d24_analytics_product_bucket($data['page'] ?? '');
+            d24_analytics_add('product_price', $priceBucket);
+            if ($device !== '') d24_analytics_add('dev_price', $device . '|' . $priceBucket);
         }
         if ($event === 'order_error') d24_analytics_add('order_error', d24_analytics_order_error_reason($data['reason'] ?? ''));
         if ($event === 'add_to_cart') {
             d24_analytics_stage($hash, 'cart');
             $product = d24_analytics_product_bucket($data['product'] ?? '');
             d24_analytics_add('product_cart', $product);
+            if ($device !== '') d24_analytics_add('dev_cart', $device . '|' . $product);
             // 0.25.5: wartość pozycji dodanej do koszyka (tylko poprawne kwoty do limitu zamówienia 5000 zł).
             $cartValue = (float) ($data['value'] ?? 0);
             if (is_finite($cartValue) && $cartValue > 0 && $cartValue <= 5000) {
@@ -198,11 +216,19 @@ function d24_analytics_browser_event(string $event, array $data, $session): void
         if ($event === 'checkout_view') d24_analytics_stage($hash, 'checkout');
         if ($event === 'page_view') {
             $page = d24_analytics_clean_dimension($data['page'] ?? '');
-            if ($page !== '') d24_analytics_add('page', preg_match('/^(home|start|glowna|strona glowna)$/i', $page) ? 'Strona główna' : d24_analytics_product_bucket($page));
+            if ($page !== '') {
+                $pageBucket = preg_match('/^(home|start|glowna|strona glowna)$/i', $page) ? 'Strona główna' : d24_analytics_product_bucket($page);
+                d24_analytics_add('page', $pageBucket);
+                if ($device !== '') d24_analytics_add('dev_page', $device . '|' . $pageBucket);
+            }
         }
         if ($event === 'search') {
             d24_analytics_add('search');
-            if ((int) ($data['results'] ?? 0) === 0) d24_analytics_add('search_miss');
+            if ($device !== '') d24_analytics_add('dev_search', $device);
+            if ((int) ($data['results'] ?? 0) === 0) {
+                d24_analytics_add('search_miss');
+                if ($device !== '') d24_analytics_add('dev_search_miss', $device);
+            }
         }
         d24_analytics_prune();
     } catch (Throwable $ignored) { /* Analytics must never interrupt the calculator. */ }
@@ -332,12 +358,32 @@ function d24_analytics_search_terms(int $limit = 12): array {
 }
 function d24_analytics_total_keys(): array {
     return array('sessions','stage_price','stage_quote','stage_cart','stage_checkout','stage_order',
-        'orders_verified','orders_value_cents','search','search_miss','cart_items','cart_value_cents','order_error');
+        'orders_verified','orders_value_cents','search','search_miss','cart_items','cart_value_cents','order_error','stage_contact');
 }
 function d24_analytics_series_row(string $date): array {
     return array('day' => $date, 'sessions' => 0, 'prices' => 0, 'quotes' => 0,
         'carts' => 0, 'checkouts' => 0, 'orders' => 0, 'value_cents' => 0,
         'cart_items' => 0, 'cart_value_cents' => 0, 'order_errors' => 0);
+}
+/** 0.26.58: pusty widok „telefon / komputer” (kształt odpowiedzi jest stały, także bez danych). */
+function d24_analytics_device_view_empty(): array {
+    $perDevice = function ($value) {
+        $out = array();
+        foreach (D24_ANALYTICS_DEVICES as $device) $out[$device] = $value;
+        return $out;
+    };
+    return array(
+        'devices' => D24_ANALYTICS_DEVICES,
+        'series' => array(),                                   // [{day, mobile, tablet, desktop}] — sesje dzień po dniu (od 0.26.9)
+        'previous_sessions' => $perDevice(0),
+        'hours' => $perDevice(array_fill(0, 24, 0)),           // od 0.26.58
+        'pages' => $perDevice(array()),
+        'price_products' => $perDevice(array()),
+        'cart_products' => $perDevice(array()),
+        'search' => $perDevice(array('total' => 0, 'miss' => 0)),
+        'contact_clicks' => array('phone' => $perDevice(0) + array('unknown' => 0), 'email' => $perDevice(0) + array('unknown' => 0)),
+        'since' => '',                                         // od kiedy są dane godzinowe/kategorii/kontaktu (pierwszy dzień z licznikiem)
+    );
 }
 /** Aggregated dashboard for staff with analytics permission. */
 function d24_analytics_dashboard(int $days = 7): array {
@@ -350,6 +396,7 @@ function d24_analytics_dashboard(int $days = 7): array {
         'previous' => array('totals' => array(), 'series' => array(), 'hours' => array_fill(0, 24, 0), 'start' => '', 'end' => ''),
         'search' => array('since' => '', 'terms' => array(), 'misses' => array()),
         'order_errors' => array(),
+        'device_view' => d24_analytics_device_view_empty(),
         'abandoned' => 0, 'abandoned_definition' => 'Sesje z koszykiem, bez potwierdzonego zapytania, nieaktywne przez minimum 24 godziny.',
         'data_start' => wp_date('Y-m-d'), 'data_end' => wp_date('Y-m-d'), 'generated_at' => wp_date('c'),
         'note' => 'Dane dostępne od wdrożenia 0.22.8v; nie są płatnościami ani sprzedażą zrealizowaną.');
@@ -377,6 +424,10 @@ function d24_analytics_dashboard(int $days = 7): array {
     $grouped = array('source'=>array(), 'page'=>array(), 'product_price'=>array(), 'product_cart'=>array(), 'product_order'=>array(),
         'product_order_value'=>array(), 'order_error'=>array(), 'device'=>array(), 'lang'=>array());
     $hours = array_fill(0, 24, 0); $prevHours = array_fill(0, 24, 0);
+    $deviceView = d24_analytics_device_view_empty();
+    $deviceDays = array();   // day => device => sesje
+    foreach (array_keys($series) as $date) $deviceDays[$date] = array_fill_keys(D24_ANALYTICS_DEVICES, 0);
+    $deviceSince = '';
     $weekdayHours = array_fill(0, 7, array_fill(0, 24, 0));
     $map = array('sessions'=>'sessions','stage_price'=>'prices','stage_quote'=>'quotes','stage_cart'=>'carts',
         'stage_checkout'=>'checkouts','orders_verified'=>'orders','orders_value_cents'=>'value_cents',
@@ -401,6 +452,30 @@ function d24_analytics_dashboard(int $days = 7): array {
                 }
             }
             continue;
+        }
+        // 0.26.58: liczniki wg urządzenia (dimension = „urządzenie|wartość”); liczymy je tylko dla bieżącego okresu.
+        if ($isCurrent && (substr($metric, 0, 4) === 'dev_' || $metric === 'contact_click')) {
+            $parts = explode('|', $dimension, 2);
+            $dev = $parts[0];
+            $rest = $parts[1] ?? '';
+            if ($metric === 'contact_click') {
+                // dimension = „rodzaj|urządzenie”
+                $kind = $parts[0]; $dev = $rest;
+                if (isset($deviceView['contact_clicks'][$kind]) && isset($deviceView['contact_clicks'][$kind][$dev])) $deviceView['contact_clicks'][$kind][$dev] += $value;
+            } elseif (in_array($dev, D24_ANALYTICS_DEVICES, true)) {
+                if ($metric === 'dev_hour' && preg_match('/^\d{1,2}$/', $rest) && (int) $rest <= 23) $deviceView['hours'][$dev][(int) $rest] += $value;
+                elseif ($metric === 'dev_page') $deviceView['pages'][$dev][$rest] = ($deviceView['pages'][$dev][$rest] ?? 0) + $value;
+                elseif ($metric === 'dev_price') $deviceView['price_products'][$dev][$rest] = ($deviceView['price_products'][$dev][$rest] ?? 0) + $value;
+                elseif ($metric === 'dev_cart') $deviceView['cart_products'][$dev][$rest] = ($deviceView['cart_products'][$dev][$rest] ?? 0) + $value;
+                elseif ($metric === 'dev_search') $deviceView['search'][$dev]['total'] += $value;
+                elseif ($metric === 'dev_search_miss') $deviceView['search'][$dev]['miss'] += $value;
+            }
+            if ($value > 0 && ($deviceSince === '' || $day < $deviceSince)) $deviceSince = $day;
+            continue;
+        }
+        if ($metric === 'device' && in_array($dimension, D24_ANALYTICS_DEVICES, true)) {
+            if ($isCurrent && isset($deviceDays[$day])) $deviceDays[$day][$dimension] += $value;
+            if ($isPrevious) $deviceView['previous_sessions'][$dimension] += $value;
         }
         if ($isPrevious) {
             if (array_key_exists($metric, $prevTotals)) $prevTotals[$metric] += $value;
@@ -430,7 +505,7 @@ function d24_analytics_dashboard(int $days = 7): array {
     $segments = array('source' => array(), 'device' => array(), 'lang' => array());
     foreach (array('source', 'device', 'lang') as $column) {   // nazwy kolumn z twardej listy
         $segRows = $wpdb->get_results($wpdb->prepare(
-            "SELECT {$column} AS segment, COUNT(*) AS sessions, SUM(price_seen) AS price, SUM(quote_seen) AS quote, SUM(cart_seen) AS cart, SUM(checkout_seen) AS checkout, SUM(order_seen) AS orders FROM {$sessionTable} WHERE started_at >= %s AND started_at < %s GROUP BY {$column}",
+            "SELECT {$column} AS segment, COUNT(*) AS sessions, SUM(price_seen) AS price, SUM(quote_seen) AS quote, SUM(cart_seen) AS cart, SUM(checkout_seen) AS checkout, SUM(order_seen) AS orders, SUM(contact_seen) AS contact FROM {$sessionTable} WHERE started_at >= %s AND started_at < %s GROUP BY {$column}",
             $segFromUtc, $toUtc
         ), ARRAY_A);
         foreach ((array) $segRows as $row) {
@@ -438,9 +513,19 @@ function d24_analytics_dashboard(int $days = 7): array {
             $segments[$column][$key === '' ? 'unknown' : $key] = array(
                 'sessions' => (int) $row['sessions'], 'price' => (int) $row['price'], 'quote' => (int) $row['quote'],
                 'cart' => (int) $row['cart'], 'checkout' => (int) $row['checkout'], 'orders' => (int) $row['orders'],
+                'contact' => (int) $row['contact'],
             );
         }
     }
+    // 0.26.58: widok „telefon / komputer” — serie dzień po dniu, najczęstsze kategorie (po 12) i data pierwszych danych godzinowych/kategorii.
+    foreach ($deviceDays as $date => $counts) $deviceView['series'][] = array_merge(array('day' => $date), $counts);
+    foreach (array('pages', 'price_products', 'cart_products') as $key) {
+        foreach (D24_ANALYTICS_DEVICES as $dev) {
+            arsort($deviceView[$key][$dev], SORT_NUMERIC);
+            $deviceView[$key][$dev] = array_slice($deviceView[$key][$dev], 0, 12, true);
+        }
+    }
+    $deviceView['since'] = $deviceSince;
     return array_merge($base, array('ready'=>true,'totals'=>$totals,'series'=>array_values($series),
         'sources'=>$grouped['source'], 'pages'=>$grouped['page'],
         'price_products'=>$grouped['product_price'], 'order_errors'=>$grouped['order_error'],
@@ -449,5 +534,6 @@ function d24_analytics_dashboard(int $days = 7): array {
         'hours'=>$hours, 'weekday_hours'=>$weekdayHours, 'segments'=>$segments, 'segment_window_days'=>$segmentWindow, 'session_retention_days'=>D24_ANALYTICS_SESSION_RETENTION_DAYS,
         'previous'=>array('totals'=>$prevTotals, 'series'=>array_values($prevSeries), 'hours'=>$prevHours, 'start'=>$prevStart, 'end'=>$prevEnd),
         'search'=>d24_analytics_search_terms(),
+        'device_view'=>$deviceView,
         'abandoned'=>$abandoned, 'data_start'=>$start,'data_end'=>$end, 'generated_at'=>wp_date('c')));
 }
