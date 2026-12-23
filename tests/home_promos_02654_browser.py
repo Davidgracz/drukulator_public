@@ -1,4 +1,4 @@
-"""0.26.54: strona główna — dwa banery promocyjne po prawej (DRUK10, WIZYT20) z przyciskiem „Kopiuj kod”, gwiazdką o niełączeniu promocji,
+"""0.26.54 (0.26.57: na telefonie na dole): strona główna — dwa banery promocyjne po prawej (DRUK10, WIZYT20) z przyciskiem „Kopiuj kod”, gwiazdką o niełączeniu promocji,
 konfiguracja z data/home-promos.json (wymiana drugiego banera co tydzień), układ na komputerze/tablecie/telefonie, EN i tryb ciemny."""
 import json
 import os
@@ -172,8 +172,14 @@ with sync_playwright() as p:
     b1, b2 = box(page, '.home-promo:nth-of-type(1)'), box(page, '.home-promo:nth-of-type(2)')
     check(b2['y'] >= b1['y'] + b1['height'] - 1 and abs(b1['x'] - b2['x']) < 2 and b1['width'] > 300, f'telefon: banery jeden pod drugim, na całą szerokość ({b1})')
     check(page.evaluate('document.documentElement.scrollWidth') <= 376, 'telefon: brak poziomego przewijania')
+    # 0.26.57: na telefonie banery są na samym dole strony głównej, pod produktami i paskiem informacji
+    hero_b, pop_b, strip_b = box(page, '.home-conversion-hero'), box(page, '.home-popular'), box(page, '.home-trust-strip')
+    check(hero_b['y'] >= strip_b['y'] + strip_b['height'] - 1, f'telefon: banery są pod paskiem informacji, na samym dole ({hero_b["y"]:.0f} vs {strip_b["y"]:.0f})')
+    check(pop_b['y'] < hero_b['y'] and pop_b['y'] < 700, f'telefon: produkty są na górze strony, przed banerami ({pop_b["y"]:.0f})')
     check(min(page.locator('.home-promo__code').evaluate_all('els => els.map(e => e.getBoundingClientRect().height)')) >= 40, 'telefon: przycisk kodu ma wygodny rozmiar')
     page.screenshot(path=str(SHOTS / 'glowna-telefon.png'))
+    page.locator('.home-conversion-hero').scroll_into_view_if_needed()
+    page.screenshot(path=str(SHOTS / 'glowna-telefon-dol.png'))
     page.evaluate("document.documentElement.dataset.theme='dark'")
     page.screenshot(path=str(SHOTS / 'glowna-telefon-ciemny.png'))
     page.close()

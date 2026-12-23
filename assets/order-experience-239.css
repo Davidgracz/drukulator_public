@@ -120,8 +120,10 @@
   .home-promos__note { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
-  /* Na telefonie blok powitalny jest schowany, ale promocje zostają — ułożone jedna pod drugą. */
-  .home-conversion-hero { display: block; margin-bottom: 14px; }
+  /* Na telefonie blok powitalny jest schowany, ale promocje zostają — ułożone jedna pod drugą.
+     0.26.57v: na samym dole strony głównej, żeby nie spychały produktów (kontener staje się kolumną, baner dostaje order). */
+  body.is-home-page .content { display: flex; flex-direction: column; }
+  .home-conversion-hero { display: block; order: 99; margin: 22px 0 14px; }
   .home-conversion-hero--solo { display: none; }
   .home-conversion-hero__main { display: none; }
   .home-promos { grid-template-columns: minmax(0, 1fr); }
