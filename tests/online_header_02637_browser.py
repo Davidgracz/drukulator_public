@@ -65,7 +65,7 @@ with sync_playwright() as p:
         page.evaluate('window.__same = true')
         ok(page.locator('.druk24-online-logo img').get_attribute('alt') == 'Druk24 online' and page.evaluate('document.querySelector(".druk24-online-logo img").naturalWidth') > 0, 'logo')
         labels = page.evaluate('[...document.querySelectorAll("#siteNavigation > a, #orderStatusToggle")].map(e => e.textContent.replace("▾", "").trim())')
-        ok(sorted(labels) == sorted(['Start', 'Oferta', 'Status zlecenia', 'O nas', 'Kontakt']), f'menu: {labels}')
+        ok(sorted(labels) == sorted(['Start', 'Oferta', 'Sprawdź plik', 'Status zlecenia', 'O nas', 'Kontakt']), f'menu: {labels}')
         for label, selector, path in (('Oferta', '.d24-offer', 'oferta/'), ('O nas', '.d24-info--text', 'o-nas/'), ('Kontakt', '.d24-contact', 'kontakt/')):
             menu(label)
             page.wait_for_selector('#content ' + selector)

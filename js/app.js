@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.26.58v";
+  const VERSION = "0.26.59v";
   const C = window.Calculators;
   const content = document.getElementById("content");
   const navigation = document.getElementById("navigation");
@@ -4231,6 +4231,12 @@
         <div class="home-product-grid home-product-grid--featured">${popularTiles}</div>
       </section>
 
+      <section class="home-file-check" aria-labelledby="homeFileCheckTitle">
+        <span class="home-file-check__icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"></path><path d="M14 3.5V8h4"></path><path d="m8.7 14.2 2.1 2.1 4.3-4.6"></path></svg></span>
+        <div class="home-file-check__text"><h2 id="homeFileCheckTitle">Masz gotowy plik do druku?</h2><p>Sprawdź go przed zamówieniem: format i spady, kolory CMYK, rozdzielczość, fonty i nazwę pliku. Plik zostaje w Twojej przeglądarce.</p></div>
+        <button type="button" class="home-file-check__button" data-open-file-checker="home">Sprawdź plik</button>
+      </section>
+
       <section class="home-all-products" id="allProducts" aria-label="Wszystkie pozostałe usługi">
         <div class="home-groups">${groupedTiles}</div>
       </section>
@@ -7752,7 +7758,7 @@
       </div>
       <div class="d24-delivery-note" role="note"><strong id="orderDeliveryCost">${esc(orderDeliveryLabel(totals.afterDiscount))}</strong><small>Dostawa na terenie Szczecina: 20 zł, bezpłatnie przy wartości produktów od 300 zł. Wysyłka kurierska możliwa po uzgodnieniu kosztów z drukarnią.</small></div>
       <div class="order-section" id="orderFileSection">
-        <div class="order-section__title"><span class="order-step-badge">2</span><div><strong>Plik do druku</strong><small>Plik nie jest potrzebny do złożenia zamówienia. Możesz dodać go teraz albo dosłać później.</small></div></div>
+        <div class="order-section__title"><span class="order-step-badge">2</span><div><strong>Plik do druku</strong><small>Plik nie jest potrzebny do złożenia zamówienia. Możesz dodać go teraz albo dosłać później.</small><button type="button" class="d24-file-check-link" data-open-file-checker="cart">Sprawdź plik przed wysłaniem</button></div></div>
         <fieldset class="d24-file-modes">
           <legend class="visually-hidden">Kiedy przekażesz plik?</legend>
           <label class="d24-file-mode${fileMode === "now" ? " is-selected" : ""}"><input type="radio" name="orderFileMode" value="now"${fileMode === "now" ? " checked" : ""}><span class="d24-file-mode__body"><strong>Dodaj plik teraz</strong><small>Sprawdzimy go bezpłatnie przed drukiem.</small></span></label>
